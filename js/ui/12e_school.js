@@ -12,7 +12,7 @@
     ['maint', 'モーターの座学', 'モーターの選ばれ方、チルト、安定板、整備'],
     ['prop', 'ペラの座学', 'ペラの寄せ方と、戦い方への合わせ方']
   ];
-  const EXM = { start: 's', turn: 't', race: 'g', maint: 'm', prop: 'p' }, DRILL = { start: 1, turn: 1, race: 1 };   // 授業ごとの試験の分野・実技のある授業
+  const EXM = { start: 's', turn: 't', race: 'g', maint: 'm', prop: 'p' }, DRILL = { start: 1, turn: 1, race: 1 };   // 授業ごとの筆記試験の分野・実技試験のある授業
   const abCell = (me, k) => me ? `<td class="num">${me[k]}</td>` : '';
   // 5つの能力が何で、レースのどこに効くか（授業の最初の話と「5つの能力」の頁で使う）
   const ABW = { start: 'スタートを読む力。高いほど、平均のスタートが早い', stam: '体力の量。切れると、最高速が落ち、ターンの体重移動も鈍る', turn: '旋回のうまさ。高いほど、マークを速く回れる。80で技を覚える', prop: 'プロペラを叩いて、足を自分の戦い方に合わせる腕', maint: 'モーターを整備して、力を引き出す腕' };
@@ -33,7 +33,7 @@
     ['勝率と級別', `<p><b>勝率</b>は、半年間の着順点の平均だ。得点率は1つの開催、勝率は半年。混同するな。</p><p>半年ごとに勝率の順で級が決まる。上から<b>A1・A2・B1・B2</b>。卒業後はB2だ。級が上がると、大きなレースに呼ばれるようになる。</p>`],
     ['フライングと出遅れ', '<p>大時計の0秒より前にスタートラインを越えると<b>フライング（F）</b>、1秒より遅れると<b>出遅れ（L）</b>。どちらも、その場で競走から外れる。</p><p>フライングをすると、後の月に1か月走れない<b>「フライング休み」</b>が来る。その期の残りは、SG・G1にも選ばれない。1着を急いでFを切るのは、いちばん高くつく。</p>'],
     ['事故点と事故率', `<p>違反や失格には、内容ごとに<b>事故点</b>が付く。</p><table class="st schacc"><tr><th>内容</th><th>事故点</th></tr>${[['フライング・出遅れ', E.ACC.FL], ['フライング・出遅れ（優勝戦）', E.ACC.FIN], ['妨害失格', E.ACC.INT], ['自分の責任での失格・欠場（マークを回らない近道、転覆など）', E.ACC.OUT], ['自分の責任ではない失格・欠場', 0], ['不良航法・待機行動違反', E.ACC.FOUL]].map(([t, n]) => `<tr><td>${t}</td><td class="num"><b>${n}点</b></td></tr>`).join('')}</table><p><b>事故率＝半年間の事故点の合計÷走った回数</b>。0.70を超えると、勝率に関係なく<b>B2</b>だ。</p><p>35回走ってフライング1回なら、${E.ACC.FL}÷35で${(E.ACC.FL / 35).toFixed(2)}。4回なら${(E.ACC.FL * 4 / 35).toFixed(2)}で、B2に落ちる。</p><p><b>不良航法は、2つの所に響く。</b>別の点だ、混同するな。</p><table class="st schacc"><tr><td>開催の<b>得点</b></td><td>${KY.FOUL_PT}点引かれる。予選の勝ち上がりに響く</td></tr><tr><td>半年の<b>事故点</b></td><td>${E.ACC.FOUL}点付く。級別に響く</td></tr></table><p class="note">このゲームでは、2回目以降のフライングも、点と休みは1回目と同じ。<b>転覆</b>したら、その場で失格だ。モーターの性能も下がる。ほかの艇に当てられた転覆なら、事故点は付かない。自分の不良航法で相手を転覆させると<b>妨害失格</b>だ。<b>転覆した艇の近くで、ほかの艇を追い越す</b>のも不良航法になる。待機行動違反は、今のレースではまだ起きない。卒業記念では事故点は付かない。</p>`],
-    ['5つの能力', me => `<p>選手の力は、<b>5つの能力</b>で決まる。${me ? '数字は、いまの君の値だ。' : ''}</p>${abWhat(me)}<p>訓練とレースで伸びる。3Dの画面で自分で走るときは、<b>スタートの時機と走る線は君の腕しだい</b>だ。能力は、艇の動きと体力に効く。</p>${me ? '' : `<h3>最初の能力の決まり方</h3><p>君の能力は、養成所の成績で決まる。全部${BASE.min}から始まり、<b>成績の分だけ、そのまま足す</b>。1つの能力につき10点、最大40だ。</p><p>スタートはスタート練習、ターンは旋回練習、スタミナはレース練習で、それぞれ${PT_MAX}点まで。あとは試験で、1問正解するごとに1点。モーター整備とペラ調整は、${EXN.m}問ずつの試験だけで決まる。</p><p>練習の点が入るのは、どれも${TRY}回目まで。<b>回を重ねるほど、上昇率は下がる（${RATE.map(x => Math.round(x * 100) + '%').join('・')}）。</b>いちばん良い回を使うから、やり直して悪くなることはない。</p><p>合計が${BASE.low}に届かない者は、<b>補習</b>だ。低い所から順に足して、${BASE.low}まで引き上げる。授業を受けなければ、全部${BASE.none}で始まる。最後に、卒業記念の前にボーナス${KY.BONUS0}点を自分で割り振れ。</p>`}`],
+    ['5つの能力', me => `<p>選手の力は、<b>5つの能力</b>で決まる。${me ? '数字は、いまの君の値だ。' : ''}</p>${abWhat(me)}<p>訓練とレースで伸びる。3Dの画面で自分で走るときは、<b>スタートの時機と走る線は君の腕しだい</b>だ。能力は、艇の動きと体力に効く。</p>${me ? '' : `<h3>最初の能力の決まり方</h3><p>君の能力は、養成所の成績で決まる。全部${BASE.min}から始まり、<b>成績の分だけ、そのまま足す</b>。1つの能力につき10点、最大40だ。</p><p><b>実技試験</b>は、スタートがスタート練習、ターンが旋回練習、スタミナがレース練習で、それぞれ${PT_MAX}点まで。あとは<b>筆記試験</b>で、1問正解するごとに1点。モーター整備とペラ調整は、${EXN.m}問ずつの筆記試験だけで決まる。</p><p>実技試験の点が入るのは、どれも${TRY}回目まで。<b>回を重ねるほど、上昇率は下がる（${RATE.map(x => Math.round(x * 100) + '%').join('・')}）。</b>いちばん良い回を使うから、やり直して悪くなることはない。</p><p>合計が${BASE.low}に届かない者は、<b>補習</b>だ。低い所から順に足して、${BASE.low}まで引き上げる。授業を受けなければ、全部${BASE.none}で始まる。最後に、卒業記念の前にボーナス${KY.BONUS0}点を自分で割り振れ。</p>`}`],
     ['モーター', () => { drawShow({ motorNo: SHOT_NO, motor: SHOT_M[2] }, null); return `<p>モーターは開催ごとに<b>抽選</b>だ。良し悪しは選べない。引くと、こう出る。</p>${shot('#scr-draw .drawbox')}
       <h3>右上の札：評価</h3><p>全体の力を、5段階で表す。良い順に、</p><p class="schrk">${[186, 165, 135, 114, 0].map(s => mGrade(s)).map(([t, c]) => `<span class="drrank ${c}">${t}</span>`).join('')}</p><p>2月からは、そのモーターがその場で残した<b>勝率の順位</b>で付く。まだ使われていないモーターは、当初の評価だ。</p>
       <h3>3本の棒：足の中身</h3><p>長いほど強い。</p><table class="st schab"><tr><td><b>出足</b></td><td>止まった所や遅い所からの加速。起こしと、ターンの出口で効く</td></tr><tr><td><b>伸び</b></td><td>直線の最高速</td></tr><tr><td><b>パワー</b></td><td>全体の力。引き波や波に負けない強さにもなる</td></tr></table>
@@ -45,19 +45,19 @@
       <h3>6艇を並べると</h3>${shot('#scr-card .tblwrap')}${shot('#cardList')}<p>枠番の順に並ぶ。コースも枠番の順が基本だが、<b>得意なコースが近い強気な艇は、内へ動いてくる</b>ことがある。君も、待機行動を自分で操作すれば、入った場所がコースになる。内から順に、<b>内の3艇がスロー、外の3艇がダッシュ</b>だ。</p><h3>進入を選ぶ</h3>${shot('#entBox')}<p><b>狙うコース</b>と<b>隊形</b>は、ここで決める。内を狙うのが<b>前付け</b>だ。ただし、内の艇より先に着けなければ入れない。取れても、早く着いた分だけ助走は短くなる。迷ったら「枠なり」と「おまかせ」でいい。</p><p><b>チルト</b>も選んだら、「レース開始」で水面へ出る。チルトは次で教える。</p>`; }],
     ['チルトと水面', () => { tiltMeters(SHOT_M[2], 1.5); return `<p><b>チルト</b>はモーターの取付角度。基準は−0.5だ。上げると直線が伸びるが、滑走に乗るのが遅れ、ターンが難しくなる。</p><p>さっきのモーターでチルトを+1.5にすると、出走表の棒はこう変わる。</p>${shot('#meters')}<p><b>オレンジが増えた分、青が減った分</b>だ。棒に出ないが、<b>ターンの踏ん張りも減る</b>。最初は−0.5のままでいい。</p>` + '<p><b>風と波</b>は出走表で見ておけ。追い風はターンが流れやすく、向かい風はスタートの助走が鈍る。風7m以上か波8cm以上で<b>安定板</b>が付く。</p>'; }]
   ];
-  // 能力のベース（数字は BASE の1行だけ）：全部 min から始めて、成績の点をそのまま足す。1つの能力につき10点＝実技 PT_MAX 点＋試験1問1点、モーター整備・ペラ調整は試験だけで10問10点（出す数は 12e_exam.js の EXN）
+  // 能力のベース（数字は BASE の1行だけ）：全部 min から始めて、成績の点をそのまま足す。1つの能力につき10点＝実技試験 PT_MAX 点＋筆記試験1問1点、モーター整備・ペラ調整は筆記試験だけで10問10点（出す数は 12e_exam.js の EXN）
   //  合計が low に届かなければ「補習」：低い能力から順に1ずつ足して low にする。能力に効く授業を1つも受けなければ、全部 none
-  // 実技の点は drill.js から 0〜PT_MAX で返ってくる：スタート練習（4種類の平均）・旋回練習・レース練習（着順）
+  // 実技試験の点は drill.js から 0〜PT_MAX で返ってくる：スタート練習（4種類の平均）・旋回練習・レース練習（着順）
   const BASE = { min: 30, low: 160, none: 32 };
   const AB_STD = KY.TOTAL0 / KY.AB5.length, PT_MAX = 6, TRY = 3, RATE = [1, 0.85, 0.7];   // AB_STD＝練習で全員が走る能力、PT_MAX・TRY（成績に入る回数。スタートは種類ごと）・RATE（回ごとの上昇率）は drill.js の K と同じ
-  const ABX = { start: ['s', 'start'], turn: ['t', 'turn'], stam: ['g', 'race'], maint: ['m'], prop: ['p'] };   // 能力ごとの［試験の分野, 実技の授業］
+  const ABX = { start: ['s', 'start'], turn: ['t', 'turn'], stam: ['g', 'race'], maint: ['m'], prop: ['p'] };   // 能力ごとの［筆記試験の分野, 実技試験の授業］
   const mean = L => L.reduce((a, b) => a + b, 0) / L.length, top = L => Math.max(0, ...L);
   // 練習 k の点：回の上昇率を掛けた値の、いちばん良い回（スタートは種類ごとに取って4種類で平均。受けていない種類は0点）。成績に1回も入っていなければ null
   function schPt(k) {
     const h = ((C.school || {})[k] || {}).h, L = !h ? [] : k === 'start' ? h : [h];
     return L.some(x => x.length) ? mean(L.map(x => top(x.map((v, n) => Math.min(PT_MAX, +v || 0) * RATE[n])))) : null;
   }
-  // 能力 k の成績 { a 実技の点, q 正解数, up 足す点 }。受けていなければ a・q は null
+  // 能力 k の成績 { a 実技試験の点, q 正解数, up 足す点 }。受けていなければ a・q は null
   function schSc(k) {
     const [x, d] = ABX[k], a = d ? schPt(d) : null, q = exOk(x);
     return { a, q, up: (a || 0) + (q || 0) };
@@ -75,7 +75,7 @@
   // 能力ごとの成績とベースの表
   function schTable() {
     const c = schCalc();
-    return `<table class="st schab"><tr><th></th><th>実技</th><th>試験</th><th>足す点</th><th>能力</th></tr>${AB5.map(k => { const x = schSc(k); return `<tr><td>${ABL[k]}</td><td class="num">${!ABX[k][1] ? '—' : x.a == null ? '未' : x.a.toFixed(1) + '／' + PT_MAX}</td><td class="num">${x.q == null ? '未' : x.q + '／' + EXN[ABX[k][0]]}</td><td class="num">+${Math.round(x.up + 1e-9)}</td><td class="num"><b>${c.ab[k]}</b></td></tr>`; }).join('')}</table>${c.none ? `<p class="note">授業を受けなければ、全部${BASE.none}で始まる</p>` : c.add ? `<p class="note">合計が${BASE.low}に届くように、補習で低い所へ${c.add}点足した</p>` : ''}`;
+    return `<table class="st schab"><tr><th></th><th>実技<br>試験</th><th>筆記<br>試験</th><th>足す点</th><th>能力</th></tr>${AB5.map(k => { const x = schSc(k); return `<tr><td>${ABL[k]}</td><td class="num">${!ABX[k][1] ? '—' : x.a == null ? '未' : x.a.toFixed(1) + '／' + PT_MAX}</td><td class="num">${x.q == null ? '未' : x.q + '／' + EXN[ABX[k][0]]}</td><td class="num">+${Math.round(x.up + 1e-9)}</td><td class="num"><b>${c.ab[k]}</b></td></tr>`; }).join('')}</table>${c.none ? `<p class="note">授業を受けなければ、全部${BASE.none}で始まる</p>` : c.add ? `<p class="note">合計が${BASE.low}に届くように、補習で低い所へ${c.add}点足した</p>` : ''}`;
   }
   const schRes = (k, S) => { const r = S[k]; if (!r) return '未受講'; if (k === 'start') return `${r.n}本中 合格${r.ok}本${r.best == null ? '' : `・最高 ST ${KY.fmtST(r.best)}`}`; if (k === 'turn') return `${r.n}回中 合格${r.ok}回${r.best == null ? '' : `・最高 ${r.best.toFixed(2)}秒`}`; if (k === 'race') return r.place ? `最高 ${r.place}着・${clkT(r.time)}` : '完走なし'; return '受講済み'; };
   // 授業の一覧に出す、判定の点
@@ -83,16 +83,28 @@
     const hs = ((C.school || {})[k] || {}).h || [], used = k === 'start' ? [0, 1, 2, 3].map(i => (hs[i] || []).length) : [hs.length], n = !['start', 'turn', 'race'].includes(k) ? '' : (l => k === 'start' ? `成績に入る：あと ${l.join('・')}回` : l[0] ? `成績に入る：あと${l[0]}回` : '自由練習')(used.map(x => Math.max(0, TRY - x)));
     return ptSc(k) + (n && `<br>${n}`);
   }
-  function ptSc(k) { const p = ['start', 'turn', 'race'].includes(k) ? schPt(k) : null; return p == null ? '' : `　成績 ${p.toFixed(1)}／${PT_MAX}点`; }
+  function ptSc(k) { const p = ['start', 'turn', 'race'].includes(k) ? schPt(k) : null; return p == null ? '' : `<br>成績 ${p.toFixed(1)}／${PT_MAX}点`; }
   function schoolView() {
     // 次に受けるもの：上から順に、授業 → その試験
     const S = C.school || {}, todo = SCHOOL.flatMap(([k]) => [...(EXM[k] && !DRILL[k] ? [] : S[k] ? [] : [k]), ...(EXM[k] && !exEnd(EXM[k]) ? ['x' + k] : [])]), nx = todo[0];
-    const btn = ([k]) => { const x = EXM[k], b = x ? `<button class="btn${nx === 'x' + k ? ' primary' : ''}" data-ex="${x}">${exEnd(x) ? '見返す' : exNow(x) ? '続きから' : DRILL[k] ? '試験' : '受ける'}</button>` : ''; return `<div class="schbt">${x && !DRILL[k] ? '' : `<button class="btn${k === nx ? ' primary' : ''}" data-sch="${k}">${S[k] ? 'もう一度' : '受ける'}</button>`}${b}</div>`; };
-    const note = k => [EXM[k] && !DRILL[k] ? '' : schRes(k, S) + (C.abWait ? ptNote(k) : ''), EXM[k] ? exText(EXM[k]) : ''].filter(Boolean).join('<br>');
+    // 授業ごとの中身：[名前, 進み具合（2 済み・1 途中・0 まだ）, ひとこと, ボタンの文字, ボタンの行き先, 次に受けるものか]。スタートは、4種類とも成績に入るまで「途中」
+    const parts = k => {
+      const x = EXM[k], L = [];
+      if (!x || DRILL[k]) { const mid = k === 'start' && C.abWait && S[k] && [0, 1, 2, 3].some(i => !((S[k].h || [])[i] || []).length);
+        L.push([DRILL[k] ? C.abWait ? '実技試験' : '練習' : '授業', S[k] ? mid ? 1 : 2 : 0, S[k] ? (DRILL[k] ? schRes(k, S) : '') + (C.abWait ? ptNote(k) : '') : '', S[k] ? 'もう一度' : '受ける', `data-sch="${k}"`, k === nx]); }
+      if (x) L.push([DRILL[k] ? '筆記試験' : '座学と筆記試験', exEnd(x) ? 2 : exNow(x) ? 1 : 0, exText(x), exEnd(x) ? '見返す' : exNow(x) ? '続きから' : '受ける', `data-ex="${x}"`, nx === 'x' + k]);
+      return L;
+    };
+    const ST = [['yet', 'まだ'], ['mid', '途中'], ['done', '✓ 済み']], tag = n => `<span class="schst ${ST[n][0]}">${ST[n][1]}</span>`;
+    const LS = SCHOOL.map(([k, t, s]) => { const P = parts(k); return { t, s, P, n: P.every(p => p[1] === 2) ? 2 : P.some(p => p[1]) ? 1 : 0, now: P.some(p => p[5]) }; });
+    const lesson = (l, i) => `<div class="nextcard schc ${ST[l.n][0]}${l.now ? ' now' : ''}"><div class="schh"><div class="h">${i + 1}. ${l.t}</div>${l.P.length > 1 || l.n !== l.P[0][1] ? '' : tag(l.n)}</div>${l.n === 2 ? '' : `<div class="s">${l.s}</div>`}
+      ${l.P.map(([t, n, x, b, d, p]) => `<div class="schp">${l.P.length > 1 ? tag(n) : ''}<b>${t}</b><button class="btn${p ? ' primary' : ''}" ${d}>${b}</button>${x ? `<small>${x}</small>` : ''}</div>`).join('')}</div>`;
+    const cnt = [2, 1, 0].map(n => [n, LS.filter(l => l.n === n).length]).filter(x => x[1]);
+    const prog = `<div class="schprog"><div>${LS.map((l, i) => `<i class="${ST[l.n][0]}">${l.n === 2 ? '✓' : i + 1}</i>`).join('')}</div><p>${cnt.map(([n, c]) => `${ST[n][1].replace('✓ ', '')} <b>${c}</b>`).join('　')}</p></div>`;
     const abCard = `<div class="nextcard schrow"><div><div class="h">能力</div><div class="s">合計${KY.AB5.reduce((t, x) => t + schBase()[x], 0)}。前検の前にボーナス${KY.BONUS0}点を割り振って決める</div></div><button class="btn${nx ? '' : ' primary'}" id="schAb">決める</button></div>${schTable()}`;
     $('#crSub').textContent = '養成所　授業';
-    $('#crBody').innerHTML = `<div class="mecard"><div class="mehead"><b>${TC}</b></div><p class="lead" style="margin:6px 0">「${!C.abWait ? '復習と練習の時間だ。能力はもう決まっている。ここで何度やっても、能力には反映しない。座学を読み返すのも、スタート・ターン・レースを練習するのも自由だ。' : !C.school ? `${esc(E.meiOf(racer(0).name))}、卒業記念の前に、教えることが${SCHOOL.length}つある。上から順にやれ。${C.abWait ? 'その前に、選手の力は5つの能力で決まる。下の表を見ておけ。ここでの成績で、その5つの伸びが決まる。得意も不得意も、選手の個性だ。成績に入るのは三回目まで。回を重ねるほど、伸びは小さくなる。そのあとは、好きなだけ練習していい。思いきってやってみろ。' : 'わかっている所は飛ばしていい。'}` : nx ? '続きだ。実技は何度やり直してもいい。試験は一回きりだ。' : `ひと通り終わったな。${C.abWait ? '最後に、能力を決めろ。' : 'あとは水面で見せてみろ。'}`}」</p>${!C.school && C.abWait ? abWhat(null) : ''}</div>
-      ${SCHOOL.map(([k, t, s], i) => `<div class="nextcard schrow"><div><div class="h">${i + 1}. ${t}</div><div class="s">${s}</div><div class="s"><b>${note(k)}</b></div></div>${btn([k])}</div>${i === SCHOOL.length - 1 && C.abWait ? abCard : ''}`).join('')}
+    $('#crBody').innerHTML = `<div class="mecard"><div class="mehead"><b>${TC}</b></div><p class="lead" style="margin:6px 0">「${!C.abWait ? '復習と練習の時間だ。能力はもう決まっている。ここで何度やっても、能力には反映しない。座学を読み返すのも、スタート・ターン・レースを練習するのも自由だ。' : !C.school ? `${esc(E.meiOf(racer(0).name))}、卒業記念の前に、教えることが${SCHOOL.length}つある。上から順にやれ。${C.abWait ? 'その前に、選手の力は5つの能力で決まる。下の表を見ておけ。実技試験と筆記試験の成績で、その5つの伸びが決まる。得意も不得意も、選手の個性だ。実技試験で成績に入るのは三回目まで。回を重ねるほど、伸びは小さくなる。そのあとは、好きなだけ練習していい。思いきってやってみろ。' : 'わかっている所は飛ばしていい。'}` : nx ? '続きだ。実技試験は何度やり直してもいい。筆記試験は一回きりだ。' : `ひと通り終わったな。${C.abWait ? '最後に、能力を決めろ。' : 'あとは水面で見せてみろ。'}`}」</p>${!C.school && C.abWait ? abWhat(null) : ''}${prog}</div>
+      ${LS.map(lesson).join('')}${C.abWait ? abCard : ''}
       <div class="cta" style="margin-top:16px"><button class="btn${nx || C.abWait ? '' : ' primary'}" id="schBack">${C.abWait ? '養成所の入口へ' : '卒業記念へ'}戻る</button></div>`;
     if (C.abWait) $('#schAb').onclick = () => abView(gradView, schoolView);
     $('#schBack').onclick = () => { gradView(); window.scrollTo(0, 0); };

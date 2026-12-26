@@ -31,7 +31,7 @@
     $('#crBody').innerHTML = `<div class="mecard"><div class="mehead"><b>入学おめでとう、${esc(mei)}</b></div>
       <p class="lead" style="margin:6px 0">今日から、同期の5人と一緒に養成所で学ぶ。授業の成績で能力が決まり、最後に6人で卒業記念競走を走って、プロになる。</p></div>
       ${rvSec(E.rvIds(C).map(id => rvCard(id, (E.rvDef(racer(id)).goal || '').replace(/\{mei\}/g, mei))).join(''))}
-      <div class="nextcard schrow" style="margin-top:16px"><div><div class="t">${TC}</div><div class="h">養成所の授業</div><div class="s">画面と数値の見方、ピット離れ・スタート・旋回・レースの練習、分野ごとの試験。ここでの成績で能力が決まる。受けなくても先へ進める</div></div><button class="btn primary" id="crSchool">${C.school ? '続きを受ける' : '授業を受ける'}</button></div>
+      <div class="nextcard schrow" style="margin-top:16px"><div><div class="t">${TC}</div><div class="h">養成所の授業</div><div class="s">画面と数値の見方、ピット離れ。スタート・旋回・レースの実技試験と、分野ごとの筆記試験。ここでの成績で能力が決まる。受けなくても先へ進める</div></div><button class="btn primary" id="crSchool">${C.school ? '続きを受ける' : '授業を受ける'}</button></div>
       <div class="cta" style="margin-top:16px"><button class="btn" id="crSetup">中断してトップへ（保存済み）</button><button class="btn" id="crGo">授業を終えて、能力を決める</button></div>`;
     $('#crSetup').onclick = () => goTop();
     $('#crSchool').onclick = () => { schoolView(); window.scrollTo(0, 0); };

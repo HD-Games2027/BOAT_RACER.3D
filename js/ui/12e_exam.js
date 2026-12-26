@@ -1,4 +1,4 @@
-  // ---- 養成所の試験：5つの分野。教わってから受ける。どれも一回きり ----
+  // ---- 養成所の筆記試験：5つの分野。教わってから受ける。どれも一回きり ----
   // 答えの記録 C.school.ex[分野]＝{ Q 出した問題（分野の中の番号）, o 選択肢の並び, a 選んだ答え（0が正解） }。1問ごとに保存するので、閉じても続きから。答えた分だけが能力に効く（足し方は 12e_school.js の BASE）。EXN＝出す数
   const EXK = { s: 'スタート', t: 'ターン', g: 'ボートレースの基礎', m: 'モーター整備', p: 'ペラ調整' }, EXN = { s: 4, t: 4, g: 4, m: 10, p: 10 }, EXLV = ['', '初級', '中級', '上級'];
   // 教わるページ [見出し, 本文]
@@ -142,7 +142,7 @@
   };
   const exNow = k => ((C.school || {}).ex || {})[k] || null, exEnd = k => { const q = exNow(k); return !!q && q.a.length >= q.Q.length; };
   const exOk = k => { const q = exNow(k); return q && q.a.length ? q.a.filter(a => a === 0).length : null; };   // 正解の数（まだ1問も答えていなければ null）
-  const exText = k => { const q = exNow(k), n = EXN[k]; return !q ? `試験${n}問：まだ` : exEnd(k) ? `試験：正解 ${exOk(k)}／${n}` : `試験：途中（${q.a.length}／${n}問）`; };
+  const exText = k => { const q = exNow(k), n = EXN[k]; return !q ? `${n}問・一回きり` : exEnd(k) ? `正解 ${exOk(k)}／${n}` : `${q.a.length}／${n}問まで答えた`; };
   const mix = L => L.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
   // 出す問題を選ぶ：初級・中級・上級から1問ずつ順に、EXN 問になるまで無作為に取る。並びはやさしい順。この端末で出した回数の少ない問題から選ぶので、次のデビューでは違う問題になる（回数は exSeen に残す）
   function exPick(k) {
@@ -161,17 +161,17 @@
   function examView(k) { if (exEnd(k)) exResult(k); else if (exNow(k)) exAsk(k); else exRead(k, 0); }
   function exRead(k, i) {
     const L = EXP[k], end = i === L.length - 1, fin = exEnd(k), back = () => { if (fin) exResult(k); else schoolView(); };
-    exPage(k, L.length > 1 ? `${i + 1}／${L.length}` : '授業', L[i][0], L[i][1], [[i ? '戻る' : 'やめる', () => { if (i) exRead(k, i - 1); else back(); }], [!end ? '次へ' : fin ? '結果へ戻る' : '試験の前に', () => { if (!end) exRead(k, i + 1); else if (fin) back(); else exReady(k); }, 1]]);
+    exPage(k, L.length > 1 ? `${i + 1}／${L.length}` : '授業', L[i][0], L[i][1], [[i ? '戻る' : 'やめる', () => { if (i) exRead(k, i - 1); else back(); }], [!end ? '次へ' : fin ? '結果へ戻る' : '筆記試験の前に', () => { if (!end) exRead(k, i + 1); else if (fin) back(); else exReady(k); }, 1]]);
   }
   function exReady(k) {
     const n = EXN[k];
-    exPage(k, '試験の前に', '試験は一回きりだ', `<p>${EXK[k]}の試験は${n}問。初級から始まり、だんだん難しくなる。</p><p><b>やり直しはない。</b>選んだ答えは、その場で決まる。途中でやめても、次は続きの問題からだ。始めたら、終わるまで授業は読み返せない。</p>${C.abWait ? `<p>1問正解するごとに、<b>${ABL[Object.keys(ABX).find(x => ABX[x][0] === k)]}</b>の能力が1点上がる。</p>` : ''}<p>「自信がなければ、もう一度読んでこい。準備はいいか。」</p>`,
+    exPage(k, '筆記試験の前に', '筆記試験は一回きりだ', `<p>${EXK[k]}の筆記試験は${n}問。初級から始まり、だんだん難しくなる。</p><p><b>やり直しはない。</b>選んだ答えは、その場で決まる。途中でやめても、次は続きの問題からだ。始めたら、終わるまで授業は読み返せない。</p>${C.abWait ? `<p>1問正解するごとに、<b>${ABL[Object.keys(ABX).find(x => ABX[x][0] === k)]}</b>の能力が1点上がる。</p>` : ''}<p>「自信がなければ、もう一度読んでこい。準備はいいか。」</p>`,
       [['授業を読み返す', () => exRead(k, 0)], ['始める', () => { const S = C.school = C.school || {}; const Q = exPick(k); (S.ex = S.ex || {})[k] = { Q, o: Q.map(() => mix([0, 1, 2])), a: [] }; save(); exAsk(k); }, 1]]);
   }
   const exWhy = q => `<p>${q[3]}</p><p><b>ほかの答え</b><br>${q[4]}</p><p><b>レースでは</b><br>${q[5]}</p>`;
   function exAsk(k) {
     const E = exNow(k), i = E.a.length, q = EXQ[k][E.Q[i]];
-    exPage(k, `試験 ${i + 1}／${E.Q.length}`, `問${i + 1}　${EXLV[q[0]]}`, `<p><b>${q[1]}</b></p><div class="qzl">${E.o[i].map(n => `<button class="btn" data-qz="${n}">${q[2][n]}</button>`).join('')}</div><div id="qzWhy"></div>`, [['中断する', schoolView], [i === E.Q.length - 1 ? '結果へ' : '次へ', () => examView(k), 1]]);
+    exPage(k, `筆記試験 ${i + 1}／${E.Q.length}`, `問${i + 1}　${EXLV[q[0]]}`, `<p><b>${q[1]}</b></p><div class="qzl">${E.o[i].map(n => `<button class="btn" data-qz="${n}">${q[2][n]}</button>`).join('')}</div><div id="qzWhy"></div>`, [['中断する', schoolView], [i === E.Q.length - 1 ? '結果へ' : '次へ', () => examView(k), 1]]);
     const nx = $('[data-qb="1"]'); nx.disabled = true;
     document.querySelectorAll('[data-qz]').forEach(b => { b.onclick = () => {
       const n = +b.dataset.qz; E.a.push(n); save();
@@ -182,6 +182,6 @@
   // 結果と、間違えた問題の見返し（何度でも）
   function exResult(k) {
     const E = exNow(k), all = E.Q.length, ng = E.Q.map((x, i) => [EXQ[k][x], E.a[i]]).filter(x => x[1] !== 0), lv = [1, 2, 3].map(l => { const L = E.Q.map((x, i) => [EXQ[k][x][0], E.a[i]]).filter(x => x[0] === l); return `${EXLV[l]} ${L.filter(x => x[1] === 0).length}／${L.length}`; });
-    exPage(k, '試験の結果', `正解 ${all - ng.length}／${all}`, `<p>${lv.join('　')}</p><p>「${!ng.length ? '全問正解だ。よく覚えたな。' : `${ng.length <= all / 3 ? 'まずまずだ。' : 'まだ覚えることが多いな。'}間違えた所は、ここで何度でも見返せ。`}」</p>${ng.map(([q, n]) => `<div class="sec"><h2>${EXLV[q[0]]}</h2></div><p><b>${q[1]}</b></p><p>君の答え：${q[2][n]}<br><b>正しい答え：${q[2][0]}</b></p>${exWhy(q)}`).join('')}`,
+    exPage(k, '筆記試験の結果', `正解 ${all - ng.length}／${all}`, `<p>${lv.join('　')}</p><p>「${!ng.length ? '全問正解だ。よく覚えたな。' : `${ng.length <= all / 3 ? 'まずまずだ。' : 'まだ覚えることが多いな。'}間違えた所は、ここで何度でも見返せ。`}」</p>${ng.map(([q, n]) => `<div class="sec"><h2>${EXLV[q[0]]}</h2></div><p><b>${q[1]}</b></p><p>君の答え：${q[2][n]}<br><b>正しい答え：${q[2][0]}</b></p>${exWhy(q)}`).join('')}`,
       [['授業を読み返す', () => exRead(k, 0)], ['授業の一覧へ', schoolView, 1]]);
   }
