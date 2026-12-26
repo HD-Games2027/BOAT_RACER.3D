@@ -2,7 +2,7 @@
 // ---------- 3D版を画面いっぱいに開く（R3D）：出走表の「レース開始」（結果を結果画面と成績へ渡す）と、養成所の授業 ----------
 // 年間キャリア・チャレンジ・単発の中身は変えない。使うのは、出走表ができた時点のレース R と、2D版の結果画面（showResult → record）だけ
 const R3D = (() => {
-  const SRC = 'r3/index.html?v=69493574', LIMIT = 40000, TAC = { nige: 'sen', sashi: 'sashi', makuri: 'makuri' };
+  const SRC = 'r3/index.html?v=9c6d0d15', LIMIT = 40000, TAC = { nige: 'sen', sashi: 'sashi', makuri: 'makuri' };
   const css = document.createElement('style');
   css.textContent = '.r3trk{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}.r3trk .btn{min-height:44px;padding:8px 6px;font-size:14px}.r3trk p,.r3trk textarea{grid-column:1/-1;margin:0}.r3trk textarea{height:110px;font-size:12px}.r3trk [hidden],.r3trk p:empty{display:none}#r3Box{position:fixed;inset:0;z-index:200;background:#062b3b;color:#fff}#r3Box iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#r3Box div{position:absolute;inset:0;display:grid;place-content:center;gap:14px;text-align:center;font-weight:700;padding:20px}';
   document.head.append(css);
@@ -51,7 +51,7 @@ const R3D = (() => {
   // msg＝開いたあとに送る内容、end(m)＝結果が返ったとき、back()・bl＝読み込めなかったときの戻り先
   function launch(msg, end, back, bl) {
     if (on) return; const box = document.createElement('div'), fr = document.createElement('iframe');
-    box.id = 'r3Box'; box.innerHTML = '<div>水面へ向かっています…</div>'; fr.title = 'レース'; fr.allow = 'fullscreen; screen-wake-lock'; fr.src = SRC; box.append(fr); document.body.append(box); document.documentElement.style.overflow = 'hidden';
+    box.id = 'r3Box'; box.innerHTML = '<div>水面へ向かっています…</div>'; fr.title = 'レース'; fr.allow = 'fullscreen; screen-wake-lock'; fr.src = SRC; let re = 0; fr.onload = () => { let ok = 0; try { ok = fr.contentWindow.R3LD; } catch (e) { /* 開けなかった */ } if (!ok && re++ < 3) setTimeout(() => { fr.src = SRC + '-' + re; }, 500 * re); }; box.append(fr); document.body.append(box); document.documentElement.style.overflow = 'hidden';
     on = { msg, end, back, bl, box, fr, key: ++no, tm: setTimeout(() => fail('レースの画面を読み込めませんでした。'), LIMIT) };
   }
   function open() { const R0 = R; if (R0 && !R0.done) launch({ r3: 'race', label: SC.label, q: pack(R0) }, m => finish(R0, m.o, m.trk), () => { if (R === R0) show('#scr-card'); }, '出走表'); }
@@ -60,6 +60,7 @@ const R3D = (() => {
   addEventListener('message', e => {
     if (!on || e.source !== on.fr.contentWindow || !e.data) return; const m = e.data;
     if (m.r3 === 'ready') { clearTimeout(on.tm); on.box.querySelector('div').remove(); on.fr.contentWindow.postMessage({ ...on.msg, key: on.key, set: OPT3.get() }, '*'); on.fr.focus(); }
+    else if (m.r3 === 'ng') { clearTimeout(on.tm); fail('レースの画面を読み込めませんでした。通信を確かめて、もう一度開いてください。'); }
     else if ((m.r3 === 'res' || m.r3 === 'drillEnd') && m.key === on.key) { const f = on.end; close(); f(m); }
   });
   $('#go').onclick = open;

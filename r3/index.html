@@ -4,8 +4,269 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>一人称3D 操作確認</title>
-<link rel="stylesheet" href="css/fpv.css?v=69493574">
-<link rel="stylesheet" href="css/top.css?v=69493574">
+<style>
+/* 一人称3D 操作確認：画面のスタイル */
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1b22;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;color:#fff;-webkit-user-select:none;user-select:none;touch-action:none}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+.pan{background:rgba(10,24,32,.55);border-radius:10px;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+#hud{position:fixed;left:10px;top:calc(10px + env(safe-area-inset-top));padding:8px 10px;font-size:12px;line-height:1.55;min-width:128px}
+#hud .sp{font-size:30px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+#hud .sp small{font-size:12px;font-weight:400;margin-left:3px;opacity:.8}
+/* 76回目：ふだんは順位と周回だけ。.dev＝開発用の数字も全部、.spd＝速度も */
+#hud:not(.dev){padding:4px 10px;min-width:0}#hud:not(.dev) .row,#hud:not(.dev):not(.spd) .sp{display:none!important}#hud:not(.dev) #hPos{margin-bottom:0;font-size:13px}#hud:not(.dev) #hPos b{font-size:20px}#hud.spd:not(.dev) .sp{font-size:24px;margin:2px 0}
+#hud .row{display:flex;justify-content:space-between;gap:10px;font-variant-numeric:tabular-nums}
+#hud .row span:first-child{opacity:.72}
+#hud .mo{color:#ffe14a;font-weight:700}
+#mapWrap{position:fixed;right:10px;top:calc(10px + env(safe-area-inset-top));display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+#mini{width:150px;height:96px;border-radius:8px;display:block}
+#gear{background:rgba(10,24,32,.6);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:5px 10px;font-size:13px}
+#panel{position:fixed;right:10px;top:calc(150px + env(safe-area-inset-top));width:236px;padding:0 12px 10px;font-size:12px;z-index:5;max-height:calc(100dvh - 162px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;box-sizing:border-box}
+#panel input,#panel select,#panel button{touch-action:manipulation}
+#tabs{position:sticky;top:0;display:flex;gap:4px;padding:8px 0 6px;background:rgba(10,24,32,.92);margin:0 -12px;padding-left:12px;padding-right:12px;z-index:1}
+#panel #tabs button{flex:1;margin:0;padding:6px 0;font-size:12px;border-radius:7px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff}
+#panel #tabs button.on{background:#ffd84a;color:#111;border-color:#ffd84a;font-weight:700}
+#panel #tabs button:not(.on){background:rgba(255,255,255,.14);color:#fff}
+.tab[hidden]{display:none}
+#panel label{display:block;margin:6px 0 2px}
+#panel input[type=range]{width:100%}
+#panel select{width:100%;font-size:13px}
+#panel .v{float:right;color:#ffe14a;font-weight:700}
+#panel button{margin-top:8px;width:100%;padding:7px;font-size:13px;border-radius:8px;border:0;background:#e9eef0}
+#panel small{opacity:.7;display:block;margin-top:6px;line-height:1.4}
+/* 33回目g：縦画面ではスティックを上げる（左いっぱいに切ると指が中心より40〜60px下まで回り、画面の下端に掛かっていた）。横画面は高さがないのでそのまま */
+:root{--lift:56px}
+@media (max-height:480px){:root{--lift:0px}}
+#stickWrap{position:fixed;right:max(8px,env(safe-area-inset-right));bottom:calc(10px + var(--lift) + env(safe-area-inset-bottom));width:min(56vw,300px)}
+#stick{position:relative;width:100%;aspect-ratio:240/134;touch-action:none}
+#stickSvg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#knob{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff,#ffd84a 55%,#c99a00);box-shadow:0 2px 6px rgba(0,0,0,.4);pointer-events:none}
+#stickCap{text-align:center;font-size:11px;opacity:.75;margin-top:2px}
+#looks{position:fixed;left:max(8px,env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:7px;align-items:flex-end}
+.lb{width:56px;height:56px;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:rgba(10,24,32,.5);color:#fff;font-size:11px;line-height:1.2;touch-action:none;padding:0}
+.lb.on{background:rgba(255,225,74,.85);color:#111}
+#thWrap{width:14px;height:96px;border-radius:7px;background:rgba(10,24,32,.5);border:1px solid rgba(255,255,255,.4);position:relative;overflow:hidden}
+#thBar{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(#ff5a3a,#ffd24a);height:0}
+#velMark{position:fixed;width:60px;height:60px;margin:-30px 0 0 -30px;background:rgba(10,24,32,.35);border:2.5px solid #4dfcff;border-radius:50%;pointer-events:none;display:none;box-shadow:0 0 6px rgba(0,0,0,.5)}
+#velMark::before,#velMark::after{content:'';position:absolute;left:50%;width:2.5px;height:8px;margin-left:-1.25px;background:#4dfcff}
+#velMark::before{top:-10px}#velMark::after{bottom:-10px}
+#velMark span{position:absolute;top:92px;left:50%;transform:translateX(-50%);font-size:10px;color:#4dfcff;white-space:nowrap;text-shadow:0 1px 2px #000}
+#apBtn{background:rgba(10,24,32,.6);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:5px 10px;font-size:13px}
+#apBtn.on{background:#ffd84a;color:#111;border-color:#ffd84a}
+#fsBtn{background:rgba(10,24,32,.6);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:5px 10px;font-size:13px}
+#fsBtn.on{background:rgba(255,255,255,.85);color:#111}
+#fsBtn[hidden]{display:none}
+#asBtn{background:rgba(10,24,32,.6);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:5px 10px;font-size:13px}
+#asBtn.on{background:#5fe08a;color:#111;border-color:#5fe08a}
+#wkGlow{position:fixed;inset:0;pointer-events:none;box-shadow:none}
+#evTag{position:fixed;left:50%;transform:translateX(-50%);top:calc(272px + env(safe-area-inset-top));background:rgba(255,90,60,.92);color:#fff;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;pointer-events:none;white-space:nowrap}
+#evTag.wk{background:rgba(90,170,255,.92)}
+#apTag.semi{background:rgba(95,224,138,.92)}
+#apTag{position:fixed;left:50%;transform:translateX(-50%);top:calc(244px + env(safe-area-inset-top));background:rgba(255,216,74,.92);color:#111;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;pointer-events:none;white-space:nowrap}
+#note{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top));font-size:11px;opacity:.7;text-align:center;pointer-events:none;white-space:nowrap}
+@media (max-width:520px){#note{display:none}}
+
+/* レース：切り替えボタン・順位・結果・レースログ */
+[hidden]{display:none!important}
+.br{display:flex;gap:6px}
+#hPos{font-size:15px;font-weight:700;margin-bottom:4px;white-space:nowrap}
+#hPos b{font-size:26px;line-height:1;color:#ffd84a}#hPos small{font-size:12px;font-weight:400;opacity:.85}
+#res{position:fixed;left:50%;top:calc(240px + env(safe-area-inset-top));transform:translateX(-50%);width:min(340px,calc(100vw - 20px));box-sizing:border-box;padding:12px;z-index:6;background:rgba(10,24,32,.88);max-height:calc(100dvh - 260px);overflow-y:auto;touch-action:pan-y}
+#res h3,#rlog h3{margin:0 0 8px;font-size:17px}
+.rr{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:7px;font-size:14px;font-variant-numeric:tabular-nums}
+.rr.me{background:rgba(255,216,74,.2)}
+.rr .pl{width:20px;text-align:center;font-weight:800;font-size:17px}.rr .fr{width:24px;text-align:center;border-radius:5px;font-weight:800;border:1px solid #888}
+.rr .nm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rr .tm{text-align:right;white-space:nowrap}.rr .tm small{margin-left:5px;opacity:.7}
+#resLaps{font-size:12px;opacity:.85;margin:8px 0}
+#res button,#rlog button{flex:1;padding:11px 8px;font-size:14px;font-weight:700;border-radius:9px;border:0;background:#e9eef0;color:#111;touch-action:manipulation}
+#res button.pri,#rlog button.pri{background:#ffd84a}#rlog button:disabled{opacity:.4}
+#rlog{position:fixed;inset:0;z-index:10;background:#0e1e27;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;padding:calc(12px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom))}
+#rlog .hd{display:flex;justify-content:space-between;align-items:center}#rlog .hd button{flex:0 0 auto;padding:9px 16px}
+#rlog section{max-width:640px;margin:10px auto 22px}#rlog h4{margin:16px 0 6px;font-size:14px}#rlog p{font-size:13px;line-height:1.6;margin:6px 0;opacity:.9}
+#rlog #simStop,#rlog #simCopy,#rlog #rlClear{width:100%;margin-top:8px}
+#simBarW{height:8px;border-radius:4px;background:rgba(255,255,255,.15);margin-top:10px;overflow:hidden}#simBar{height:100%;width:0;background:#5fe08a}
+.tw{overflow-x:auto}#rlog table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+#rlog th,#rlog td{padding:5px 6px;border-bottom:1px solid rgba(255,255,255,.14);text-align:right;white-space:nowrap}#rlog th:first-child,#rlog td:first-child{text-align:left}#rlog th{opacity:.7;font-weight:600}
+#simBox{width:100%;height:110px;font-size:12px;margin-top:8px;box-sizing:border-box}
+.lg{padding:8px 0;border-bottom:1px solid rgba(255,255,255,.14);font-size:15px}.lg small{display:block;opacity:.75;font-size:12px;line-height:1.5;margin-top:2px}
+/* 横画面（高さが低いとき）：ボタンをミニマップの左に並べ、スティックと重ねない */
+@media (max-height:480px){
+#mapWrap{display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto 1fr;justify-items:end;gap:6px}
+#mini{grid-column:2;grid-row:1/4}#mapWrap .br{grid-column:1}
+#hud .row:nth-of-type(n+4):nth-of-type(-n+8){display:none}
+#apTag{top:calc(92px + env(safe-area-inset-top))}#evTag{top:calc(120px + env(safe-area-inset-top))}
+#res{top:calc(6px + env(safe-area-inset-top));max-height:calc(100dvh - 12px)}.rr{padding:3px 6px}#resLaps{margin:4px 0}
+#panel{top:calc(112px + env(safe-area-inset-top));max-height:calc(100dvh - 120px)}
+}
+#resCopy,#resSave,#rlCopy,#rlSave{flex:1;margin-top:6px}#resMsg{font-size:12px;margin:6px 0 0}#resMsg:empty{display:none}#resBox,#rlBox{width:100%;height:70px;font-size:11px;box-sizing:border-box}
+#res .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}#res .hd h3{margin:0}#res .hd button{flex:0 0 auto;padding:8px 16px}
+#resOpen{background:#ffd84a;color:#111;border:0;border-radius:8px;padding:6px 12px;font-size:13px;font-weight:700}
+/* スタート：開始ボタン・大時計・ひとこと・STの並び */
+#stClock{position:fixed;left:50%;transform:translateX(-50%);top:calc(240px + env(safe-area-inset-top));width:min(64vw,31vh,340px);aspect-ratio:1;pointer-events:none;filter:drop-shadow(0 3px 10px rgba(0,0,0,.45))}
+#stHint{position:fixed;left:50%;transform:translateX(-50%);top:calc(246px + min(64vw,31vh,340px) + env(safe-area-inset-top));background:rgba(10,24,32,.78);border-radius:10px;padding:5px 12px;font-size:13px;white-space:nowrap;pointer-events:none}
+#stHint b{font-size:24px;color:#ffd84a;font-variant-numeric:tabular-nums}#stHint small{font-size:13px}
+#stGo{position:fixed;left:50%;transform:translateX(-50%);top:calc(232px + env(safe-area-inset-top));width:min(300px,calc(100vw - 40px));box-sizing:border-box;padding:14px;text-align:center;font-size:13px;line-height:1.6;background:rgba(10,24,32,.82);z-index:4}
+#stGo button{width:100%;padding:14px;margin-bottom:8px;font-size:18px;font-weight:800;border:0;border-radius:10px;background:#ffd84a;color:#111;touch-action:manipulation}
+#stTag{position:fixed;left:50%;transform:translateX(-50%);top:calc(310px + env(safe-area-inset-top));background:rgba(225,30,30,.94);color:#fff;font-size:15px;font-weight:800;padding:7px 14px;border-radius:999px;pointer-events:none;white-space:nowrap;z-index:3}
+body.stg #stTag{top:calc(288px + min(64vw,31vh,340px) + env(safe-area-inset-top))}
+/* STの並び：マークは左前に見えるので、右端のミニマップとボタンの下に小さく（3艇×2段） */
+#stRow{position:fixed;right:10px;top:calc(190px + env(safe-area-inset-top));width:150px;box-sizing:border-box;display:grid;grid-template-columns:repeat(3,1fr);gap:3px 2px;background:rgba(10,24,32,.6);border-radius:8px;padding:4px;pointer-events:none;font-weight:700;font-size:12px;line-height:18px;font-variant-numeric:tabular-nums}
+#stRow span{display:flex;align-items:center;gap:3px;padding:1px 2px;border-radius:5px;white-space:nowrap}#stRow .me{background:rgba(255,216,74,.28)}#stRow .ng{color:#ff8a7a}
+#stRow i{font-style:normal;flex:0 0 15px;font-size:11px;line-height:15px;text-align:center;border-radius:3px}
+body.stg #apTag,body.stg #evTag,body.stg #velMark{display:none!important}
+@media (max-height:480px){
+#stClock,#stHint,#stGo,#stTag{left:42%}#stGo{width:250px}
+#stClock{top:calc(6px + env(safe-area-inset-top));width:54vh}#stHint{top:calc(57vh + env(safe-area-inset-top))}#stGo{top:calc(20px + env(safe-area-inset-top))}
+#stRow{top:calc(112px + env(safe-area-inset-top))}#stTag{top:calc(74px + env(safe-area-inset-top))}body.stg #stTag{top:calc(71vh + env(safe-area-inset-top))}
+}
+.rr .nm .st{margin-left:6px;opacity:.75;font-size:11px}
+
+/* 近くの艇マーク（near_draw.js）：くっきりした艇の形＋白フチ＋濃い影 */
+#near{position:fixed;inset:0;pointer-events:none;z-index:2}
+.nb{position:absolute;left:0;top:0;filter:drop-shadow(0 0 3px rgba(0,0,0,.85))}
+.nb[hidden]{display:none}
+.nb svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.nb path{stroke:#fff;stroke-width:2.6;stroke-linejoin:round}.nb .ol{stroke:#0b1418;stroke-width:6.5;fill:#0b1418}
+.nb b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:800;line-height:1}
+.nb.bad .ol,.nb.ok .ol{stroke-width:9.5}.nb.bad .bt,.nb.ok .bt{stroke-width:5}
+/* ぶつかりそう：不良航法になるなら赤の点滅、ならないなら緑 */
+.nb.bad{filter:drop-shadow(0 0 5px #ff2a1a) drop-shadow(0 0 9px #ff2a1a)}.nb.bad .bt{animation:nbW .4s steps(1) infinite}
+.nb.ok{filter:drop-shadow(0 0 5px #35f07a) drop-shadow(0 0 9px #35f07a)}.nb.ok .bt{stroke:#35f07a}
+@keyframes nbW{0%{stroke:#fff}50%{stroke:#ff2a1a}}
+#evTag.fl{background:#d4141f;font-size:14px;padding:6px 14px}
+/* 117回目：転覆と、転覆艇の近くの追い越しの知らせは大きく（12→17px）。上のタグ（apTag）は下のタグに重ならないよう、大きくなった分だけ上げる */
+#evTag.big,#apTag.big{font-size:17px;line-height:1.25;padding:7px 16px;z-index:5;width:max-content;max-width:calc(100vw - 20px);box-sizing:border-box;white-space:normal;text-align:center;text-wrap:balance;border-radius:20px}#apTag.big{margin-top:-10px}
+@media (max-height:480px){#evTag.big,#apTag.big{left:calc(50vw - 145px);max-width:calc(100vw - 300px)}}   /* 横画面：右上のコース図とボタンに重ならないよう左へ寄せる */
+.flb{margin-left:6px;color:#ff8a7a!important;opacity:1!important;font-weight:700}
+
+/* 33回目g：縦に短い画面（スマホアプリの中など）：スタート前のひとことを左に寄せ、上げたスティックに重ねない */
+@media (min-height:481px) and (max-height:720px) and (max-width:520px){
+#stHint{left:10px;transform:none;width:146px;box-sizing:border-box;white-space:normal;padding:4px 8px;font-size:12px;line-height:1.25}
+#stHint b{font-size:20px;white-space:nowrap}#stHint small{font-size:12px}
+}
+/* 33回目h：スタートラインを越えるまではコースを変えられない → スティックの下の字を目立たせる */
+body.stlock #stickCap{color:#ffd84a;opacity:1;font-weight:700}
+
+/* 33回目l：ピット離れ〜待機位置。いまやること・残り時間・飛ばすボタン */
+#stGo #stSkip{background:rgba(255,255,255,.16);color:#fff;font-size:14px;font-weight:700;padding:10px;border:1px solid rgba(255,255,255,.4)}
+#pitBar{position:fixed;left:50%;transform:translateX(-50%);top:calc(238px + env(safe-area-inset-top));display:flex;align-items:center;gap:12px;padding:6px 8px 6px 14px;z-index:4;white-space:nowrap;background:rgba(10,24,32,.72)}
+#pitBar b{display:block;font-size:15px;color:#ffd84a}#pitBar small{font-size:12px;font-variant-numeric:tabular-nums}
+#pitBar button{border:0;border-radius:8px;background:#e9eef0;color:#111;font-weight:700;font-size:14px;padding:10px 14px;touch-action:manipulation}
+@media (max-height:480px){#pitBar{left:42%;top:calc(8px + env(safe-area-inset-top))}}
+
+/* 33回目t：旋回の向きガイド（turn_draw.js） */
+#tgd{position:fixed;left:50%;top:calc(184px + env(safe-area-inset-top));width:88px;height:88px;margin-left:-44px;pointer-events:none;z-index:2}
+#tgd svg{width:100%;height:100%;overflow:visible;display:block}
+#tgd .bg{fill:rgba(10,24,32,.62)}#tgd .rim{fill:none;stroke:rgba(255,255,255,.4);stroke-width:1.5}
+#tgd .fan{fill:rgba(255,255,255,.22)}#tgd .ndl path{stroke:#fff;stroke-width:3.5;stroke-linecap:round}
+#tgd .bt{fill:#e9eef0;stroke:#0b1418;stroke-width:1.5}
+#tgd .tg path{fill:#ffd84a;stroke:#0b1418;stroke-width:1.5;stroke-linejoin:round}
+#tgd .nm{fill:#ffd84a;font-size:13px;font-weight:800;stroke:#0b1418;stroke-width:3px;paint-order:stroke}
+#tgd b{position:absolute;left:100%;top:50%;transform:translate(4px,-50%);font-size:18px;font-weight:800;color:#0b1418;background:#35f07a;border-radius:8px;padding:3px 9px;white-space:nowrap;display:none}
+#tgd.go b{display:block}
+#tgd.go .tg path,#tgd.ok .tg path{fill:#35f07a}#tgd.go .nm,#tgd.ok .nm{fill:#35f07a}#tgd.go .rim,#tgd.ok .rim{stroke:#35f07a;stroke-width:4}#tgd.go .ndl path{stroke:#35f07a}
+#tgdTag{position:fixed;left:0;top:0;pointer-events:none;z-index:1;font-size:13px;font-weight:800;color:#111;background:#ffd84a;border-radius:6px;padding:1px 7px}
+#tgdTag::after{content:'';position:absolute;left:50%;top:100%;margin-left:-5px;border:5px solid transparent;border-top-color:#ffd84a}
+body.tgd #evTag{top:calc(276px + env(safe-area-inset-top))}body.tgd #apTag{top:calc(304px + env(safe-area-inset-top))}
+@media (max-height:480px){#tgd{top:calc(6px + env(safe-area-inset-top))}body.tgd #evTag{top:calc(98px + env(safe-area-inset-top))}body.tgd #apTag{top:calc(126px + env(safe-area-inset-top))}}
+body.tgd #note{display:none}
+
+/* 33回目u：進行方向の印の中のコース図（vel_dir.js） */
+#velMark svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#velMark .bt path{fill:rgba(12,22,28,.62);stroke:rgba(255,255,255,.9);stroke-width:1.6}
+#velMark b{position:absolute;left:100%;top:50%;transform:translate(30px,-50%);font-size:17px;font-weight:800;color:#0b1418;background:#35f07a;border-radius:8px;padding:2px 8px;white-space:nowrap;display:none}
+#velMark.go b{display:block}#velMark.go,#velMark.ok{border-color:#35f07a;border-width:4px}
+#velMark .tk{stroke:#4dfcff;stroke-width:2.5}#velMark .tk.on{stroke:#ffd84a;stroke-width:4}
+/* 37回目：円の外の1M・2Mの札（vel_dir.js） */
+#velMark .lb{fill:#4dfcff;font-size:12px;font-weight:800;stroke:#0b1418;stroke-width:3px;paint-order:stroke}#velMark .lb.on{fill:#ffd84a;font-size:14px}
+/* 47回目：機力の一覧 */
+.mot table{width:100%;border-collapse:collapse;font-size:13px;line-height:1.3;font-variant-numeric:tabular-nums;text-align:center;margin-top:8px}
+.mot th{font-size:11px;font-weight:600;opacity:.75;padding:1px 2px}.mot td{padding:2px}.mot td small{display:inline;margin:0;opacity:.7}
+.mot i{display:inline-block;width:20px;border-radius:4px;font-style:normal;font-weight:800}.mot tr.me{background:rgba(255,216,74,.22)}
+.mot .hi{color:#ffd84a;font-weight:800}.mot .lo{color:#8fb4c8}
+@media (orientation:landscape) and (max-height:500px){#stGo:not([hidden]){display:grid;grid-template-columns:1fr 1fr;column-gap:12px;align-items:start;left:43%;width:344px;padding:12px;font-size:12px;line-height:1.5}#stGo .mot{grid-column:2;grid-row:1/4}#stGo .mot:empty{display:none}#stGo .mot table{margin:0;font-size:12px}#stGo button{padding:12px 4px;font-size:16px}#stGo #stSkip{font-size:12px;padding:9px 2px}}
+
+/* 48回目：出走前の一覧（機力／選手）の切り替え */
+.mot .sw{display:flex;gap:6px;margin-top:8px}#stGo .mot .sw button{flex:1;width:auto;margin:0;padding:7px 0;font-size:13px;font-weight:700;border-radius:7px;background:rgba(255,255,255,.14);color:#fff}#stGo .mot .sw button.on{background:#ffd84a;color:#111}
+#skBody[hidden]{display:none}#skCls,#skTac{font-size:16px}
+.mot td.per{white-space:nowrap;font-size:11px}.mot td.per small{margin-left:2px;font-size:10px}.mot table.sk th{font-size:10px;padding:1px 0;white-space:nowrap}#hStamRow{display:inline}#hStamRow[hidden]{display:none}
+
+/* 55回目：覚える技（tech_ui.js）。1周1Mの選択・選んだ札は左下（振り返りボタンの上）、直線メニューは指の上 */
+#tcMenu{position:fixed;width:196px;padding:8px 10px 10px;border:2px solid #ffd84a;border-radius:12px;background:rgba(10,24,32,.72);color:#fff;text-align:center;overflow:hidden;z-index:4;touch-action:none;font-family:inherit}
+#tcMenu b{display:block;font-size:17px;color:#ffd84a}#tcMenu small{font-size:11px;white-space:nowrap}
+#tcMenu i{position:absolute;left:0;bottom:0;height:4px;background:#ffd84a}#tcMenu.on{background:#ffd84a;color:#111}#tcMenu.on b{color:#111}#tcMenu.on i{background:#111}
+@media (min-height:481px) and (max-height:680px) and (max-width:520px){
+body.stg #hud .row:nth-of-type(n+4):nth-of-type(-n+8){display:none}
+body.stg #stClock{top:calc(170px + env(safe-area-inset-top))}body.stg #stHint{top:calc(176px + min(64vw,31vh,340px) + env(safe-area-inset-top))}
+body.stg #stTag{top:calc(176px + min(64vw,31vh,340px) + env(safe-area-inset-top))}
+}
+/* 55回目d：選んだら黄色で3回点滅して消える（時間は tech_ui.js の BL と合わせる） */
+#tcMenu.on{pointer-events:none;animation:tcB .2s steps(1) 3}@keyframes tcB{0%{opacity:1}55%{opacity:.15}}#tcMenu.on i{display:none}
+/* 55回目e：縦の短い画面では、スタート前のひとこと（左）と赤い札（右）を分ける。1Mの技のメニューが出ている間（body.tcf）、赤い札は右上へよける */
+@media (min-height:481px) and (max-height:720px) and (max-width:520px){body.stg #stTag{left:auto;right:10px;transform:none;top:calc(246px + min(64vw,31vh,340px) + env(safe-area-inset-top));font-size:13px;padding:6px 12px;white-space:normal;max-width:calc(100vw - 172px);box-sizing:border-box;border-radius:14px}}
+@media (min-height:481px) and (max-height:680px) and (max-width:520px){body.stg #stTag{top:calc(176px + min(64vw,31vh,340px) + env(safe-area-inset-top))}}
+@media (min-height:481px) and (max-width:520px){body.tcf:not(.stg) #stTag{left:auto;right:10px;transform:none;top:calc(186px + env(safe-area-inset-top));white-space:normal;max-width:calc(100vw - 212px);box-sizing:border-box;border-radius:14px;font-size:14px;padding:5px 11px}}
+/* 55回目e：自動の間は、進行方向の円の中に AUTO を点滅させる（艇は薄くする） */
+#velMark .au{display:none;fill:#ffd84a;font-size:19px;font-weight:900;stroke:#0b1418;stroke-width:4px;paint-order:stroke}
+#velMark.auto{border-color:#ffd84a}#velMark.auto .bt{opacity:.3}#velMark.auto .au{display:block;animation:auB .8s steps(1) infinite}@keyframes auB{0%{opacity:1}65%{opacity:0}}
+/* 技ターン中（body.tcp）は、ほかの札を円の AUTO に重ねない */
+#velMark.auto{z-index:3}
+@media (min-height:481px){body.tcp #apTag{left:auto;right:10px;transform:none;top:calc(190px + env(safe-area-inset-top))}body.tcp #evTag{top:calc(240px + env(safe-area-inset-top))}}
+/* 55回目f：技を予約している間は、進行方向の円を黄色に塗る（水色＝ふだん、黄色＝予約中、黄色＋AUTO点滅＝自動中）。「戻す」の緑は優先 */
+#velMark.rsv:not(.go){border-color:#ffd84a;border-width:4px;background:rgba(255,216,74,.38);box-shadow:0 0 12px rgba(255,216,74,.8)}
+/* 55回目g：自動に入る0.3秒前・手動に戻る約0.5秒前は、AUTO を早く点滅（時刻の見積もりは tech.js の soon） */
+#velMark.fast .au{display:block;animation:auF .15s steps(1) infinite}@keyframes auF{0%{opacity:1}55%{opacity:0}}#velMark.rsv.fast .bt{opacity:.3}
+#velMark.fast{z-index:3}
+/* 55回目i：体力の弧（vel_dir.js の stam） */
+#velMark .st circle{fill:none;stroke-width:4.5}#velMark .s0{stroke:rgba(10,24,32,.6)}#velMark .s1{stroke:#fff}#velMark .s2{stroke:#0b1418;stroke-width:5}#velMark .low .s1{stroke:#ff4a3a}#velMark .low .s0{stroke:rgba(200,30,20,.55)}
+
+/* 60回目：出走前の風と波（タップで開いて選ぶ） */
+#stGo #envLine{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;margin:8px 0 0;padding:6px 10px;border:1px solid rgba(191,230,255,.55);border-radius:8px;background:rgba(191,230,255,.16);color:#fff;font-weight:700;font-size:14px;text-align:left;font-variant-numeric:tabular-nums}
+#envLine small{flex:none;font-size:12px;color:#ffd84a}#envLine *{pointer-events:none}
+#envPick[hidden],#evBody[hidden],#motTb[hidden]{display:none!important}
+#envPick{margin-top:8px}#envPick .g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#stGo #envPick button{width:auto;min-height:44px;margin:0;padding:4px;font-size:14px;font-weight:700;border-radius:8px;background:rgba(255,255,255,.14);color:#fff}
+#stGo #envPick button.on{background:#ffd84a;color:#111}
+#envPick .w{display:grid;grid-template-columns:64px 1fr 64px;gap:6px;align-items:center;margin-top:8px;text-align:center}#envPick .w b{font-size:16px}#envPick .w.off{opacity:.45}
+@media (orientation:landscape) and (max-height:500px){#stGo #envLine{grid-column:1;margin-top:4px;font-size:12px;min-height:36px}#stGo #envPick{grid-column:2;grid-row:1/6;margin-top:0}}
+/* 出走前の画面が下にはみ出さないように：縦が短い画面では上へ寄せ、それでも入らなければ中を動かせる */
+#stGo{max-height:calc(100dvh - 242px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain;z-index:4}
+@media (orientation:portrait) and (max-height:720px){#stGo{top:calc(110px + env(safe-area-inset-top));max-height:calc(100dvh - 120px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}}
+@media (orientation:landscape) and (max-height:500px){#stGo{max-height:calc(100dvh - 30px)}}
+@media (orientation:landscape) and (max-height:500px){#stGo #envPick button{font-size:12px;padding:2px;white-space:nowrap}#envPick .w{grid-template-columns:44px 1fr 44px}#envPick .w b{font-size:13px;white-space:nowrap}#stGo #envLine{padding:5px 8px;gap:4px}#envLine small{font-size:11px}}
+/* 62回目：チルトとペラ */
+#tnBox .tn{display:flex;gap:4px;align-items:center;margin-top:6px}#tnBox .tn span{flex:none;width:44px;font-size:12px;font-weight:700}
+#stGo #tnBox .tn button{flex:1;width:auto;min-width:0;margin:0;padding:9px 0;font-size:13px;font-weight:700;border-radius:7px;background:rgba(255,255,255,.14);color:#fff;white-space:nowrap}
+#stGo #tnBox .tn button.on{background:#ffd84a;color:#111}#stGo #tnBox .tn button:disabled{opacity:.3}
+#tnBox p{margin:5px 0 0;font-size:12px;line-height:1.4}#tnBox small{display:block;margin:0;font-size:11px;opacity:.75}
+@media (orientation:portrait){#stGo{top:calc(186px + env(safe-area-inset-top));width:min(380px,calc(100vw - 20px));padding:12px;max-height:calc(100dvh - 194px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;line-height:1.45}#stGo>button{padding:11px;margin-bottom:6px}#stGo #stSkip{padding:8px}}
+@media (orientation:landscape) and (max-height:500px){#stGo:not([hidden]){width:470px;left:36%;top:calc(8px + env(safe-area-inset-top));max-height:calc(100dvh - 16px);overflow-y:auto;touch-action:pan-y;grid-template-columns:1fr 1.05fr;row-gap:4px}#stGo #tnBox{grid-column:1/3;grid-row:5}#stGo .mot{grid-row:1/5}#stGo>button{margin-bottom:2px}#stGo #tnBox .tn button{padding:7px 0;font-size:13px}#stGo #tnBox small{display:inline;margin-left:6px}}
+@media (orientation:landscape) and (max-height:500px){#stGo #envPick{grid-row:1/5}}
+#stTag.info { background: rgba(8,28,38,.82); }  /* 93回目：進入の並び（注意ではない知らせ） */
+/* 98回目：進入の選択（見た目はチルト・ペラの行と同じ） */
+#enBox .tn{display:flex;gap:4px;align-items:center;margin-top:6px}#enBox .tn span{flex:none;width:44px;font-size:12px;font-weight:700}
+#stGo #enBox .tn button{flex:1;width:auto;min-width:0;margin:0;padding:9px 0;font-size:13px;font-weight:700;border-radius:7px;background:rgba(255,255,255,.14);color:#fff;white-space:nowrap}
+#stGo #enBox .tn button.on{background:#ffd84a;color:#111}#stGo #enBox .tn button:disabled{opacity:.3}
+#enBox p{margin:5px 0 0;font-size:12px;line-height:1.4}#enBox:empty{display:none}
+@media (orientation:landscape) and (max-height:500px){#stGo #enBox{grid-column:1/3;grid-row:6}#stGo #enBox .tn button{padding:7px 0}}
+</style>
+<style>
+/* 真上から見た画：上に重ねる情報（2D版の theme.css の見た目：すりガラス・角丸）。クラス名は tv- で始め、3D版の画面とぶつからないようにする */
+.tv-hud { --g: rgba(9,22,32,.62); --e: rgba(255,255,255,.12); position: absolute; left: 0; right: 0; top: 0; padding: calc(env(safe-area-inset-top, 0px) + 10px) max(12px, env(safe-area-inset-right, 0px)) 0 max(12px, env(safe-area-inset-left, 0px)); display: flex; justify-content: flex-end; pointer-events: none; color: #f5f8fa; font-family: "Zen Kaku Gothic New", "Hiragino Sans", system-ui, sans-serif; }
+.tv-clock[hidden] { display: none; }
+.tv-r { display: flex; gap: 4px; flex: none; }
+.tv-sock, .tv-mini { height: 48px; background: var(--g); border: 1px solid var(--e); border-radius: 12px; display: block; }
+.tv-sock { width: 46px; } .tv-mini { width: min(170px, calc(100vw - 230px)); }
+.tv-clock { position: absolute; left: 50%; top: 50%; width: min(86vw, 52vh, 440px); aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; opacity: .86; }
+@media (max-width: 374px) { .tv-r { flex-direction: column; align-items: flex-end; } .tv-mini { width: 70px; } }
+@media (min-width: 700px) { .tv-sock, .tv-mini { height: 74px; } .tv-sock { width: 56px; } .tv-mini { width: 200px; } }
+/* 3D版の画面の中で使うとき（top_ui.js） */
+#topCv, #topHud { position: fixed; inset: 0; width: 100%; height: 100%; display: none; pointer-events: none; }
+body.topv #topCv, body.topv #topHud { display: block; }
+body.topv #looks > button, body.topv #note, body.topv #mini, body.topv #velMark, body.topv #near, body.topv #tgd, body.topv #tgdTag, body.topv #cv { display: none !important; }
+body.topv #mapWrap { top: calc(64px + env(safe-area-inset-top)); }
+#topBtn { background: rgba(10,24,32,.78); color: #fff; border: 1px solid rgba(255,255,255,.35); border-radius: 8px; font: inherit; font-size: 13px; padding: 8px 12px; }
+@media (orientation: landscape) and (max-height: 500px) { body.topv #mapWrap { top: calc(90px + env(safe-area-inset-top)); } }
+</style>
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -167,93 +428,24 @@
   </section>
   <section><h4>自分のレース（直近30）</h4><div class="br"><button id="rlCopy">航跡の要点をコピー</button><button id="rlSave">航跡をファイル保存</button></div><p id="rlMsg"></p><textarea id="rlBox" hidden readonly></textarea><div id="rlList"></div><button id="rlClear" hidden>記録を消す</button></section>
 </div>
-<script src="../vendor/three.min.js"></script>
-<!-- 計算（画面に依存しない。node でも動く）：物理・自動運転・進路の判断・セミアシスト・引き波・コース・世界・レース・シミュレーション -->
-<script src="js/util.js?v=69493574"></script>
-<script src="js/hull.js?v=69493574"></script>
-<script src="js/body.js?v=69493574"></script>
-<script src="js/env.js?v=69493574"></script>
-<script src="js/phys.js?v=69493574"></script>
-<script src="js/motor.js?v=69493574"></script>
-<script src="js/skill.js?v=69493574"></script>
-<script src="js/tune.js?v=69493574"></script>
-<script src="js/tech.js?v=69493574"></script>
-<script src="js/spin.js?v=69493574"></script>
-<script src="js/wreck.js?v=69493574"></script>
-<script src="js/autopilot.js?v=69493574"></script>
-<script src="js/shibori.js?v=69493574"></script>
-<script src="js/plan.js?v=69493574"></script>
-<script src="js/stick_low.js?v=69493574"></script>
-<script src="js/assist.js?v=69493574"></script>
-<script src="js/wake.js?v=69493574"></script>
-<script src="js/wakemap.js?v=69493574"></script>
-<script src="js/barrier.js?v=69493574"></script>
-<script src="js/course.js?v=69493574"></script>
-<script src="js/start.js?v=69493574"></script>
-<script src="js/dial.js?v=69493574"></script>
-<script src="js/cruise.js?v=69493574"></script>
-<script src="js/near_calc.js?v=69493574"></script>
-<script src="js/turn_calc.js?v=69493574"></script>
-<script src="js/foul.js?v=69493574"></script>
-<script src="js/resist.js?v=69493574"></script>
-<script src="js/lineup.js?v=69493574"></script><script src="js/rejoin.js?v=69493574"></script><script src="js/pit.js?v=69493574"></script>
-<script src="js/retire.js?v=69493574"></script>
-<script src="js/entry.js?v=69493574"></script>
-<script src="js/think.js?v=69493574"></script>
-<script src="js/sashi1m.js?v=69493574"></script>
-<script src="js/turnline.js?v=69493574"></script>
-<script src="js/world.js?v=69493574"></script>
-<script src="js/race.js?v=69493574"></script>
-<script src="js/sim.js?v=69493574"></script>
-<!-- 画面（この順に実行する。計算の結果＝world を読んで描く） -->
-<script src="js/scene.js?v=69493574"></script>
-<script src="js/hull_draw.js?v=69493574"></script>
-<script src="js/boat_model.js?v=69493574"></script>
-<script src="js/spray.js?v=69493574"></script>
-<script src="js/wake_draw.js?v=69493574"></script>
-<script src="js/barrier_draw.js?v=69493574"></script>
-<script src="js/goal_line.js?v=69493574"></script>
-<script src="js/start_draw.js?v=69493574"></script>
-<script src="js/pit_draw.js?v=69493574"></script>
-<script src="js/attitude.js?v=69493574"></script>
-<script src="js/state.js?v=69493574"></script>
-<script src="js/motor_ui.js?v=69493574"></script>
-<script src="js/skill_ui.js?v=69493574"></script>
-<script src="js/tune_ui.js?v=69493574"></script>
-<script src="js/entry_ui.js?v=69493574"></script>
-<script src="js/track_brief.js?v=69493574"></script>
-<script src="js/record.js?v=69493574"></script>
-<script src="js/input.js?v=69493574"></script>
-<script src="js/stick_touch.js?v=69493574"></script>
-<script src="js/tech_ui.js?v=69493574"></script>
-<script src="js/settings.js?v=69493574"></script>
-<script src="js/hud.js?v=69493574"></script>
-<script src="js/view_opt.js?v=69493574"></script>
-<script src="js/near_draw.js?v=69493574"></script>
-<script src="js/turn_draw.js?v=69493574"></script>
-<script src="js/vel_dir.js?v=69493574"></script>
-<script src="js/wake_feel.js?v=69493574"></script>
-<script src="js/fullscreen.js?v=69493574"></script>
-<script src="js/mode.js?v=69493574"></script>
-<script src="js/racelog.js?v=69493574"></script>
-<script src="js/pit_ui.js?v=69493574"></script>
-<script src="js/env_ui.js?v=69493574"></script>
-<script src="js/start_ui.js?v=69493574"></script>
-<!-- 真上から見た画（70回目）：world・race を読むだけ。top_ui が一人称と切り替える -->
-<script src="js/top_water.js?v=69493574"></script>
-<script src="js/top_wake.js?v=69493574"></script>
-<script src="js/rescue.js?v=69493574"></script>
-<script src="js/top_view.js?v=69493574"></script>
-<script src="js/top_hud.js?v=69493574"></script>
-<script src="js/top_ui.js?v=69493574"></script>
-<script src="js/wreck_light.js?v=69493574"></script>
-<script src="js/motor_tone.js?v=69493574"></script>
-<script src="js/motor_snd.js?v=69493574"></script>
-<script src="js/main.js?v=69493574"></script>
-<!-- 年間キャリアとのつなぎ（統合版の中で開いたときだけ働く） -->
-<script src="js/career/bridge.js?v=69493574"></script>
-<script src="js/career/style.js?v=69493574"></script>
-<script src="js/career/link.js?v=69493574"></script>
-<script src="js/career/drill.js?v=69493574"></script>
+<script>
+// 3D画面の部品を順に読む。失敗したら少し待って3回まで取り直し、だめなら知らせる（親の画面があれば、親が出走表・授業へ戻す）
+window.R3LD = 1;
+(function () {
+  var L = [['../vendor/three.min.js', 'THREE'], ['js/all.js', 'R3A']], i = 0, n = 0, late = false;
+  addEventListener('load', function () { late = true; });
+  function next() {
+    if (i === L.length) { if (late) dispatchEvent(new Event('load')); return; }   // 取り直しで遅れたときは、読み終わりの合図をもう一度出す
+    var s = document.createElement('script'); s.src = L[i][0] + '?v=9c6d0d15' + (n ? '-' + n : ''); s.onerror = again;
+    s.onload = function () { if (!window[L[i][1]]) return again(); i++; n = 0; next(); }; document.body.appendChild(s);
+  }
+  function again() {
+    if (n++ < 3) return setTimeout(next, 500 * n);
+    if (parent !== window) return parent.postMessage({ r3: 'ng' }, '*');
+    var d = document.createElement('p'); d.style.cssText = 'position:fixed;inset:40% 16px auto;z-index:99;background:#0b1c26;color:#fff;padding:16px;border-radius:12px;text-align:center'; d.textContent = '読み込めませんでした。通信を確かめて、ページを読み込み直してください。'; document.body.appendChild(d);
+  }
+  next();
+})();
+</script>
 </body>
 </html>

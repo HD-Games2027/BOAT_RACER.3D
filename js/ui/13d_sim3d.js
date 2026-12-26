@@ -35,7 +35,7 @@
   }
   // 計算のファイルを1つにまとめる（1回だけ読む）。ファイルのまま開くと、置き場所によっては Worker の中から続きのファイルを読めない
   let packed = null;
-  const text = async p => { const q = await fetch(p, { cache: 'no-cache' }); if (!q.ok) throw new Error(p); return q.text(); };
+  const text = async (p, n = 0) => { try { const q = await fetch(p, { cache: n ? 'reload' : 'no-cache' }), t = await q.text(); if (!q.ok || /^\s*</.test(t)) throw new Error(p); return t; } catch (e) { if (n > 2) throw e; await new Promise(f => setTimeout(f, 500 * (n + 1))); return text(p, n + 1); } };
   const pack = () => packed = packed || (async () => {
     const t = await text(SRC + 'sim3d.js'), L = await Promise.all(JSON.parse(t.match(/SIM3_LIST = (\[[^\]]*\])/)[1]).map(f => text('r3/js/' + f)));
     return URL.createObjectURL(new Blob(['var SIM3_PACK = 1;\n' + L.concat(t).join('\n;\n')], { type: 'text/javascript' }));
