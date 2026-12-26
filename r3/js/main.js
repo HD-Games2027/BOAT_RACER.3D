@@ -33,6 +33,7 @@ function frame(now) {
     g.rotation.order = 'YXZ'; g.rotation.set(o.AT.q, s2.psi, o.AT.p);
     o.m.mot.rotation.y = -s2.delta; o.m.prop.rotation.x += dt * (8 + 90 * s2.thr);
   }
+  WLIGHT.draw(R, rvView);
   boat.position.set(S.x + Math.cos(S.psi) * P.hullC, AT.h, S.z - Math.sin(S.psi) * P.hullC); // 物理の原点＝重心、模型の原点＝艇体中央
   boat.rotation.order = 'YXZ'; boat.rotation.set(AT.q, S.psi, AT.p);
   var wf = wakeFeel(S, dt); boat.position.y += wf.y; boat.rotation.z += wf.p; // 引き波の揺れ（見た目だけ）
@@ -83,16 +84,18 @@ function frame(now) {
   } else hud.rv.textContent = 'なし';
   }
   evTag.classList.toggle('fl', EV.foulT > 0);
+  var evBig = EV.foulT > 0 && EV.foul.ov && EV.foul.a === me.fr;   // 大きく出す：転覆艇の近くの追い越し（注意と、自分の反則）
   if (EV.foulT > 0) { var FL = EV.foul, mF = me.fr; evTag.hidden = false; evTag.classList.remove('wk'); evTag.textContent = FL.ov ? (FL.a === mF ? '不良航法！' : FL.a + '号艇が不良航法') + '（転覆艇の近くで追い越し）' : FL.a === mF ? '不良航法！（' + FL.b + '号艇への' + FL.k + '）' : FL.a + '号艇が不良航法（' + (FL.b === mF ? 'あなた' : FL.b + '号艇') + 'への' + FL.k + '）'; }
   else if (EV.mkT > 0 && EV.mkT >= EV.hitT) { evTag.hidden = false; evTag.classList.remove('wk'); evTag.textContent = 'ターンマークに接触！（' + EV.mkN + '回目）'; }
   else if (EV.hitT > 0) { evTag.hidden = false; evTag.classList.remove('wk'); evTag.textContent = '接触！ ' + EV.who + '号艇（' + EV.hitN + '回目）'; }
-  else if (RACE.caution(race)) { evTag.hidden = false; evTag.classList.remove('wk'); evTag.textContent = '転覆艇の近く：追い越し禁止'; }
+  else if (RACE.caution(race)) { evBig = true; evTag.hidden = false; evTag.classList.remove('wk'); evTag.textContent = '転覆艇の近く：追い越し禁止'; }
   else if (S.bar > 0.1) { evTag.hidden = false; evTag.classList.remove('wk'); evTag.textContent = '小回り防止の帯に接触'; }
   else if ((S.wvVent || 0) > 0.25) { evTag.hidden = false; evTag.classList.add('wk'); evTag.textContent = '引き波：ペラが空気を噛む'; }
   else if ((S.sv || 0) > 0.2) { evTag.hidden = false; evTag.classList.add('wk'); evTag.textContent = '切りすぎ：ペラが空気を噛む'; }
   else if ((S.wvCapNow || 1) < 0.97) { evTag.hidden = false; evTag.classList.add('wk'); evTag.textContent = '引き波の泡の中'; }
   else if ((S.wvLift || 0) > 0.45) { evTag.hidden = false; evTag.classList.add('wk'); evTag.textContent = '引き波に乗った'; }
   else evTag.hidden = true;
+  evTag.classList.toggle('big', evBig); apTag.classList.toggle('big', autoOn && !!S.cap);
   MODE.draw(); SKLUI.hud(); TECUI.draw(); var tcT = TECUI.text();
   wakeGlow(S, dt); nearDraw(dt); turnGuide(dt);
   thBar.style.height = (inThr * 100) + '%';

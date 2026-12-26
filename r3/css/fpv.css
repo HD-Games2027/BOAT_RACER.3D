@@ -126,6 +126,8 @@ body.stg #apTag,body.stg #evTag,body.stg #velMark{display:none!important}
 .nb.ok{filter:drop-shadow(0 0 5px #35f07a) drop-shadow(0 0 9px #35f07a)}.nb.ok .bt{stroke:#35f07a}
 @keyframes nbW{0%{stroke:#fff}50%{stroke:#ff2a1a}}
 #evTag.fl{background:#d4141f;font-size:14px;padding:6px 14px}
+/* 117回目：転覆と、転覆艇の近くの追い越しの知らせは大きく（12→17px）。上のタグ（apTag）は下のタグに重ならないよう、大きくなった分だけ上げる */
+#evTag.big,#apTag.big{font-size:17px;line-height:1.25;padding:7px 16px;z-index:5;width:max-content;max-width:calc(100vw - 20px);box-sizing:border-box;white-space:normal;text-align:center;text-wrap:balance;border-radius:20px}#apTag.big{margin-top:-10px}
 .flb{margin-left:6px;color:#ff8a7a!important;opacity:1!important;font-weight:700}
 
 /* 33回目g：縦に短い画面（スマホアプリの中など）：スタート前のひとことを左に寄せ、上げたスティックに重ねない */

@@ -164,7 +164,7 @@
     meet.done = true;
     return null;
   }
-  function recordPlayer(C, meet, race, res) { race.res = res; applyRes(C, meet, race); race.maint = maintainRace(C, meet, race); rtPre(C, race); rtPost(C, race); fillLineups(meet); return race.maint; }
+  function recordPlayer(C, meet, race, res) { race.res = res; applyRes(C, meet, race); race.maint = maintainRace(C, meet, race); rtPre(C, race, meet); rtPost(C, race, meet); fillLineups(meet); return race.maint; }
   function simPlayer(C, meet, race) { recordPlayer(C, meet, race, simRace(C, meet, race)); }
 
   // 開催中の1着の数（フライング・欠場などは除く）。1勝ごとに成績ポイント+1

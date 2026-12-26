@@ -58,6 +58,14 @@ function buildWater(seg) {
 
 // ---------- コース ----------
 var M1 = CRS.M1, M2 = CRS.M2; // 位置は course.js
+// 上へ伸びる光（マーク・転覆した艇 wreck_light.js で共通）。geo：高さ BEAM_H の筒（y＝±BEAM_H/2）。下の3割は濃いまま、上へ徐々に薄れて先端で消える。遠くからも見えるよう霧をかけない
+var BEAM_H = 10;
+function beam(geo, col, op, add) {
+  var p = geo.attributes.position, c = new Float32Array(p.count * 4);
+  for (var i = 0; i < p.count; i++) { var h = (p.getY(i) / BEAM_H + 0.5 - 0.3) / 0.7; c[4 * i] = c[4 * i + 1] = c[4 * i + 2] = 1; c[4 * i + 3] = h <= 0 ? 1 : 1 - h; }   // 頂点ごとの透け具合
+  geo.setAttribute('color', new THREE.BufferAttribute(c, 4));
+  return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, vertexColors: true, transparent: true, opacity: op, depthWrite: false, fog: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending }));
+}
 function mark(m) {
   var g = new THREE.Group();
   var or = new THREE.MeshLambertMaterial({ color: 0xd8262c }), wh = new THREE.MeshLambertMaterial({ color: 0xf4f4f0 });
@@ -65,14 +73,8 @@ function mark(m) {
   [[0.55, 0.50, -0.2, 0.34, or], [0.42, 0.36, 0.34, 0.66, wh], [0.28, 0.16, 0.66, 0.95, or]].forEach(function (k) {
     var a = new THREE.Mesh(new THREE.CylinderGeometry(k[1], k[0], k[3] - k[2], 24), k[4]); a.position.y = (k[2] + k[3]) / 2; g.add(a);
   });
-  // 33回目w：マークの上に赤い光の柱。遠くからも見えるよう霧をかけず、外側にぼんやりした光。75回目：5→10m。下の3割は濃いまま、上へ徐々に薄れて先端で消える
-  function pillar(r, seg, col, op, add) {
-    var H = 10, geo = new THREE.CylinderGeometry(r, r, H, seg, 10, true), p = geo.attributes.position, c = new Float32Array(p.count * 4);
-    for (var i = 0; i < p.count; i++) { var h = (p.getY(i) / H + 0.5 - 0.3) / 0.7; c[4 * i] = c[4 * i + 1] = c[4 * i + 2] = 1; c[4 * i + 3] = h <= 0 ? 1 : 1 - h; }   // 頂点ごとの透け具合
-    geo.setAttribute('color', new THREE.BufferAttribute(c, 4));
-    var b = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, vertexColors: true, transparent: true, opacity: op, depthWrite: false, fog: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending }));
-    b.position.y = 0.95 + H / 2; g.add(b);
-  }
+  // 33回目w：マークの上に赤い光の柱。75回目：5→10m
+  function pillar(r, seg, col, op, add) { var b = beam(new THREE.CylinderGeometry(r, r, BEAM_H, seg, 10, true), col, op, add); b.position.y = 0.95 + BEAM_H / 2; g.add(b); }
   pillar(0.07, 10, 0xff3030, 1, false); pillar(0.22, 14, 0xff2020, 0.35, true);
   g.position.set(m.x, 0, m.z); scene.add(g);
 }

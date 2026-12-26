@@ -136,7 +136,7 @@
     R = KY.createRace(lineup, raceCond(meet.conds[race.day - 1]), lastTilt);
     const scName = race.sect === 'ser' ? meet.serName : meet.name, scKind = race.sect === 'gp' && race.kind === '優勝戦' ? 'グランプリ優勝戦' : race.sect === 'ser' && race.kind === '優勝戦' ? 'シリーズ優勝戦' : race.kind;
     SC = { mod: CR, raceId: race.id, kind: race.kind, sect: race.sect, meet: scName, grade: meet.grade, grad: !!meet.grad, msAdv: msA ? { ...msA, name: E.msR(C).name } : null, label: `${scName.replace(/^(SG|G1|G2|G3|一般) /, '')} ${race.day}日目 ${race.rno}R ${scKind}` };
-    E.rtPre(C, race); save(); SC.talk = raceTalk(race, 'pre');
+    E.rtPre(C, race, meet); save(); SC.talk = raceTalk(race, 'pre');
     buildCard(); show('#scr-card');
   }
   // 当日の予定（レースの間に何をするか）のボタン

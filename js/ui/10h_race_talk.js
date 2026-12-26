@@ -92,19 +92,19 @@
   }
   const rtFin = race => /優勝戦$/.test(race.kind) && race.kind !== '準優勝戦';
   // レース前。race.tk＝{ pre: [{ id, k 種類, text }], post } に残す（出走表を開き直しても同じことばを出す）
-  function rtPre(C, race) {
+  function rtPre(C, race, meet) {   // 卒業記念の間は、専用のことば（10j_grad_talk.js）
     if (race.tk || !race.lineup || !race.lineup.includes(0)) return;
     const p2 = rtPar2(C), N = C.rtN || {}, rank = x => x.k !== 'rv' ? 0 : ['wed', 'eng', 'date'].includes(loveKind(C, x.id)) ? 1 : 2;
     const L = race.lineup.filter(id => id !== 0).map(id => ({ id, k: rtKind(C, id, p2) })).filter(x => x.k)
       .sort((a, b) => rank(a) - rank(b) || (N[a.id] || 0) - (N[b.id] || 0)).slice(0, RT_N);
-    if (L.length) race.tk = { pre: L.map(x => ({ ...x, text: rtText(C, x.id, x.k, rtFin(race) ? 'preF' : 'pre') })) };
+    if (L.length) race.tk = { pre: L.map(x => ({ ...x, text: meet.grad ? gtPre(C, meet, race, x.id) : rtText(C, x.id, x.k, rtFin(race) ? 'preF' : 'pre') })) };
   }
   // レース後：前に話した人が、着順に合わせて話す
-  function rtPost(C, race) {
+  function rtPost(C, race, meet) {
     const K = race.tk, R = race.res; if (!K || K.post || !R || R.skip) return;
     const F = rtFin(race), pos = id => { const p = R.order.indexOf(id); return R.flags[id] || p < 0 ? null : p; }, me = pos(0);
     K.post = K.pre.map(({ id, k }) => {
       const p = pos(id), sc = me == null ? (p === 0 ? 'win' : p == null ? 'out' : 'FL失妨'.includes(R.flags[0]) ? 'my' : 'myC') : p == null ? 'out' : p === 0 ? (F ? 'winF' : 'win') : me === 0 ? (F ? 'loseF' : 'lose') : p < me ? 'up' : 'down';
-      return { id, k, text: rtText(C, id, k, sc) };
+      return { id, k, text: meet.grad ? gtPost(C, meet, race, id, sc) : rtText(C, id, k, sc) };
     });
   }
