@@ -112,6 +112,7 @@ function frame(now) {
   else if (!autoOn) apTag.hidden = true;
   var R0 = 106, kx = 120 + Math.sin(kth * D) * R0 * Math.max(kr, 0), ky = 120 - Math.cos(kth * D) * R0 * Math.max(kr, 0);
   knob.style.left = (kx / 240 * 100) + '%'; knob.style.top = (ky / 134 * 100) + '%';
+  MSND.frame(world, look * 135 * D, race && race.over);
   drawMini();
   autoQ(dt);
   requestAnimationFrame(frame);

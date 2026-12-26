@@ -401,6 +401,6 @@ var PH = (function () {
     for (var i = 0; i < P.hitC.length; i++) { var h = P.hitC[i], x = P.hullC + h[0]; g = Math.min(g, Math.hypot(s.x + c * x - mx, s.z - sn * x - mz) - h[1] - P.mkR); }
     return g;
   }
-  return { P: P, needAt: needAt, make: make, step: step, stickToDelta: stickToDelta, holdCut: holdCut, vaOf: vaOf, wave: wave, collide: collide, myOf: myOf, markGap: markGap, D: D };
+  return { P: P, thrust: thrust, needAt: needAt, make: make, step: step, stickToDelta: stickToDelta, holdCut: holdCut, vaOf: vaOf, wave: wave, collide: collide, myOf: myOf, markGap: markGap, D: D };
 })();
 if (typeof module !== 'undefined') module.exports = PH;

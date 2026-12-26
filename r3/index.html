@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>一人称3D 操作確認</title>
-<link rel="stylesheet" href="css/fpv.css?v=4dcd3955">
-<link rel="stylesheet" href="css/top.css?v=4dcd3955">
+<link rel="stylesheet" href="css/fpv.css?v=69493574">
+<link rel="stylesheet" href="css/top.css?v=69493574">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -49,6 +49,8 @@
   <label>指を離したあとハンドルが残る時間 <span class="v" id="sRelV"></span></label>
   <input type="range" id="sRel" min="0" max="1.5" step="0.1" value="0.5">
   <label><input type="checkbox" id="sHold"> 指を離してもハンドルをずっと保持</label>
+  <label>モーター音 <span class="v" id="sSndV"></span></label>
+  <input type="range" id="sSnd" min="0" max="100" step="5">
   <label>画質 <span class="v" id="qNow"></span></label>
   <select id="sQ"><option value="auto">自動</option><option value="high">高</option><option value="mid">中</option><option value="low">低</option></select>
   <small>スティック：中心から離すほど握る／左右の角度でハンドル。点線の内側はハンドルと1:1、外へ行くほど大きく切れる。目盛りの数字はモーター角。</small>
@@ -167,89 +169,91 @@
 </div>
 <script src="../vendor/three.min.js"></script>
 <!-- 計算（画面に依存しない。node でも動く）：物理・自動運転・進路の判断・セミアシスト・引き波・コース・世界・レース・シミュレーション -->
-<script src="js/util.js?v=4dcd3955"></script>
-<script src="js/hull.js?v=4dcd3955"></script>
-<script src="js/body.js?v=4dcd3955"></script>
-<script src="js/env.js?v=4dcd3955"></script>
-<script src="js/phys.js?v=4dcd3955"></script>
-<script src="js/motor.js?v=4dcd3955"></script>
-<script src="js/skill.js?v=4dcd3955"></script>
-<script src="js/tune.js?v=4dcd3955"></script>
-<script src="js/tech.js?v=4dcd3955"></script>
-<script src="js/spin.js?v=4dcd3955"></script>
-<script src="js/wreck.js?v=4dcd3955"></script>
-<script src="js/autopilot.js?v=4dcd3955"></script>
-<script src="js/shibori.js?v=4dcd3955"></script>
-<script src="js/plan.js?v=4dcd3955"></script>
-<script src="js/stick_low.js?v=4dcd3955"></script>
-<script src="js/assist.js?v=4dcd3955"></script>
-<script src="js/wake.js?v=4dcd3955"></script>
-<script src="js/wakemap.js?v=4dcd3955"></script>
-<script src="js/barrier.js?v=4dcd3955"></script>
-<script src="js/course.js?v=4dcd3955"></script>
-<script src="js/start.js?v=4dcd3955"></script>
-<script src="js/dial.js?v=4dcd3955"></script>
-<script src="js/cruise.js?v=4dcd3955"></script>
-<script src="js/near_calc.js?v=4dcd3955"></script>
-<script src="js/turn_calc.js?v=4dcd3955"></script>
-<script src="js/foul.js?v=4dcd3955"></script>
-<script src="js/resist.js?v=4dcd3955"></script>
-<script src="js/lineup.js?v=4dcd3955"></script><script src="js/rejoin.js?v=4dcd3955"></script><script src="js/pit.js?v=4dcd3955"></script>
-<script src="js/retire.js?v=4dcd3955"></script>
-<script src="js/entry.js?v=4dcd3955"></script>
-<script src="js/think.js?v=4dcd3955"></script>
-<script src="js/sashi1m.js?v=4dcd3955"></script>
-<script src="js/turnline.js?v=4dcd3955"></script>
-<script src="js/world.js?v=4dcd3955"></script>
-<script src="js/race.js?v=4dcd3955"></script>
-<script src="js/sim.js?v=4dcd3955"></script>
+<script src="js/util.js?v=69493574"></script>
+<script src="js/hull.js?v=69493574"></script>
+<script src="js/body.js?v=69493574"></script>
+<script src="js/env.js?v=69493574"></script>
+<script src="js/phys.js?v=69493574"></script>
+<script src="js/motor.js?v=69493574"></script>
+<script src="js/skill.js?v=69493574"></script>
+<script src="js/tune.js?v=69493574"></script>
+<script src="js/tech.js?v=69493574"></script>
+<script src="js/spin.js?v=69493574"></script>
+<script src="js/wreck.js?v=69493574"></script>
+<script src="js/autopilot.js?v=69493574"></script>
+<script src="js/shibori.js?v=69493574"></script>
+<script src="js/plan.js?v=69493574"></script>
+<script src="js/stick_low.js?v=69493574"></script>
+<script src="js/assist.js?v=69493574"></script>
+<script src="js/wake.js?v=69493574"></script>
+<script src="js/wakemap.js?v=69493574"></script>
+<script src="js/barrier.js?v=69493574"></script>
+<script src="js/course.js?v=69493574"></script>
+<script src="js/start.js?v=69493574"></script>
+<script src="js/dial.js?v=69493574"></script>
+<script src="js/cruise.js?v=69493574"></script>
+<script src="js/near_calc.js?v=69493574"></script>
+<script src="js/turn_calc.js?v=69493574"></script>
+<script src="js/foul.js?v=69493574"></script>
+<script src="js/resist.js?v=69493574"></script>
+<script src="js/lineup.js?v=69493574"></script><script src="js/rejoin.js?v=69493574"></script><script src="js/pit.js?v=69493574"></script>
+<script src="js/retire.js?v=69493574"></script>
+<script src="js/entry.js?v=69493574"></script>
+<script src="js/think.js?v=69493574"></script>
+<script src="js/sashi1m.js?v=69493574"></script>
+<script src="js/turnline.js?v=69493574"></script>
+<script src="js/world.js?v=69493574"></script>
+<script src="js/race.js?v=69493574"></script>
+<script src="js/sim.js?v=69493574"></script>
 <!-- 画面（この順に実行する。計算の結果＝world を読んで描く） -->
-<script src="js/scene.js?v=4dcd3955"></script>
-<script src="js/hull_draw.js?v=4dcd3955"></script>
-<script src="js/boat_model.js?v=4dcd3955"></script>
-<script src="js/spray.js?v=4dcd3955"></script>
-<script src="js/wake_draw.js?v=4dcd3955"></script>
-<script src="js/barrier_draw.js?v=4dcd3955"></script>
-<script src="js/goal_line.js?v=4dcd3955"></script>
-<script src="js/start_draw.js?v=4dcd3955"></script>
-<script src="js/pit_draw.js?v=4dcd3955"></script>
-<script src="js/attitude.js?v=4dcd3955"></script>
-<script src="js/state.js?v=4dcd3955"></script>
-<script src="js/motor_ui.js?v=4dcd3955"></script>
-<script src="js/skill_ui.js?v=4dcd3955"></script>
-<script src="js/tune_ui.js?v=4dcd3955"></script>
-<script src="js/entry_ui.js?v=4dcd3955"></script>
-<script src="js/track_brief.js?v=4dcd3955"></script>
-<script src="js/record.js?v=4dcd3955"></script>
-<script src="js/input.js?v=4dcd3955"></script>
-<script src="js/stick_touch.js?v=4dcd3955"></script>
-<script src="js/tech_ui.js?v=4dcd3955"></script>
-<script src="js/settings.js?v=4dcd3955"></script>
-<script src="js/hud.js?v=4dcd3955"></script>
-<script src="js/view_opt.js?v=4dcd3955"></script>
-<script src="js/near_draw.js?v=4dcd3955"></script>
-<script src="js/turn_draw.js?v=4dcd3955"></script>
-<script src="js/vel_dir.js?v=4dcd3955"></script>
-<script src="js/wake_feel.js?v=4dcd3955"></script>
-<script src="js/fullscreen.js?v=4dcd3955"></script>
-<script src="js/mode.js?v=4dcd3955"></script>
-<script src="js/racelog.js?v=4dcd3955"></script>
-<script src="js/pit_ui.js?v=4dcd3955"></script>
-<script src="js/env_ui.js?v=4dcd3955"></script>
-<script src="js/start_ui.js?v=4dcd3955"></script>
+<script src="js/scene.js?v=69493574"></script>
+<script src="js/hull_draw.js?v=69493574"></script>
+<script src="js/boat_model.js?v=69493574"></script>
+<script src="js/spray.js?v=69493574"></script>
+<script src="js/wake_draw.js?v=69493574"></script>
+<script src="js/barrier_draw.js?v=69493574"></script>
+<script src="js/goal_line.js?v=69493574"></script>
+<script src="js/start_draw.js?v=69493574"></script>
+<script src="js/pit_draw.js?v=69493574"></script>
+<script src="js/attitude.js?v=69493574"></script>
+<script src="js/state.js?v=69493574"></script>
+<script src="js/motor_ui.js?v=69493574"></script>
+<script src="js/skill_ui.js?v=69493574"></script>
+<script src="js/tune_ui.js?v=69493574"></script>
+<script src="js/entry_ui.js?v=69493574"></script>
+<script src="js/track_brief.js?v=69493574"></script>
+<script src="js/record.js?v=69493574"></script>
+<script src="js/input.js?v=69493574"></script>
+<script src="js/stick_touch.js?v=69493574"></script>
+<script src="js/tech_ui.js?v=69493574"></script>
+<script src="js/settings.js?v=69493574"></script>
+<script src="js/hud.js?v=69493574"></script>
+<script src="js/view_opt.js?v=69493574"></script>
+<script src="js/near_draw.js?v=69493574"></script>
+<script src="js/turn_draw.js?v=69493574"></script>
+<script src="js/vel_dir.js?v=69493574"></script>
+<script src="js/wake_feel.js?v=69493574"></script>
+<script src="js/fullscreen.js?v=69493574"></script>
+<script src="js/mode.js?v=69493574"></script>
+<script src="js/racelog.js?v=69493574"></script>
+<script src="js/pit_ui.js?v=69493574"></script>
+<script src="js/env_ui.js?v=69493574"></script>
+<script src="js/start_ui.js?v=69493574"></script>
 <!-- 真上から見た画（70回目）：world・race を読むだけ。top_ui が一人称と切り替える -->
-<script src="js/top_water.js?v=4dcd3955"></script>
-<script src="js/top_wake.js?v=4dcd3955"></script>
-<script src="js/rescue.js?v=4dcd3955"></script>
-<script src="js/top_view.js?v=4dcd3955"></script>
-<script src="js/top_hud.js?v=4dcd3955"></script>
-<script src="js/top_ui.js?v=4dcd3955"></script>
-<script src="js/wreck_light.js?v=4dcd3955"></script>
-<script src="js/main.js?v=4dcd3955"></script>
+<script src="js/top_water.js?v=69493574"></script>
+<script src="js/top_wake.js?v=69493574"></script>
+<script src="js/rescue.js?v=69493574"></script>
+<script src="js/top_view.js?v=69493574"></script>
+<script src="js/top_hud.js?v=69493574"></script>
+<script src="js/top_ui.js?v=69493574"></script>
+<script src="js/wreck_light.js?v=69493574"></script>
+<script src="js/motor_tone.js?v=69493574"></script>
+<script src="js/motor_snd.js?v=69493574"></script>
+<script src="js/main.js?v=69493574"></script>
 <!-- 年間キャリアとのつなぎ（統合版の中で開いたときだけ働く） -->
-<script src="js/career/bridge.js?v=4dcd3955"></script>
-<script src="js/career/style.js?v=4dcd3955"></script>
-<script src="js/career/link.js?v=4dcd3955"></script>
-<script src="js/career/drill.js?v=4dcd3955"></script>
+<script src="js/career/bridge.js?v=69493574"></script>
+<script src="js/career/style.js?v=69493574"></script>
+<script src="js/career/link.js?v=69493574"></script>
+<script src="js/career/drill.js?v=69493574"></script>
 </body>
 </html>
