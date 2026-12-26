@@ -1,0 +1,102 @@
+// 一人称3D 操作確認 — 画面の土台：レンダラー・カメラ・光・画質・水面・コース（マーク・壁・ブイ・スタンド）
+// ※ 画面のファイル（scene〜main）はページ全体で変数を共有し、index.html の順に実行する。phys・autopilot・assist・wake は単独のモジュール（node でも読める）
+var P = PH.P, D = PH.D;
+var cvs = document.getElementById('cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cvs, antialias: true, powerPreference: 'high-performance' });
+var scene = new THREE.Scene();
+var SKY = new THREE.Color(0xa9cfe6), FOG = new THREE.Color(0xc4dbe8);
+scene.background = SKY;
+scene.fog = new THREE.Fog(FOG, 120, 650);
+var camera = new THREE.PerspectiveCamera(70, 1, 0.05, 1500);
+camera.rotation.order = 'YXZ';
+scene.add(new THREE.HemisphereLight(0xdbeeff, 0x2f4a55, 0.85));
+var sun = new THREE.DirectionalLight(0xfff4e0, 0.9);
+var SUN = new THREE.Vector3(-0.45, 0.62, 0.64).normalize();
+sun.position.copy(SUN).multiplyScalar(100); scene.add(sun);
+
+// ---------- 画質 ----------
+var Q = { high: { dpr: 2, seg: 1.0 }, mid: { dpr: 1.5, seg: 0.6 }, low: { dpr: 1, seg: 0.35 } };
+var qMode = 'auto', qNow = 'mid';
+function applyQ(q) {
+  qNow = q;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, Q[q].dpr));
+  buildWater(Q[q].seg); if (typeof rebuildWake === 'function' && wakeR) rebuildWake({ high: 11, mid: 9, low: 7 }[q]); resize();
+  document.getElementById('qNow').textContent = { high: '高', mid: '中', low: '低' }[q] + (qMode === 'auto' ? '（自動）' : '');
+}
+
+// ---------- 水面 ----------
+var water, waterMat = new THREE.ShaderMaterial({
+  uniforms: { uT: { value: 0 }, uSun: { value: SUN }, uFog: { value: FOG }, uSky: { value: new THREE.Color(0xcfe4f0) }, uDeep: { value: new THREE.Color(0x1d4d5e) }, uShal: { value: new THREE.Color(0x3b7d86) }, uWv: { value: new THREE.Vector4(1, 0, 0, 0) } },   // uWv：風波の進む向き x・z、波高 [m]、白波の量（60回目。env_ui.js）
+  vertexShader: [
+    'uniform float uT; varying vec3 vW;',
+    'float h(vec2 p){return 0.05*sin(dot(p,vec2(0.21,0.13))+uT*1.3)+0.035*sin(dot(p,vec2(-0.17,0.29))+uT*1.7)+0.02*sin(dot(p,vec2(0.43,-0.37))+uT*2.3);}',
+    'void main(){vec4 w=modelMatrix*vec4(position,1.0);w.y+=h(w.xz);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}'
+  ].join('\n'),
+  fragmentShader: [
+    'uniform float uT; uniform vec3 uSun,uFog,uSky,uDeep,uShal; uniform vec4 uWv; varying vec3 vW;',
+    'float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);vec4 k=vec4(0.0,1.0,57.0,58.0)+dot(i,vec2(1.0,57.0));k=fract(sin(k)*43758.5453);return mix(mix(k.x,k.y,f.x),mix(k.z,k.w,f.x),f.y);}',
+    'vec2 g(vec2 p,vec2 k,float a,float s){float t=dot(p,k)+uT*s;return a*k*cos(t);}',
+    'void main(){vec2 p=vW.xz;vec2 d=vec2(0.0);',
+    'd+=g(p,vec2(0.21,0.13),0.05,1.3);d+=g(p,vec2(-0.17,0.29),0.035,1.7);d+=g(p,vec2(0.43,-0.37),0.02,2.3);',
+    'd+=g(p,vec2(1.7,0.9),0.012,3.1);d+=g(p,vec2(-1.1,2.3),0.009,3.9);d+=g(p,vec2(3.1,-2.6),0.006,5.2);d+=g(p,vec2(-4.7,-3.3),0.004,6.1);',
+    'vec3 v=normalize(cameraPosition-vW);float dist=length(cameraPosition-vW);vec2 e=uWv.xy;vec2 q=vec2(-e.y,e.x);float cap=0.0;',
+    'if(uWv.z>0.001){float A=uWv.z*0.5*(1.0-smoothstep(40.0,220.0,dist))*(0.55+0.9*nz(p*0.23+e*uT*-0.3));d+=g(p,e*4.6+q*0.9,A*0.55,-6.7);d+=g(p,e*3.3-q*1.3,A*0.6,-5.9);d+=g(p,e*6.9+q*2.1,A*0.25,-8.4);',
+    'vec2 c=vec2(dot(p,e)-uT*1.6,dot(p,q));cap=uWv.w*smoothstep(0.74-0.12*uWv.w,0.90,0.65*nz(c*vec2(1.5,0.5))+0.35*nz(c*vec2(4.7,1.9)))*smoothstep(0.35,0.65,nz(c*0.16+7.0))*(1.0-smoothstep(60.0,260.0,dist));}',
+    'vec3 n=normalize(vec3(-d.x,1.0,-d.y));',
+    'float fr=pow(1.0-max(dot(n,v),0.0),4.0);fr=mix(0.04,1.0,fr);',
+    'vec3 base=mix(uDeep,uShal,0.5+0.5*n.x);vec3 col=mix(base,uSky,fr*0.85);',
+    'vec3 r=reflect(-v,n);float sp=pow(max(dot(r,uSun),0.0),120.0)*1.4;col+=vec3(1.0,0.97,0.9)*sp;col=mix(col,vec3(0.93,0.97,0.98),cap*0.8);',
+    'float f=smoothstep(120.0,650.0,dist);gl_FragColor=vec4(mix(col,uFog,f),1.0);}'
+  ].join('\n')
+});
+function buildWater(seg) {
+  if (water) { scene.remove(water); water.geometry.dispose(); }
+  var g = new THREE.PlaneGeometry(1400, 900, Math.round(280 * seg), Math.round(180 * seg));
+  g.rotateX(-Math.PI / 2);
+  water = new THREE.Mesh(g, waterMat); scene.add(water);
+}
+
+// ---------- コース ----------
+var M1 = CRS.M1, M2 = CRS.M2; // 位置は course.js
+function mark(m) {
+  var g = new THREE.Group();
+  var or = new THREE.MeshLambertMaterial({ color: 0xd8262c }), wh = new THREE.MeshLambertMaterial({ color: 0xf4f4f0 });
+  // 公式の寸法：幅110cm・高さ95cm・3段の浮き（赤と白）。水の下に0.2m沈めておく（波で底が見えないように）
+  [[0.55, 0.50, -0.2, 0.34, or], [0.42, 0.36, 0.34, 0.66, wh], [0.28, 0.16, 0.66, 0.95, or]].forEach(function (k) {
+    var a = new THREE.Mesh(new THREE.CylinderGeometry(k[1], k[0], k[3] - k[2], 24), k[4]); a.position.y = (k[2] + k[3]) / 2; g.add(a);
+  });
+  // 33回目w：マークの上に赤い光の柱。遠くからも見えるよう霧をかけず、外側にぼんやりした光。75回目：5→10m。下の3割は濃いまま、上へ徐々に薄れて先端で消える
+  function pillar(r, seg, col, op, add) {
+    var H = 10, geo = new THREE.CylinderGeometry(r, r, H, seg, 10, true), p = geo.attributes.position, c = new Float32Array(p.count * 4);
+    for (var i = 0; i < p.count; i++) { var h = (p.getY(i) / H + 0.5 - 0.3) / 0.7; c[4 * i] = c[4 * i + 1] = c[4 * i + 2] = 1; c[4 * i + 3] = h <= 0 ? 1 : 1 - h; }   // 頂点ごとの透け具合
+    geo.setAttribute('color', new THREE.BufferAttribute(c, 4));
+    var b = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, vertexColors: true, transparent: true, opacity: op, depthWrite: false, fog: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending }));
+    b.position.y = 0.95 + H / 2; g.add(b);
+  }
+  pillar(0.07, 10, 0xff3030, 1, false); pillar(0.22, 14, 0xff2020, 0.35, true);
+  g.position.set(m.x, 0, m.z); scene.add(g);
+}
+mark(M1); mark(M2);
+// 1マーク〜2マークの間の帯は barrier_draw.js
+// 外側の小さいブイ（速さの目安）
+var bg = new THREE.SphereGeometry(0.35, 10, 8), bm = new THREE.MeshLambertMaterial({ color: 0xffb21a });
+var buoys = [];
+for (var x = -230; x <= 230; x += 20) buoys.push([x, -78]);
+for (var z = -78; z <= 62; z += 20) { buoys.push([245, z]); if (z < 20) buoys.push([-258, z]); }   // 2M側は、ピット（z≧24）と回り込む艇の外に置く
+var bInst = new THREE.InstancedMesh(bg, bm, buoys.length), mtx = new THREE.Matrix4();
+buoys.forEach(function (b, i) { mtx.makeTranslation(b[0], 0.15, b[1]); bInst.setMatrixAt(i, mtx); });
+scene.add(bInst);
+// スタンド
+var st = new THREE.Group(), gm = new THREE.MeshLambertMaterial({ color: 0x9aa3a8 }), gm2 = new THREE.MeshLambertMaterial({ color: 0x6f7a80 });
+for (var r = 0; r < 6; r++) { var s1 = new THREE.Mesh(new THREE.BoxGeometry(420, 2.2, 6), r % 2 ? gm : gm2); s1.position.set(0, 1.1 + r * 2.2, 78 + r * 5); st.add(s1); }
+var roof = new THREE.Mesh(new THREE.BoxGeometry(430, 1.2, 40), new THREE.MeshLambertMaterial({ color: 0xe8ecef })); roof.position.set(0, 19, 95); st.add(roof);
+var wall = new THREE.Mesh(new THREE.BoxGeometry(520, 1.0, 1.5), new THREE.MeshLambertMaterial({ color: 0x324048 })); wall.position.set(0, 0.3, 70); st.add(wall);
+scene.add(st);
+// 大時計
+var ck = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 0.6, 40), new THREE.MeshLambertMaterial({ color: 0xffffff }));
+ck.rotation.x = Math.PI / 2; ck.position.set(-40, 14, 68); scene.add(ck);
+var ckp = new THREE.Mesh(new THREE.BoxGeometry(0.6, 9, 0.6), gm2); ckp.position.set(-40, 4.5, 68.5); scene.add(ckp);
+// 標識ポール
+[[-20, 62], [20, 62], [60, 62]].forEach(function (p) { var pl = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 8, 8), new THREE.MeshLambertMaterial({ color: 0xf2f2f2 })); pl.position.set(p[0], 4, p[1]); scene.add(pl); });
+// 遠くの陸
+var land = new THREE.Mesh(new THREE.BoxGeometry(1600, 14, 40), new THREE.MeshLambertMaterial({ color: 0x5f7f62 })); land.position.set(0, 5, -470); scene.add(land);

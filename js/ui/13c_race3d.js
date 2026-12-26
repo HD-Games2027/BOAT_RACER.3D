@@ -1,0 +1,86 @@
+
+// ---------- 3D版を画面いっぱいに開く（R3D）：出走表の「レース開始」（結果を結果画面と成績へ渡す）と、養成所の授業 ----------
+// 年間キャリア・チャレンジ・単発の中身は変えない。使うのは、出走表ができた時点のレース R と、2D版の結果画面（showResult → record）だけ
+const R3D = (() => {
+  const SRC = 'r3/index.html?v=ff719391', LIMIT = 40000, TAC = { nige: 'sen', sashi: 'sashi', makuri: 'makuri' };
+  const css = document.createElement('style');
+  css.textContent = '.r3trk{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}.r3trk .btn{min-height:44px;padding:8px 6px;font-size:14px}.r3trk p,.r3trk textarea{grid-column:1/-1;margin:0}.r3trk textarea{height:110px;font-size:12px}.r3trk [hidden],.r3trk p:empty{display:none}#r3Box{position:fixed;inset:0;z-index:200;background:#062b3b;color:#fff}#r3Box iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#r3Box div{position:absolute;inset:0;display:grid;place-content:center;gap:14px;text-align:center;font-weight:700;padding:20px}';
+  document.head.append(css);
+  let on = null, no = 0;
+  // 選手1人の能力 → 3D版の形
+  const ab = b => { const o = { tac: TAC[b.ab.ftac] || 'sen', cls: b.cls, id: b.rid ?? b.waku, name: b.name, mw: b.mawari || 0, st0: b.stam0 ?? null }; for (const k of KY.AB5) o[k] = b.ab[k] ?? 30; o.sk = KY.learnOf(b.ab).filter(k => k === 'pit' || k === (b.ab.ftac === 'sashi' ? 'v' : 'w')); return o; };
+  // 2D版の出走表 R → 3D版（world.js）の設定
+  function pack(R) {
+    const P = R.player, c = R.cond, L = R.boats.map(b => ({ b, st: entTac(b.ab.ftac, b.waku), pr: (b.ab.style ?? 50) / 100 })), rv = L.filter(x => x.b !== P), me = L[P.waku - 1];
+    return { ids: R.boats.map(b => b.waku), nos: R.boats.map(b => b.motorNo), opt: { n: 5, start: true, pit: true, fight: true, entry: { ...pEntry }, cmin: R.boats.map(b => b.cmin || 1), wake: true, hit: true, cap: 90, seed: 1 + (R.seed >>> 0) % 1e6,
+      env: { ws: c.dir === 'calm' ? 0 : c.ws, dir: c.ws ? c.dir : 'calm', wave: c.wave, stab: !!c.stab, ph: (R.seed >>> 0) % 1000 / 10 },
+      mot: L.map(({ b }) => ({ no: b.motorNo, burst: b.motor.burst, start: b.motor.start, power: b.motor.power })), ab: L.map(x => ab(x.b)), tune: L.map(({ b }) => ({ tilt: b.tilt, prop: 'bal' })),
+      meFr: P.waku, meSt: me.st, mePr: me.pr, st: rv.map(x => x.st), pr: rv.map(x => x.pr) } };
+  }
+  // 3D版の結果（枠番で返る）→ R に書き込む。ここから先は2D版のレースが終わったときと同じ
+  function fill(R, o) {
+    for (const b of R.boats) {
+      const w = b.waku, i = o.order.indexOf(w), f = o.flags[w] || null;
+      b.status = i >= 0 ? 'fin' : 'out'; b.place = i >= 0 ? i + 1 : null; b.flag = f; b.st = o.st[w] ?? null; b.crossed = b.st != null; b.stam = o.stam[w] ?? 0; b.time3 = o.time[w] ?? null; b.foul3 = o.foul[w] || 0; b.ov3 = !!(o.ov && o.ov[w]); b.rs3 = (o.rs && o.rs[w]) || ''; b.course = (o.co && o.co[w]) || w;
+    }
+    R.kimarite = o.kim; R.result = R.boats.slice().sort((a, b) => (a.place || 9) - (b.place || 9) || a.waku - b.waku); R.trifecta = o.order.length >= 3 ? o.order.slice(0, 3).join('-') : null; R.done = true; R.r3 = true; R.sty = o.sty || null;
+  }
+  function finish(R0, o, trk) {
+    if (R !== R0 || R.done) return;
+    fill(R, o); $('#resultUI').hidden = true; show('#scr-race'); showResult();
+    const cut = SC && /^(予選|ドリーム戦|トライアル)/.test(SC.kind);
+    const w = R.result[0], P = R.player, bad = R.boats.filter(b => b.foul3).map(b => `${b.waku}号艇${b.ov3 ? '（転覆艇の近くで追い越し）' : ''}`);
+    $('#resultUI .cta').insertAdjacentHTML('beforebegin', `<p class="note" style="margin:10px 0 0">${w.time3 ? `1着 ${clkT(w.time3)}` : ''}${P.time3 && P !== w ? `　あなた ${clkT(P.time3)}` : ''}${bad.length ? `　不良航法：${bad.join('・')}${!SC || SC.grad || SC.mod !== CR ? cut ? `（得点から${KY.FOUL_PT}点引く）` : '' : `（${cut ? `得点から${KY.FOUL_PT}点引く・` : ''}事故点${CR.E.ACC.FOUL}点）`}` : ''}</p>`);
+    if (trk) track(trk);
+  }
+  // 航跡：要点はコピー、全部入りはファイル保存（claude.ai では downloads の機能を通す）。できない画面では枠に出す
+  let saver = null; if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { saver = d; }, () => {});
+  function track(t) {
+    $('#resultUI .cta').insertAdjacentHTML('beforebegin', '<div class="r3trk"><button class="btn" id="tkCopy">航跡の要点をコピー</button><button class="btn" id="tkSave">航跡をファイル保存</button><p class="note" id="tkMsg"></p><textarea id="tkBox" hidden readonly></textarea></div>');
+    const say = x => { $('#tkMsg').textContent = x; }, box = (x, why) => { const b = $('#tkBox'); say(why); b.value = x; b.hidden = false; b.select(); }, hide = () => { $('#tkBox').hidden = true; };
+    $('#tkCopy').onclick = () => { const bad = () => box(t.brief, 'コピーできなかったので、下の枠から選んでコピーしてください'); try { navigator.clipboard.writeText(t.brief).then(() => { hide(); say(`要点をコピーしました（約${t.brief.length.toLocaleString()}文字）`); }, bad); } catch (e) { bad(); } };
+    $('#tkSave').onclick = () => {
+      const z = v => String(v).padStart(2, '0'), d = new Date(), n = `koseki_${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}.txt`, alt = why => box(t.all, why + '代わりに、全部の記録を下の枠に出しました。選んでコピーしてください');
+      if (!saver) return alt('この画面ではファイルを保存できません。');
+      say('保存の確認を待っています…');
+      saver.save({ filename: n, data: t.all }).then(() => { hide(); say(`保存先に渡しました：${n}（約${Math.round(new Blob([t.all]).size / 1024)}KB）`); }, e => { const c = e && e.code; if (c === 'declined') say('保存をやめました'); else if (c === 'rate_limited') say('保存の確認がもう出ています。少し待ってから、もう一度押してください'); else alt('ファイルを保存できませんでした。'); });
+    };
+  }
+  function close() { if (!on) return; clearTimeout(on.tm); on.box.remove(); on = null; document.documentElement.style.overflow = ''; }
+  function fail(t) { if (!on) return; const back = on.back; on.fr.remove(); on.box.innerHTML = `<div><p>${t}</p><button class="btn primary">${on.bl}へ戻る</button></div>`; on.box.querySelector('button').onclick = () => { close(); back(); }; }
+  // msg＝開いたあとに送る内容、end(m)＝結果が返ったとき、back()・bl＝読み込めなかったときの戻り先
+  function launch(msg, end, back, bl) {
+    if (on) return; const box = document.createElement('div'), fr = document.createElement('iframe');
+    box.id = 'r3Box'; box.innerHTML = '<div>水面へ向かっています…</div>'; fr.title = 'レース'; fr.allow = 'fullscreen; screen-wake-lock'; fr.src = SRC; box.append(fr); document.body.append(box); document.documentElement.style.overflow = 'hidden';
+    on = { msg, end, back, bl, box, fr, key: ++no, tm: setTimeout(() => fail('レースの画面を読み込めませんでした。'), LIMIT) };
+  }
+  function open() { const R0 = R; if (R0 && !R0.done) launch({ r3: 'race', label: SC.label, q: pack(R0) }, m => finish(R0, m.o, m.trk), () => { if (R === R0) show('#scr-card'); }, '出走表'); }
+  // 養成所の授業：L＝同期6人の能力（先頭が自分）。end(r)＝結果（途中でやめたら null）
+  function drill(kind, tc, L, end, std, h) { const A = L.map(a => ({ ...ab({ ab: a, cls: a.cls, rid: a.id, name: a.name }), ftac: a.ftac, style: a.style })); launch({ r3: 'drill', kind, tc, me: A[0], cls: A.slice(1), std, h }, m => end(m.res), () => end(null), '授業'); }
+  addEventListener('message', e => {
+    if (!on || e.source !== on.fr.contentWindow || !e.data) return; const m = e.data;
+    if (m.r3 === 'ready') { clearTimeout(on.tm); on.box.querySelector('div').remove(); on.fr.contentWindow.postMessage({ ...on.msg, key: on.key, set: OPT3.get() }, '*'); on.fr.focus(); }
+    else if ((m.r3 === 'res' || m.r3 === 'drillEnd') && m.key === on.key) { const f = on.end; close(); f(m); }
+  });
+  $('#go').onclick = open;
+
+  // ---- 2D版で育てたセーブを初めて開いたとき：技を3D版の決まりへ1回だけ直す ----
+  //  直す前のセーブは、アカウントの別の場所（career_bak2d~…）に写しを残す。写しが書けなければ直さない
+  const UP = { nige: 'v', sashi: 'w', makuri: 't' }, TO = { nige: 'w', sashi: 'v', makuri: 'w' };   // 2D版でターン80の技を覚えていた人は、衰えて80を切っていても3D版の技を持ち続ける
+  function convert(C) {
+    let n = 0; for (const r of C.racers) if (r && r.ab) { const ab = r.ab, had = ab.learn || []; ab.learn = KY.learnOf({ ...ab, learn: had.filter(k => k === 'pit' || k === 'pc' || k === 'mc').concat(had.includes(UP[ab.ftac]) ? [TO[ab.ftac]] : []) }); ab.tech = KY.techOf(ab); n++; }
+    if (C.rvSk0) C.rvSk0 = C.racers[0].ab.learn.slice(); C.newSk = []; C.newSkSeen = []; C.tech3d = 1; return n;
+  }
+  async function backup(C) {
+    if (!window.claude || !window.claude.use) return; const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]), uid = db && user && await user.id(); if (!uid) return;
+    const col = db.collection('data/users/' + uid), s = JSON.stringify(C), CH = 60000, n = Math.ceil(s.length / CH);
+    if ((await col.doc('career_bak2d~meta').get()).exists) return;
+    for (let i = 0; i < n; i++) await col.doc('career_bak2d~' + i).set({ b: s.slice(i * CH, (i + 1) * CH) });   // 項目名 s は「セーブデータの整理」で消えるので使わない
+    await col.doc('career_bak2d~meta').set({ n, len: s.length, t: Date.now() });
+  }
+  async function adopt() { const C = CR.peek(); if (!C || C.tech3d) return; await backup(C); if (CR.peek() === C) { convert(C); CR.saveNow(); } }
+  const hub0 = CR.hub; let busy = false;
+  CR.hub = () => { const C = CR.peek(); if (!C || C.tech3d) return hub0(); if (busy) return; busy = true;
+    adopt().then(() => hub0(), () => { $('#ttWarn').hidden = false; $('#ttWarn').textContent = '前のセーブの写しを作れなかったので、始めるのを止めました。通信を確かめて、もう一度押してください。'; }).finally(() => { busy = false; }); };
+  return { pack, fill, convert, open, drill };
+})();

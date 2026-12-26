@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>一人称3D 操作確認</title>
+<link rel="stylesheet" href="css/fpv.css?v=ff719391">
+<link rel="stylesheet" href="css/top.css?v=ff719391">
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hud" class="pan">
+  <div id="hPos" hidden></div>
+  <div class="sp"><span id="hSp">0</span><small>km/h</small></div>
+  <div class="row"><span>モーター</span><span class="mo" id="hMo">0°</span></div>
+  <div class="row"><span>ハンドル換算</span><span id="hHd">0°</span></div>
+  <div class="row"><span>レバー</span><span id="hLv">0%</span></div>
+  <div class="row"><span>旋回半径</span><span id="hR">直進</span></div>
+  <div class="row"><span>横滑り</span><span id="hB">0°</span></div>
+  <div class="row"><span>横G</span><span id="hG">0G</span></div>
+  <div class="row"><span>体重移動</span><span id="hBody">中央</span></div>
+  <div class="row"><span>経過<span id="hStamRow" hidden>・体力</span></span><span><span id="hLap">0s</span><span id="hStam"></span></span></div>
+  <div class="row" id="hRvRow"><span>近い艇</span><span id="hRv">-</span></div>
+</div>
+<div id="velMark"><span>進行方向</span></div>
+<div id="note">PC：↑握る ←→ハンドル Q/E振り返り M自動運転 Sセミ T技</div>
+<div id="mapWrap"><canvas id="mini" width="300" height="192"></canvas><div class="br"><button id="apBtn">自動運転</button><button id="gear">⚙ 設定</button></div><div class="br"><button id="asBtn">セミ</button><button id="fsBtn" aria-label="全画面" hidden>⛶</button></div><div class="br"><button id="resOpen" hidden>結果を見る</button></div></div>
+<div id="apTag" hidden></div>
+<div id="wkGlow"></div>
+<div id="evTag" hidden></div>
+<div id="panel" class="pan" hidden>
+  <div id="tabs"><button data-t="tOp" class="on">操作</button><button data-t="tAp">自動</button><button data-t="tRec">記録</button><button data-t="tBoat">艇</button><button data-t="tSk">選手</button><button data-t="tRv">並走</button></div>
+  <div class="tab" id="tOp">
+  <label><input type="checkbox" id="sSemi"> セミアシスト（出口の切り戻し・当て舵）</label>
+  <label>モーター最大振れ角 <span class="v" id="sMaxV"></span></label>
+  <input type="range" id="sMax" min="20" max="45" step="1" value="35">
+  <label>ハンドルと1:1の範囲 <span class="v" id="sLinV"></span></label>
+  <input type="range" id="sLin" min="10" max="45" step="1" value="30">
+  <label>モーターが首を振る速さ <span class="v" id="sRateV"></span></label>
+  <input type="range" id="sRate" min="20" max="180" step="5" value="60">
+  <label>レバーの握り方（中心からの距離とレバー）</label>
+  <select id="sKnee"><option value="0">直線（距離30%で27%。今まで）</option><option value="0.5">早め（距離30%で50%）</option><option value="0.7">もっと早め（距離30%で70%）</option></select>
+  <label>中心の不感帯 <span class="v" id="sDzV"></span></label>
+  <input type="range" id="sDz" min="0" max="25" step="1" value="10">
+  <label><input type="checkbox" id="sVel" checked> 実際に進んでいる方向の印を表示（円の位置＝進んでいる方向。白い艇＝艇首、左の目盛り＝2M・右の目盛り＝1M、次のマークの側が黄色）</label>
+  <label><input type="checkbox" id="vTurn" checked> 旋回の向きガイド（手動の旋回中だけ）</label>
+  <label><input type="checkbox" id="vDev"> 左上に開発用の数字を出す（速度・モーターの角度・レバー・旋回半径・横Gなど。外すと順位と周回だけ）</label>
+  <small>進行方向の円の中で、もう戻してよいと円が緑になり「戻す」と出ます。</small>
+  <label>指を離したあとハンドルが残る時間 <span class="v" id="sRelV"></span></label>
+  <input type="range" id="sRel" min="0" max="1.5" step="0.1" value="0.5">
+  <label><input type="checkbox" id="sHold"> 指を離してもハンドルをずっと保持</label>
+  <label>画質 <span class="v" id="qNow"></span></label>
+  <select id="sQ"><option value="auto">自動</option><option value="high">高</option><option value="mid">中</option><option value="low">低</option></select>
+  <small>スティック：中心から離すほど握る／左右の角度でハンドル。点線の内側はハンドルと1:1、外へ行くほど大きく切れる。目盛りの数字はモーター角。</small>
+  <small>セミ：切ったままでも次の直線の向きで止まるよう先回りして戻す。スティックを中央寄りにすると、余計な回頭を反対へ当てて止める。PCは S キー。</small>
+  </div>
+  <div class="tab" id="tAp" hidden>
+  <label>走る線（中央線から） <span class="v" id="aLaneV"></span></label>
+  <input type="range" id="aLane" min="6" max="26" step="1" value="16">
+  <label>切り始め（マークが左前に見える角度） <span class="v" id="aTrigV"></span></label>
+  <input type="range" id="aTrig" min="15" max="60" step="1" value="46">
+  <label>切るときに落とすレバー <span class="v" id="aLevV"></span></label>
+  <input type="range" id="aLev" min="0" max="100" step="5" value="60">
+  <label>落としておく時間 <span class="v" id="aTV"></span></label>
+  <input type="range" id="aT" min="0" max="2" step="0.1" value="0.8">
+  <small>スティックかキーに触れると手動に戻ります。PCは M キーで切り替え。</small>
+  </div>
+  <div class="tab" id="tBoat" hidden>
+  <label>枠番（塗装の色）</label>
+  <div id="frBtns" style="display:flex;gap:5px;margin:4px 0 8px"></div>
+  <label>モーター番号（艇に書く番号）</label>
+  <input type="number" id="bNo" min="1" max="99" step="1" value="57" inputmode="numeric" style="width:90px;font-size:16px">
+  <button id="moDraw">モーター抽選（11〜70号機）</button>
+  <div id="moMine" class="mot"></div>
+  <label><input type="checkbox" id="moOn" checked> 機力の差をつける（外すと全艇平均。走っている間は次のレースから）</label>
+  <small>出足＝起こし・ターン出口など低い速さの加速、伸び＝直線の最高速、パワー＝引き波に負けにくい。平均は50。同じ号機はいつも同じ性能で、相手のモーターはレースごとに抽選します。</small>
+  <small>チルト（モーターの取り付け角度。出走前の画面で選ぶ）：跳ねるほど艇首が浮いて直線が伸びます（3.0°で最高速が約1.1km/h上がる）。代わりに、滑走に乗るまでが遅くなり、横の踏ん張りが減り、ターンで深く切るとペラが早く空気を噛みます。波にも弱くなります。安定板が付く日は0.0°までです。</small>
+  <small>ペラの型（同じ画面で選ぶ）：出足型は低い速さの加速が強くなり、最高速が少し落ちます。伸び型はその逆です。ペラの能力が高いほど大きく変えられます。相手は、内の枠ほどチルト−0.5°・出足型、外の枠ほど跳ねて伸び型を選びやすくしてあります。</small>
+  <small>色：1白・2黒・3赤・4青・5黄・6緑（艇体・舷側の帯・モーターの帯）。番号は右舷の前のデッキに描きます（1〜99）。</small>
+  </div>
+  <div class="tab" id="tSk" hidden>
+  <label><input type="checkbox" id="skOn" checked> 選手の能力をつける（外すと全員同じ腕）</label>
+  <div id="skBody">
+  <label>相手の級</label>
+  <select id="skCls"><option value="A1">A1級（合計400）</option><option value="A2">A2級（合計300）</option><option value="B1">B1級（合計250）</option><option value="B2">B2級（合計200）</option><option value="mix">混合（実際の人数の割合）</option></select>
+  <label>あなたの能力（合計 <b id="skSum"></b>。A1級の平均は400）</label>
+  <div id="skRows"></div>
+  <label>得意戦法（ペラ職人の上乗せ先）</label>
+  <select id="skTac"><option value="sen">逃げ（出足）</option><option value="sashi">差し（出足と回り足）</option><option value="makuri">まくり（伸び）</option></select>
+  <small id="skEff"></small>
+  </div>
+  <label><input type="checkbox" id="skPrR" checked> 相手の性格をレースごとに抽選（「並走」で1人ずつ決めると外れます）</label>
+  <label>あなたの性格 <span class="v" id="skPerV"></span></label>
+  <input type="range" id="skPer" min="0" max="100" step="5">
+  <small>性格（0＝慎重〜100＝強気）：自動の艇の判断が変わります。強気ほど、ぶつかりそうな際どい手も選び、狭い間隔まで譲らず、引き波を越えていき、内の艇へよく寄せます。STのばらつきとフライングも増えます。慎重はその逆です。速さそのものは変わりません。あなたの性格は、自動運転のときだけ効きます。</small>
+  <small>スタート：自動の艇の平均ST（50で.20・80で.15・100で.10）。手動では、起こす目安がこのSTに合います。</small>
+  <small>ターン：高いほど、ターンで後ろへ大きく乗れます。後ろへ乗ると艇首が浮いて水に触れる長さが縮み、艇の向きが変わりやすくなります（体は自動で動きます）。回り始めに内へ傾く艇を、右足（外）を踏んで水平に起こす量と速さも上がり、外の腹（サイド）が早く水に入って流れにくくなります。また、握ったまま深く切ってもペラが空気を噛みにくくなります。手動でも効きます（いっぱいまで切り続けるほど差が大きい）。自動の艇は、切る時刻の正確さも変わり、低いほど切り遅れて外へふくらみます。</small>
+  <small>覚える技：ターン80で覚え、100までに効きが強くなります。得意戦法が逃げ・まくりならウイリーモンキー、差しならVモンキー。出し方：メニューが出ている間に、指を上へ滑らせて選びます。メニューが出るのは、1周1Mは起こしてからスタートラインを越えるまで、2マークからは直線の中央です。選ぶとマークの手前から自動で回り、進行方向の円に AUTO が点滅します（途中で指を離しても続きます。出口で手動に戻るので、触れておきます）。技が出ると体力を10使います。残りの体力は円の外側の白い弧で、1目盛りが10（技1回分）です。10を切ると赤くなり、技は選べません。</small>
+  <small>スタミナ：残り体力。30あればふつうに3周できますが、接触すると余計に減ります。0に近づくと最高速が3%落ち、切り遅れも増えます。高いほど、当てられても体がずれません。</small>
+  <small>ペラ・整備：60から職人の上乗せが付き、100で最大+4（ペラは得意戦法の足、整備はいちばん弱い項目）。ペラは自動の艇のターンにも少し効きます。変えた値は、走っている間は次のレースから効きます。</small>
+  </div>
+  <div class="tab" id="tRv" hidden>
+  <label>風と波</label>
+  <select id="evM"><option value="draw">レースごとに抽選</option><option value="calm">無風・波なし</option><option value="set">自分で決める</option></select>
+  <div id="evBody"><label>風速 <span class="v" id="evWsV"></span></label><input type="range" id="evWs" min="0" max="8" step="1">
+  <select id="evDir"><option value="tail">追い風（ホームで1マークへ）</option><option value="head">向かい風</option><option value="left">左横風</option><option value="right">右横風</option></select></div>
+  <small>抽選：0〜5mが9割、6〜8mはまれ。波は風が強いほど高くなります。追い風はホームが速く、強いと差しが入りやすくなります。向かい風は起こしからの加速が鈍く、バックが速くなります。波が高いほど速さと横の踏ん張りが落ち、パワーのあるモーターほど影響が小さくなります。風7m以上か波8cm以上では、全艇に安定板が付きます（揺れにくい代わりに最高速が下がる）。走っている間は次のレースから変わります。</small>
+  <label>自動で走る艇の数（自分のほかに）</label>
+  <div id="rvN" style="display:flex;gap:5px;margin:4px 0 8px"></div>
+  <label>相手ごとの戦法と性格（左の数字＝枠番。自分の枠を除いて若い順。下の段が性格）</label>
+  <div id="rvList" style="margin:0 0 8px"></div>
+  <label><input type="checkbox" id="rvWake" checked> 引き波の影響（両方の艇）</label>
+  <label>引き波の泡の強さ（小さいほど強く効く） <b id="rvCapV">90%</b></label>
+  <input type="range" id="rvCap" min="60" max="100" step="1" value="90" style="width:100%">
+  <small>前の艇の真後ろの泡の中では、プロペラの推力が落ちます。泡で水が軽くなる分、艇底の摩擦も減ります。泡が濃いほど強く効き、ターンの出口の加速も鈍ります（36km/hより遅いときは、遅いほど弱まります）。波の高さの影響は、これとは別に計算しています。</small>
+  <label><input type="checkbox" id="rvHit" checked> ぶつかり（接触）</label>
+  <label><input type="checkbox" id="vNear" checked> 近くの艇マーク（画面に映らない横・後ろの艇を左右の端に出す）</label>
+  <label><input type="checkbox" id="vShake" checked> 引き波で画面を揺らす（酔うときは外す）</label>
+  <small>レース：ピットを離れ、小回り防止ブイと2マークを左に回ってコースに入ります（飛ばせます）。1〜3号艇はスロー、4〜6号艇はダッシュの待機位置から、大時計で起こしてスタートします（0秒より前に越えるとF、1秒より遅いと出遅れ。どちらも失格扱いで最後まで走れます）。</small>
+  <small>相手の艇：同じ物理・同じ入力（スティックとレバー）で走ります。先マイ＝線16m・左前46°で60%に0.8秒／まくり＝線22m・46°で全開のまま（すぐ内の艇が下がって先行艇との間が6m以上空いていれば、マークの16m手前で60%に放して切り込む「まくり差し」）／差し＝線10m・マークの20m手前で30%に0.8秒。内の艇と並んでいたら、60m手前から落として待ち、後ろを差す。1周1Mで外にいる差しの艇（主に3〜6コース）は、握ったまま早めに切って斜めに入る・内へ寄せてから差す・そのまま外を回る、などから先読みで選ぶ。差しの艇も、1周1Mの手前（マークの60m手前まで）ですぐ内の艇より1艇身以上前に出ていれば、まくりに変える。前に自分がいると追突しないようレバーを緩めますが、横からは避けません。</small>
+  <small>先読み：自動の艇は、マークの約50m手前からターンの前半まで、0.6秒ごとに「そのまま・早く切る・外を大きく・落として差す」を3.2秒先まで走らせて比べます。「落として差す」は切り始める前だけです。前の艇を抜けそうなら抜くための手、抜けそうにない差なら後ろの艇に抜かれないための手を選びます。当たる手・際どい手は割り引きますが、それでも得なら選びます。</small>
+  <small>進路（14回目）：出口から0.25秒ごとに次のマークへの位置を考え直し、今の計画より十分よいときだけ乗り換えます。前の艇の引き波は「越えない」ではなく、筋に乗る損・横切る損（約2〜3m）として比べます。優先は前の艇（半艇身以上前）だけで、並んでいる間は内も外も譲りません。前の艇と1.4秒以内に当たりそうなら、切りを戻す／レバーを落として譲ります（ターン中、内に並ぶ艇には切りを戻すだけ）。性格：慎重ほど波を嫌い・早めに譲る、強気ほど波を越えにいき・ぎりぎりまで譲りません。<br>不良航法：後ろから前の艇に突っ込む、または前から横へ寄って後ろの艇の頭に当てて、大きな不利（減速10km/h・横へ2.5m・向き35°のどれか）を与えたときだけ。並んでのぶつけ合い、当たらずに前へ入る・狭める・引き波にはめるのは反則になりません。ターン中は、前の艇が普通に回っていて当たっただけなら反則にしません。</small>
+  </div>
+  <div class="tab" id="tRec" hidden>
+  <button id="rlOpen">レースログ・シミュレーションを開く</button>
+  <button id="resetBtn">レースを最初からやり直す</button>
+  <button id="copyRace">直前のレースの要点をコピー</button>
+  <button id="saveRace">直前のレースをファイル保存</button>
+  <button id="copyBtn">今の走りの要点をコピー</button>
+  <button id="saveBtn">今の走りをファイル保存</button>
+  <small id="recInfo">スタート位置に戻してから走ると、その走りだけを記録できます。</small>
+  <textarea id="recBox" hidden readonly style="width:100%;height:90px;font-size:11px;margin-top:6px"></textarea>
+  </div>
+</div>
+<div id="looks">
+  <button class="lb" id="lookL">◀<br>左後ろ</button>
+  <div id="thWrap"><div id="thBar"></div></div>
+  <button class="lb" id="lookR">右後ろ<br>▶</button>
+</div>
+<div id="stickWrap">
+  <div id="stick"><svg id="stickSvg" viewBox="0 0 240 134"></svg><div id="knob" style="left:50%;top:89.5%"></div></div>
+  <div id="stickCap">握る＝外へ／ハンドル＝左右</div>
+</div>
+<button id="tcMenu" hidden><b id="tcMenuN"></b><small id="tcMenuS"></small><i id="tcLeft"></i></button>
+<canvas id="stClock" width="480" height="480" hidden></canvas>
+<div id="stHint" hidden></div>
+<div id="stTag" hidden></div>
+<div id="stRow" hidden></div>
+<div id="stGo" class="pan" hidden><button>ピット離れ</button><button id="stSkip">待機位置から始める</button>点線に沿って、ブイと2マークを左に回ってコースへ。スティックに触れている間は手動、放すと自動で進みます。コースに入ったら、握った瞬間が「起こし」。<button id="envLine" type="button" aria-expanded="false"><span id="envTx"></span><small id="envOp">変える ▼</small></button><div id="envPick" hidden><div class="g" id="envDirs"><button type="button" data-d="draw">抽選</button><button type="button" data-d="calm">無風</button><button type="button" data-d="tail">追い風</button><button type="button" data-d="head">向かい風</button><button type="button" data-d="left">左横風</button><button type="button" data-d="right">右横風</button></div><div class="w" id="envWs"><button type="button" data-s="-1" aria-label="風を弱く">−</button><b id="envWsV"></b><button type="button" data-s="1" aria-label="風を強く">＋</button></div></div><div id="enBox"></div><div id="tnBox"></div><div id="motTb" class="mot"></div></div>
+<div id="pitBar" class="pan" hidden><div><b id="pitMsg"></b><small id="pitSub"></small></div><button id="pitSkip">飛ばす</button></div>
+<div id="res" class="pan" hidden>
+  <div class="hd"><h3>レース結果</h3><button id="resClose">閉じる</button></div><div id="resRows"></div><p id="resLaps"></p>
+  <div class="br"><button id="resAgain" class="pri">もう一度</button><button id="resLog">レースログ</button></div>
+  <div class="br"><button id="resCopy">航跡の要点をコピー</button><button id="resSave">航跡をファイル保存</button></div><p id="resMsg"></p><textarea id="resBox" hidden readonly></textarea>
+</div>
+<div id="rlog" hidden>
+  <div class="hd"><h3>レースログ</h3><button id="rlClose">閉じる</button></div>
+  <section><h4>シミュレーション</h4>
+    <p>6艇・3周を描画なしで回して集計します。組み合わせは毎回同じなので、直す前と後を比べられます。回している間はこの画面を開いたままにしてください。</p>
+    <div class="br"><button id="sim10">10レース</button><button id="sim50">50レース</button><button id="sim200">200レース</button></div>
+    <div id="simBarW" hidden><div id="simBar"></div></div>
+    <p id="simMsg"></p><button id="simStop" hidden>止める（そこまでを集計）</button>
+    <div id="simOut"></div><button id="simCopy" class="pri" hidden>結果をコピー</button>
+    <textarea id="simBox" hidden readonly></textarea>
+  </section>
+  <section><h4>自分のレース（直近30）</h4><div class="br"><button id="rlCopy">航跡の要点をコピー</button><button id="rlSave">航跡をファイル保存</button></div><p id="rlMsg"></p><textarea id="rlBox" hidden readonly></textarea><div id="rlList"></div><button id="rlClear" hidden>記録を消す</button></section>
+</div>
+<script src="../vendor/three.min.js"></script>
+<!-- 計算（画面に依存しない。node でも動く）：物理・自動運転・進路の判断・セミアシスト・引き波・コース・世界・レース・シミュレーション -->
+<script src="js/util.js?v=ff719391"></script>
+<script src="js/hull.js?v=ff719391"></script>
+<script src="js/body.js?v=ff719391"></script>
+<script src="js/env.js?v=ff719391"></script>
+<script src="js/phys.js?v=ff719391"></script>
+<script src="js/motor.js?v=ff719391"></script>
+<script src="js/skill.js?v=ff719391"></script>
+<script src="js/tune.js?v=ff719391"></script>
+<script src="js/tech.js?v=ff719391"></script>
+<script src="js/spin.js?v=ff719391"></script>
+<script src="js/wreck.js?v=ff719391"></script>
+<script src="js/autopilot.js?v=ff719391"></script>
+<script src="js/shibori.js?v=ff719391"></script>
+<script src="js/plan.js?v=ff719391"></script>
+<script src="js/stick_low.js?v=ff719391"></script>
+<script src="js/assist.js?v=ff719391"></script>
+<script src="js/wake.js?v=ff719391"></script>
+<script src="js/wakemap.js?v=ff719391"></script>
+<script src="js/barrier.js?v=ff719391"></script>
+<script src="js/course.js?v=ff719391"></script>
+<script src="js/start.js?v=ff719391"></script>
+<script src="js/dial.js?v=ff719391"></script>
+<script src="js/cruise.js?v=ff719391"></script>
+<script src="js/near_calc.js?v=ff719391"></script>
+<script src="js/turn_calc.js?v=ff719391"></script>
+<script src="js/foul.js?v=ff719391"></script>
+<script src="js/resist.js?v=ff719391"></script>
+<script src="js/lineup.js?v=ff719391"></script><script src="js/pit.js?v=ff719391"></script>
+<script src="js/retire.js?v=ff719391"></script>
+<script src="js/entry.js?v=ff719391"></script>
+<script src="js/think.js?v=ff719391"></script>
+<script src="js/sashi1m.js?v=ff719391"></script>
+<script src="js/turnline.js?v=ff719391"></script>
+<script src="js/world.js?v=ff719391"></script>
+<script src="js/race.js?v=ff719391"></script>
+<script src="js/sim.js?v=ff719391"></script>
+<!-- 画面（この順に実行する。計算の結果＝world を読んで描く） -->
+<script src="js/scene.js?v=ff719391"></script>
+<script src="js/hull_draw.js?v=ff719391"></script>
+<script src="js/boat_model.js?v=ff719391"></script>
+<script src="js/spray.js?v=ff719391"></script>
+<script src="js/wake_draw.js?v=ff719391"></script>
+<script src="js/barrier_draw.js?v=ff719391"></script>
+<script src="js/goal_line.js?v=ff719391"></script>
+<script src="js/start_draw.js?v=ff719391"></script>
+<script src="js/pit_draw.js?v=ff719391"></script>
+<script src="js/attitude.js?v=ff719391"></script>
+<script src="js/state.js?v=ff719391"></script>
+<script src="js/motor_ui.js?v=ff719391"></script>
+<script src="js/skill_ui.js?v=ff719391"></script>
+<script src="js/tune_ui.js?v=ff719391"></script>
+<script src="js/entry_ui.js?v=ff719391"></script>
+<script src="js/track_brief.js?v=ff719391"></script>
+<script src="js/record.js?v=ff719391"></script>
+<script src="js/input.js?v=ff719391"></script>
+<script src="js/stick_touch.js?v=ff719391"></script>
+<script src="js/tech_ui.js?v=ff719391"></script>
+<script src="js/settings.js?v=ff719391"></script>
+<script src="js/hud.js?v=ff719391"></script>
+<script src="js/view_opt.js?v=ff719391"></script>
+<script src="js/near_draw.js?v=ff719391"></script>
+<script src="js/turn_draw.js?v=ff719391"></script>
+<script src="js/vel_dir.js?v=ff719391"></script>
+<script src="js/wake_feel.js?v=ff719391"></script>
+<script src="js/fullscreen.js?v=ff719391"></script>
+<script src="js/mode.js?v=ff719391"></script>
+<script src="js/racelog.js?v=ff719391"></script>
+<script src="js/pit_ui.js?v=ff719391"></script>
+<script src="js/env_ui.js?v=ff719391"></script>
+<script src="js/start_ui.js?v=ff719391"></script>
+<!-- 真上から見た画（70回目）：world・race を読むだけ。top_ui が一人称と切り替える -->
+<script src="js/top_water.js?v=ff719391"></script>
+<script src="js/top_wake.js?v=ff719391"></script>
+<script src="js/rescue.js?v=ff719391"></script>
+<script src="js/top_view.js?v=ff719391"></script>
+<script src="js/top_hud.js?v=ff719391"></script>
+<script src="js/top_ui.js?v=ff719391"></script>
+<script src="js/main.js?v=ff719391"></script>
+<!-- 年間キャリアとのつなぎ（統合版の中で開いたときだけ働く） -->
+<script src="js/career/bridge.js?v=ff719391"></script>
+<script src="js/career/style.js?v=ff719391"></script>
+<script src="js/career/link.js?v=ff719391"></script>
+<script src="js/career/drill.js?v=ff719391"></script>
+</body>
+</html>

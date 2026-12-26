@@ -1,0 +1,42 @@
+// 一人称3D — 風と波の画面：レースごとの抽選・出走前の表示・ミニマップの矢印・水面の見た目・「水面」の設定（60回目）
+// ※ 条件の決め方と物理は env.js（ENV）。ここは割り当てと表示だけ。state.js のあとに読む
+var ENVUI = (function () {
+  var el = function (id) { return document.getElementById(id); }, KEY = 'fpvEnv', st = { m: 'draw', ws: 3, dir: 'tail' }, U = waterMat.uniforms;
+  try { var j = JSON.parse(localStorage.getItem(KEY) || 'null'); if (j) { if (/^(draw|calm|set)$/.test(j.m)) st.m = j.m; if (j.ws >= 0 && j.ws <= 8) st.ws = j.ws | 0; if (ENV.DIR[j.dir] && j.dir !== 'calm') st.dir = j.dir; } } catch (e) {}
+  function save() { UTL.save(KEY, st); }
+  // このレースの条件を決める（やり直すたび。state.js の reset から）
+  function draw() {
+    var c = null; if (st.m === 'draw') c = ENV.draw(Math.random); else if (st.m === 'set') { c = ENV.cond(st.ws, st.dir, ENV.waveOf(st.ws, 0.5)); c.ph = Math.random() * 100; }
+    world.opt.env = c; look();
+  }
+  // 水面の見た目：さざ波の向きと高さ・白波
+  function look() {
+    var c = world.opt.env, a = !c || !c.ws ? 0.6 : c.dir === 'tail' ? 0 : c.dir === 'head' ? Math.PI : c.dir === 'left' ? Math.PI / 2 : -Math.PI / 2;
+    U.uWv.value.set(Math.cos(a), Math.sin(a), c ? c.wave / 100 : 0, c ? Math.max(0, Math.min(1, (c.ws - 4) / 4)) : 0);
+  }
+  function text() { return ENV.text(world.opt.env); }
+  function show() { el('envTx').textContent = text(); pick(); }
+  // 出走前の画面：風と波の欄をタップすると開き、その場で選べる。開いている間は、下の機力・選手の表をしまう
+  var open = false;
+  function pick() {
+    var on = st.m === 'set' ? st.dir : st.m; el('envPick').hidden = !open; el('motTb').hidden = open; el('envLine').setAttribute('aria-expanded', open); el('envOp').textContent = open ? '閉じる ▲' : '変える ▼';
+    el('envDirs').querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.d === on); });
+    el('envWs').classList.toggle('off', st.m !== 'set'); el('envWsV').textContent = '風速 ' + st.ws + 'm';
+  }
+  el('envLine').addEventListener('click', function () { open = !open; pick(); });
+  el('envDirs').addEventListener('click', function (e) { var d = e.target.dataset.d; if (!d) return; if (d === 'draw' || d === 'calm') st.m = d; else { st.m = 'set'; st.dir = d; if (!st.ws) st.ws = 1; } change(); });
+  el('envWs').addEventListener('click', function (e) { var q = +e.target.dataset.s; if (!q) return; st.ws = Math.max(1, Math.min(8, st.ws + q)); st.m = 'set'; change(); });
+  // ミニマップ：風が吹いていく向きの矢印と風速・波高
+  function mini(mc, w, h) {
+    var c = world.opt.env, x = 26, y = h - 24; if (!c) return; mc.save(); mc.fillStyle = '#fff'; mc.font = '700 20px sans-serif';
+    if (c.ws) { mc.save(); mc.translate(x, y); mc.rotate({ tail: 0, head: Math.PI, left: Math.PI / 2, right: -Math.PI / 2 }[c.dir]); mc.scale(1.9, 1.9); mc.fillStyle = c.ws >= 5 ? '#ffd84a' : '#bfe6ff'; mc.beginPath(); mc.moveTo(10, 0); mc.lineTo(1, -6); mc.lineTo(1, -2.2); mc.lineTo(-9, -2.2); mc.lineTo(-9, 2.2); mc.lineTo(1, 2.2); mc.lineTo(1, 6); mc.closePath(); mc.fill(); mc.restore(); }
+    mc.fillText((c.ws ? '風' + c.ws + 'm ' : '無風 ') + '波' + c.wave + 'cm', c.ws ? x + 26 : 8, y + 7); mc.restore();
+  }
+  function apply() { el('evBody').hidden = st.m !== 'set'; el('evM').value = st.m; el('evWs').value = st.ws; el('evWsV').textContent = st.ws + 'm'; el('evDir').value = st.dir; }
+  function change() { save(); apply(); if (!world.go) { draw(); WLD.setFrame(world, world.me.fr); show(); MOTUI.table(); } }   // 走っている間は次のレースから
+  el('evM').addEventListener('change', function (e) { st.m = e.target.value; change(); });
+  el('evWs').addEventListener('input', function (e) { st.ws = +e.target.value; change(); });
+  el('evDir').addEventListener('change', function (e) { st.dir = e.target.value; change(); });
+  apply();
+  return { draw: draw, show: show, mini: mini, text: text };
+})();

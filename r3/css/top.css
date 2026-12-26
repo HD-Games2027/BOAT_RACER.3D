@@ -1,0 +1,16 @@
+/* 真上から見た画：上に重ねる情報（2D版の theme.css の見た目：すりガラス・角丸）。クラス名は tv- で始め、3D版の画面とぶつからないようにする */
+.tv-hud { --g: rgba(9,22,32,.62); --e: rgba(255,255,255,.12); position: absolute; left: 0; right: 0; top: 0; padding: calc(env(safe-area-inset-top, 0px) + 10px) max(12px, env(safe-area-inset-right, 0px)) 0 max(12px, env(safe-area-inset-left, 0px)); display: flex; justify-content: flex-end; pointer-events: none; color: #f5f8fa; font-family: "Zen Kaku Gothic New", "Hiragino Sans", system-ui, sans-serif; }
+.tv-clock[hidden] { display: none; }
+.tv-r { display: flex; gap: 4px; flex: none; }
+.tv-sock, .tv-mini { height: 48px; background: var(--g); border: 1px solid var(--e); border-radius: 12px; display: block; }
+.tv-sock { width: 46px; } .tv-mini { width: min(170px, calc(100vw - 230px)); }
+.tv-clock { position: absolute; left: 50%; top: 50%; width: min(86vw, 52vh, 440px); aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; opacity: .86; }
+@media (max-width: 374px) { .tv-r { flex-direction: column; align-items: flex-end; } .tv-mini { width: 70px; } }
+@media (min-width: 700px) { .tv-sock, .tv-mini { height: 74px; } .tv-sock { width: 56px; } .tv-mini { width: 200px; } }
+/* 3D版の画面の中で使うとき（top_ui.js） */
+#topCv, #topHud { position: fixed; inset: 0; width: 100%; height: 100%; display: none; pointer-events: none; }
+body.topv #topCv, body.topv #topHud { display: block; }
+body.topv #looks > button, body.topv #note, body.topv #mini, body.topv #velMark, body.topv #near, body.topv #tgd, body.topv #tgdTag, body.topv #cv { display: none !important; }
+body.topv #mapWrap { top: calc(64px + env(safe-area-inset-top)); }
+#topBtn { background: rgba(10,24,32,.78); color: #fff; border: 1px solid rgba(255,255,255,.35); border-radius: 8px; font: inherit; font-size: 13px; padding: 8px 12px; }
+@media (orientation: landscape) and (max-height: 500px) { body.topv #mapWrap { top: calc(90px + env(safe-area-inset-top)); } }

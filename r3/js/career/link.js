@@ -1,0 +1,73 @@
+// ===== 年間キャリアの1レースを受け取って走らせ、結果を返す（R3L）。2D版の画面の中に開いた3D版の側 =====
+// 走り・画面のファイルには手を入れない。main.js のあとに読み、レースの前に条件を差し替え、レース中は読むだけ、終わったら結果を1回送る
+// 1レースごとにページごと開き直す前提（終わったら親が閉じる）ので、元に戻す処理は持たない
+//  受け取る { r3: 'race', key, label, q, set 操作の設定 }  q＝{ ids 枠の順の選手番号, nos 号機, names, opt WLD の設定（13c_race3d.js の pack が作る）}
+//  送る     { r3: 'ready' } ・ { r3: 'res', key, o }  o＝CRB.res の形（着順・F/L・決まり手・体力・ST・タイム・不良航法）
+var R3L = (function () {
+  if (window.parent === window) return null;   // 単独で開いたときは何もしない（いつもの3D版）
+  var cur = null, wt = null, sy = null, sent = false, btn = null, FF_MS = 24, WAIT = 1.5, ff = false;
+  function send(m) { window.parent.postMessage(m, '*'); }
+  // キャリアの条件を変えてしまう操作（やり直し・抽選・艇や選手や風の設定）は出さない
+  var css = document.createElement('style');
+  css.textContent = '#gear,#panel,#envLine,#envPick,#tnBox,#enBox,#motTb,#res,#resOpen,#tabs button:not([data-t="tOp"]){display:none!important}#r3Info{font-weight:700;margin:8px 0}#r3Go{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;min-height:52px;padding:12px 28px;font:800 18px sans-serif;border:0;border-radius:12px;background:#ffd84a;color:#111}';
+  // 右上：コース図と、その下のセミ・自動・真上を同じ幅（--mw）にそろえる。全画面のボタンは列の左（使える端末だけ）。名前は短く固定し、入り切りは色で見せる
+  // 左上：順位と周回の下に、風と波（コース図の中には書かない）。真上の画でも、コース図の幅と並びは同じ
+  css.textContent += ':root{--mw:min(62vw,270px)}#mapWrap,body.topv #mapWrap{display:grid;grid-template-columns:auto var(--mw);grid-template-rows:auto auto;justify-items:end;align-items:start;gap:6px}#mapWrap .br{display:none}#mini{grid-column:2;grid-row:1;width:var(--mw);height:calc(var(--mw)/3)}#mapWrap>#fsBtn{grid-column:1;grid-row:2;min-height:44px}' +
+    '#r3Row{grid-column:2;grid-row:2;width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#r3Row button{min-width:0;min-height:44px;padding:4px 0;font-size:0}#r3Row button::after{font-size:15px;font-weight:700}#asBtn::after{content:"セミ"}#apBtn::after{content:"自動"}#topBtn::after{content:"真上"}body.topv #topBtn::after{content:"一人称"}' +
+    '.tv-hud{padding-right:10px}.tv-r{flex-direction:row!important;width:var(--mw)}.tv-sock,.tv-mini{height:56px!important}.tv-sock{width:46px!important}.tv-mini{width:auto!important;flex:1;min-width:0}body.topv #mapWrap{top:calc(72px + env(safe-area-inset-top))!important}' +
+    '#r3Env{font-size:13px;line-height:1.45;font-weight:700;white-space:nowrap}#hud.spd #r3Env br{display:none}@media(max-height:480px){#stRow{top:calc(10px + env(safe-area-inset-top));right:calc(56px + var(--mw))}}';
+  document.head.appendChild(css);
+  (function () { var g = function (i) { return document.getElementById(i); }, row = document.createElement('div'); row.id = 'r3Row'; row.append(g('asBtn'), g('apBtn'), g('topBtn')); g('mini').after(row); g('mapWrap').append(g('fsBtn'));
+    var e = document.createElement('div'); e.id = 'r3Env'; g('hud').append(e); })();
+  // コース図は、水面のある所だけを切り出して大きく描く（hud.js の drawMini は mini.width×height を画の大きさとして使うので、倍率を掛けた紙に描かせる）
+  (function () { var k = Math.min(3, window.devicePixelRatio || 1) * 0.9, W = 300, H = 100; mini.width = W * k; mini.height = H * k; mc.setTransform(k, 0, 0, k, 0, 0); mini = { width: W, height: H }; ENVUI.mini = function () {}; })();
+  function envText() { var c = world.opt.env; document.getElementById('r3Env').innerHTML = !c ? '' : (c.ws ? ENV.DIR[c.dir] + ' ' + c.ws + 'm' : '無風') + ' <br>波 ' + c.wave + 'cm'; }
+  [ENVUI, MOTUI, SKLUI, TUNUI].forEach(function (u) { u.draw = function () {}; });
+  reset = function () {};
+  var tick0 = RACE.tick; RACE.tick = function (r) { tick0(r); if (wt && r === race) { wt.tick(); sy.tick(); } };
+
+  // 「スティックを離したとき」が「離した所に残る」のとき：指を離しても、レバーもハンドルもその位置のまま（中央へ戻して離せば放したことになる）
+  //  待機行動の間は残さない（放すと自動に戻る決まりのため）。自動運転・ゴールのあと・画面を隠したときも、いつもどおり放す
+  var stay = false, free0 = stkFree;
+  stkFree = function (e) {
+    var m = world.me; if (!stay || document.hidden || !IN.active || IN.r < IN.dz || PIT.on(m) || m.auto || m.cr != null || m.wd != null) return free0(e);
+    if (e) STK.up = { x: e.clientX, y: e.clientY, t: performance.now() }; STK.id = null; STK.wait = 0;
+  };
+  // 遊ぶ人の設定（親のトップの「操作の設定」。レースと授業の両方で受け取る）。3D版の設定の欄に入れて、元の処理に任せる。開発用の数字は出さない
+  function opts(o) {
+    function put1(id, v, ev) { var el = document.getElementById(id), ck = el.type === 'checkbox'; if (ck ? el.checked === v : el.value === v) return; if (ck) el.checked = v; else el.value = v; el.dispatchEvent(new Event(ev)); }
+    put1('vDev', false, 'change'); if (!o) return;
+    put1('sKnee', o.knee, 'change'); put1('sDz', o.dz, 'input'); stay = o.rel === 'stay'; put1('sHold', o.rel === 'hold', 'change'); if (o.rel !== 'hold' && !stay) put1('sRel', o.rel, 'input');
+    put1('vTurn', o.turn === '1', 'change'); put1('vNear', o.near === '1', 'change'); put1('vShake', o.shake === '1', 'change'); put1('sQ', o.q, 'change');
+  }
+  // 条件を入れて、スタート前の状態にする（レースと、養成所の授業 drill.js の両方で使う）
+  function put(q) {
+    var o = q.opt, k = 0; free0();
+    CRB.put(world, q); WLD.setCap(world, o.cap);
+    q.nos.forEach(function (n, j) { if (j + 1 !== o.meFr) RV_NO[k++] = n; });
+    paintBoat(o.meFr, q.nos[o.meFr - 1]); world.me.fr = o.meFr; world.me.auto = false;
+    WLD.reset(world); rvPaint(); MODE.arm(); trail.length = 0; recClear(); sea(o.env); envText();
+  }
+  function load(m) {
+    if (cur) return; cur = m; var o = m.q.opt; put(m.q);
+    wt = CRB.watch(race); sy = STY.watch(race);
+    var p = document.createElement('p'); p.id = 'r3Info'; p.textContent = m.label + '　' + o.meFr + '号艇　' + ENV.text(o.env); document.getElementById('stGo').prepend(p);
+    requestAnimationFrame(watch);
+  }
+  // 水面の見た目（env_ui.js の look と同じ式。look が公開されたら、そちらを呼ぶ）
+  function sea(c) { if (ENVUI.look) return ENVUI.look(); var a = !c.ws ? 0.6 : { tail: 0, head: Math.PI, left: Math.PI / 2, right: -Math.PI / 2 }[c.dir]; waterMat.uniforms.uWv.value.set(Math.cos(a), Math.sin(a), c.wave / 100, Math.max(0, Math.min(1, (c.ws - 4) / 4))); }
+  function done() { if (sent || !race.over) return; sent = true; var o = CRB.res(race, wt, cur.q.ids), s = STY.score(sy.m); if (s) o.sty = s; send({ r3: 'res', key: cur.key, o: o, trk: track() }); }   // sty＝自分の走りの攻め具合（性格を動かす材料。自動運転を使ったら付けない）
+  // 航跡（要点と全文）。この画面は結果のあと閉じるので、コピーと保存は親の結果画面で行う。端末に残すとセーブの場所を1MBほど使うので、渡したら消す
+  function track() { recKeep(); try { localStorage.removeItem(LAST_KEY); } catch (e) {} try { return lastTrack ? { brief: TRB.brief(lastTrack), all: lastTrack } : null; } catch (e) { return null; } }
+  // 自分がゴールした（F・Lで外れた）ら「結果へ」。押すと、残りの艇のゴールまでを描画なしで進める（計算は同じなので結果は変わらない）
+  function watch() {
+    if (sent) return; if (race.over) return done();
+    var e = race.es[0], t = e.fin != null ? e.fin : e.wd;
+    if (t != null && world.t > t + WAIT && !btn) { btn = document.createElement('button'); btn.id = 'r3Go'; btn.textContent = '結果へ'; btn.onclick = function () { ff = true; btn.disabled = true; btn.textContent = '計算中…'; }; document.body.appendChild(btn); }
+    if (ff) for (var t0 = performance.now(); !race.over && performance.now() - t0 < FF_MS;) { WLD.step(world, WLD.H); RACE.tick(race); }
+    requestAnimationFrame(watch);
+  }
+  addEventListener('message', function (e) { if (e.source !== window.parent || !e.data) return; if (e.data.r3 === 'race' || e.data.r3 === 'drill') opts(e.data.set); if (e.data.r3 === 'race') load(e.data); });
+  addEventListener('load', function () { send({ r3: 'ready' }); });   // drill.js まで読み終えてから知らせる
+  return { put: put, send: send, stay: function () { return stay; } };
+})();

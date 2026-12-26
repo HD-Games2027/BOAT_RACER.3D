@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ボートレーサーになろう！3D</title>
+<meta name="description" content="スマホのブラウザで遊べる、非公式の3Dボートレースゲーム。養成所から始めて、ライバルたちと絶対に負けられない戦いを繰り広げながら一流レーサーを目指す！">
+<meta name="theme-color" content="#0b2a3a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ボートレーサー3D">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=Barlow+Condensed:wght@500;600;700&family=Inter+Tight:wght@600;800&display=swap">
+<link rel="stylesheet" href="css/base.css?v=ff719391">
+<link rel="stylesheet" id="theme2026" href="css/theme.css?v=ff719391">
+</head>
+<body>
+<section id="scr-title" class="screen">
+  <div class="wrap">
+    <div class="brand"><h1>ボートレーサー<span>になろう！3D</span></h1><p>ストーリーモード</p></div>
+    <div class="sheet">
+      <h2>ストーリーモード</h2>
+      <p class="lead">B2級の新人として、1か月に1開催ずつ走ってA1・SG制覇を目指す。</p>
+      <div id="ttSave"></div>
+      <div class="ttbtns"><button class="btn primary" id="ttCont">続きからはじめる</button><p id="ttChk" hidden>データ確認中…</p><button class="btn" id="ttChal" hidden>チャレンジモード</button><button class="btn" id="ttNew">最初からはじめる</button><button class="btn" id="ttOpt">操作の設定</button><button class="btn" id="ttSim">シミュレーション</button><button class="btn" id="ttFix" hidden>セーブデータの整理</button><button class="btn" id="ttFs" hidden>全画面で遊ぶ</button></div>
+      <p class="note" id="ttWarn" hidden></p>
+      <p class="note">年間キャリア：選手432人（A1 96・A2 96・B1 192・B2 48）＋F休みの補充59人（A1 14・A2 13・B1 21・B2 11）。毎月9開催・年108開催（SG 3＝6月・9月・12月グランプリ、G1 9・G2 3・G3 14・一般 79）。あなたへの斡旋は月1開催。半年ごとに勝率で級別審査（定員固定・ランキング順、ジャンプアップあり）。一般戦は4日間、G3・G2・G1・SG は6日間。能力（スタート・スタミナ・ターン・ペラ調整・モーター整備）は訓練とレースで伸びる（休みの週の訓練・レースとレースの間の訓練・F休みの訓練所）。Fは30日休み。自動で保存される。</p>
+      <p class="note" id="syncInfo"></p>
+      <p class="note" id="ghNote">個人が作った非公式のゲームです。ボートレースの主催者・関係団体とは関係がなく、登場する選手・大会は架空です。舟券の購入はできません。</p>
+    </div>
+  </div>
+</section>
+
+<section id="scr-fix" class="screen" hidden>
+  <div class="wrap">
+    <div class="brand"><h1>ボートレーサー<span>になろう！3D</span></h1><p>セーブデータの整理</p></div>
+    <div class="sheet">
+      <h2>セーブデータの整理</h2>
+      <p class="lead">セーブは<b>今のセーブ1つだけ</b>を上書きして保存する。前の方式で残った古い保存データを、今のセーブ以外すべて消す。</p>
+      <p class="note">消すときに古い保存データを読み込む（数十MB）。Wi-Fiでの実行がおすすめ。ほかのタブ・端末ではゲームを閉じておく。</p>
+      <div id="fxOut"></div>
+      <div class="ttbtns"><button class="btn primary" id="fxScan">調べる</button><button class="btn primary" id="fxGo" hidden>今のセーブだけ残して消す</button><button class="btn" id="fxBack">タイトルへ</button></div>
+    </div>
+  </div>
+</section>
+
+<section id="scr-opt" class="screen" hidden>
+  <div class="wrap">
+    <div class="brand"><h1>ボートレーサー<span>になろう！3D</span></h1><p>操作の設定</p></div>
+    <div class="sheet">
+      <h2>操作の設定</h2>
+      <p class="lead">次に走るレースと授業から変わる。この端末に保存するので、ゲームを更新しても残る。</p>
+      <div id="opBody"></div>
+      <div class="cta" style="margin-top:18px"><button class="btn primary" id="opBack">タイトルへ</button></div>
+    </div>
+  </div>
+</section>
+
+<section id="scr-sim" class="screen" hidden>
+  <div class="wrap">
+    <div class="brand"><h1>ボートレーサー<span>になろう！3D</span></h1><p>シミュレーション</p></div>
+    <div class="sheet">
+      <h2>シミュレーション</h2>
+      <p class="lead">3D版の走りを、6艇・3周、描画なしで回して集計する。全艇が自動運転。組み合わせはレース番号ごとに毎回同じなので、走りを直す前と後を比べられる。</p>
+      <div class="seg" id="smCls"><button data-v="A1">A1級どうし</button><button data-v="mix">級を混ぜる</button></div>
+      <div class="cta" style="margin-top:12px"><button class="btn primary" data-sim="10">10レース</button><button class="btn primary" data-sim="50">50レース</button><button class="btn primary" data-sim="200">200レース</button></div>
+      <p class="note">回している間は、この画面を開いたままにする。</p>
+      <div class="meter" id="smBar" hidden><div class="bar" style="grid-column:1/-1"><i></i></div></div>
+      <p class="note" id="smMsg"></p>
+      <button class="btn sm" id="smStop" hidden>止める（そこまでを集計）</button>
+      <div id="smOut"></div>
+      <textarea id="smBox" readonly hidden style="width:100%;height:90px"></textarea>
+      <div class="cta" style="margin-top:18px"><button class="btn" id="smCopy" hidden>結果をコピー</button><button class="btn" id="smBack">タイトルへ</button></div>
+    </div>
+  </div>
+</section>
+
+<section id="scr-setup" class="screen" hidden>
+  <div class="wrap">
+    <div class="brand"><h1>ボートレーサー<span>になろう！3D</span></h1><p>ストーリーモード　選手登録</p></div>
+    <div class="sheet">
+      <h2>選手登録</h2>
+      <p class="lead">まず名前だけ決める。能力は養成所の成績で決まり、卒業記念の前にボーナスを割り振る。性別・性格・得意戦法もそのときに決める。</p>
+      <div class="namefield"><span class="eyebrow">選手名</span><input id="pName" maxlength="10" autocomplete="off"></div>
+      <div class="cta" style="margin-top:18px"><button class="btn" id="stBack">タイトルへ戻る</button><button class="btn primary" id="crStart">この名前で養成所へ</button></div>
+      <div hidden><button id="crResume"></button></div>
+    </div>
+  </div>
+</section>
+
+<section id="scr-ab" class="screen" hidden>
+  <div class="wrap">
+    <div class="brand"><h1>ボートレーサー<span>になろう！3D</span></h1><p id="abSub"></p></div>
+    <div class="sheet">
+      <h2>能力を決める</h2>
+      <p class="lead">ベースは養成所の成績で決まる。そこにボーナス10点を自由に足して、B2でデビューする。ここで決めたあとの練習は、能力には入らない。能力は訓練とレースで伸びる（休みの週の訓練・レースとレースの間の訓練・F休みの訓練所）。</p>
+      <div class="stat favrow"><label>性別</label><div class="seg" id="sexSeg"><button data-v="m">男性</button><button data-v="f">女性</button></div></div>
+      <div class="budget"><span class="eyebrow">能力合計</span><span class="num" style="font-weight:700"><b id="abTotal" style="font-size:26px"></b></span></div>
+      <div id="stats"></div>
+      <div class="stat">
+        <label for="sStyle">性格</label><input type="range" id="sStyle" min="0" max="100" step="5"><output id="oStyle" class="num"></output>
+        <div class="styleends"><span>慎重</span><span>強気</span></div>
+        <small>強気ほど、自動で走るとき（自動運転・「結果だけ」）にSTのばらつきとフライングが増え、際どい手も選び、狭い間隔でも譲らない。慎重はその逆。速さは変わらない。自分で操縦するときの走りには影響しない。<b>決めた後も、自分で操縦したレースの走り方で少しずつ動く</b>（際どく詰める・引き波へ入る・早いSTは強気へ、間を空ける・遅めのSTは慎重へ。着順は関係ない）。</small>
+      </div>
+      <div class="stat favrow">
+        <label>得意戦法</label>
+        <div class="seg" id="favSeg"><button data-v="nige">逃げ</button><button data-v="sashi">差し</button><button data-v="makuri">まくり</button></div>
+        <small>覚える技と、ペラ職人（ペラ調整60から）の上乗せ先が決まる（逃げ＝出足、まくり＝伸び、差し＝出足と回り足）。自動運転のときに1マークで選ぶ戦法にもなる。自分で操縦するときは、どの戦法で走ってもよい。</small>
+      </div>
+      <div class="stat favrow">
+        <label>技</label>
+        <div id="techShow" class="techshow"></div>
+        <small>能力が伸びると覚える。覚えた技は忘れない。キャリアでは習得までの進み具合を％で表示する。<br><b>ウイリーモンキー</b>（逃げ・まくり。ターン80）：艇首を高く上げて、握ったまま向きを変える。<br><b>Vモンキー</b>（差し。ターン80）：レバーを抜いて入り、鋭く向きを変える。<br>どちらも体力を10使い、ターン100まで効きが強くなる。レース中、直線でメニューが出ている間に、スティックの指を上へ滑らせて選ぶ。技のターンは自動で回る。<br><b>スーパーピット離れ</b>（スタート80）：ピットを遅れずに出る。持っている艇のコースは、ほかの艇が狙いにくくなる。CPUは内のコースを狙いやすくもなる（あなたは、持っていなくても遅れずに出る）。<br><b>ペラ職人</b>（ペラ調整60）：得意戦法の足に上乗せ。<br><b>モーター職人</b>（モーター整備60）：モーターのいちばん弱い項目に上乗せ。</small>
+      </div>
+      <div class="cta" style="margin-top:18px"><button class="btn" id="abBack">あとで決める</button><button class="btn primary" id="abGo">この能力に決める</button></div>
+    </div>
+  </div>
+</section>
+
+<section id="scr-career" class="screen" hidden>
+  <div class="wrap">
+    <div class="brand"><h1>ボートレーサー<span>になろう！3D</span></h1><p id="crSub">年間キャリア</p></div>
+    <div class="sheet" id="crBody"></div>
+  </div>
+</section>
+
+<section id="scr-draw" class="screen" hidden>
+  <div class="wrap">
+    <div class="brand"><h1>ボートレーサー<span>になろう！3D</span></h1><p id="drSub"></p></div>
+    <div class="sheet">
+      <h2 id="drTitle">モーター抽選</h2>
+      <p class="lead" id="drLead"></p>
+      <div class="drawbox">
+        <div class="drhead"><div class="drno" id="drNoBox"><span>モーターNo.</span><b id="drNo">??</b></div><div class="drrank" id="drRank"></div></div>
+        <div class="meters" id="drMeters"></div>
+        <div class="drinfo" id="drInfo"></div>
+      </div>
+      <div class="cta" style="margin-top:18px"><button class="btn" id="drBack">戻る</button><button class="btn primary" id="drBtn">モーター抽選</button><button class="btn primary" id="drNext" hidden>出走表へ</button></div>
+    </div>
+  </div>
+</section>
+
+<section id="scr-card" class="screen" hidden>
+  <div class="wrap">
+    <div class="brand"><h1>ボートレーサー<span>になろう！3D</span></h1><p id="raceSub"></p></div>
+    <div class="sheet">
+      <h2>出走表</h2>
+      <p class="lead">モーターはあなたが引いた機体。チルトはあなたが決めます。進入は枠番の順が基本。得意なコースが近い強気な艇は、内へ動くことがある。内の3艇がスロー、外の3艇がダッシュ。あなたの狙うコースと隊形は、チルトの下で選べます。</p>
+      <div class="cond" id="cond"></div>
+      <div id="msAdv"></div>
+      <div class="tblwrap"><table class="card" id="cardTbl"></table></div>
+      <div class="boatcards" id="cardList"></div>
+      <p class="note">モーター欄は調整後の評価と型（出足型・伸び寄りなど）。▲▼は職人や調整で上向き・下向きになっているしるし。能力が出るのはあなただけ。</p>
+      <div class="tiltbox">
+        <div>
+          <div id="propBox" hidden style="margin-bottom:14px">
+            <span class="eyebrow">ペラ・職人</span>
+            <p class="note" id="propNote"></p>
+          </div>
+          <span class="eyebrow">あなたのチルト角度</span><span class="stabtag" id="stabTag" hidden>安定板使用</span>
+          <div class="tilts" id="tilts"></div>
+          <p class="note">基準は−0.5。跳ねるほど直線が伸びる（+3.0で最高速が約1.2km/h上がる）。代わりに、滑走に乗るまでが遅くなり、横の踏ん張りが減り、ターンで深く切るとペラが空気を噛みやすい。波にも弱くなる。</p>
+          <p class="note" id="stabNote" hidden><b>安定板使用</b>（風7m以上か波8cm以上）：全艇に付く。波の影響が半分、横風の影響が6割になる。代わりに最高速が約2km/h落ちる。チルトは0度まで。</p>
+        </div>
+        <div>
+          <span class="eyebrow">あなたの足（モーターに、調整・職人・チルトの分を足した値）</span>
+          <div class="meters" id="meters"></div>
+        </div>
+      </div>
+      <div class="tiltbox" id="entBox">
+        <div>
+          <span class="eyebrow">進入（狙うコース）</span>
+          <div class="seg" id="maeSeg"></div>
+        </div>
+        <div>
+          <span class="eyebrow">隊形</span>
+          <div class="seg" id="formSeg"></div>
+        </div>
+        <p class="note" id="entNote"></p>
+      </div>
+      <div class="cta" id="cardCta" style="margin-top:18px">
+        <button class="btn sm" id="autoRes" hidden>結果だけ（自動）</button>
+        <button class="btn primary" id="go">レース開始</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="scr-series" class="screen" hidden>
+  <div class="wrap">
+    <div class="brand"><h1>ボートレーサー<span>になろう！3D</span></h1><p id="srSub">一般戦　4日間</p></div>
+    <div class="sheet">
+      <div class="days" id="srDays"></div>
+      <div id="srNext"></div>
+      <div id="srBody"></div>
+      <div class="cta" style="margin-top:18px"><button class="btn" id="srQuit">キャリア表へ</button></div>
+    </div>
+  </div>
+</section>
+
+<section id="scr-race" hidden>
+  <div id="resultUI" hidden></div>
+</section>
+
+<script>
+// パーツ読み込み：js/ 以下を順に取ってきて、元の4つの<script>と同じ単位で順に実行する（2026-11-26 分割）
+(()=>{const G=[["js/eng/01_rule.js"],["js/ui/01a_save.js","js/ui/01b_setup_card.js","js/ui/06_show.js","js/ui/08a_career_core.js","js/ui/08b_master.js","js/ui/08c_rival_talk.js","js/ui/08d_grad_create.js","js/ui/09a_meet.js","js/ui/09b_schedule.js","js/ui/09c_motor.js","js/ui/09d_gp.js","js/ui/10a_pera_race.js","js/ui/10a_xp_review.js","js/ui/10b_aging.js","js/ui/10c_love.js","js/ui/10d_family.js","js/ui/10e_gen.js","js/ui/10f_kidpol.js","js/ui/10g_leave.js","js/ui/10h_race_talk.js","js/ui/11_growth_day.js","js/ui/12a_notes_hub.js","js/ui/12b_table_rival.js","js/ui/12c_love_ms.js","js/ui/12d_grad_meet.js","js/ui/12e_exam.js","js/ui/12e_school.js","js/ui/13a_gp_ui.js","js/ui/13a_review_end.js","js/ui/13c_race3d.js","js/ui/13d_sim3d.js","js/ui/13e_opt.js","js/ui/13f_bottom.js","js/ui/14a_challenge.js","js/ui/14b_challenge_race.js","js/ui/14d_title.js"]];
+const get=p=>fetch(p,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(p+' '+r.status);return r.text();});
+Promise.all(G.map(g=>Promise.all(g.map(get)))).then(T=>{T.forEach((t,i)=>{const s=document.createElement('script');s.text=t.join('')+'\n//# sourceURL=part'+i+'.js';document.body.appendChild(s);});})
+.catch(e=>{const d=document.createElement('pre');d.style.cssText='position:fixed;inset:auto 0 0 0;z-index:999;background:#b00;color:#fff;padding:8px;margin:0;white-space:pre-wrap';d.textContent='読み込みエラー: '+e.message;document.body.appendChild(d);});})();
+</script>
+<script src="js/app.js?v=ff719391"></script>
+</body>
+</html>
