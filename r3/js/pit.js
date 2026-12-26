@@ -7,14 +7,14 @@
 // 艇 b.pt = { P 通り道, s 進んだ距離[m], set 進入が決まったか, late 間に合わず移したか, dly 動き出しの遅れ[s], rel 放してからの秒, man 手で動かしているか, bk ブイを回って向こう側へ出たか, rd 2マークを回り終えたか, hm 回り終えたあと手で動かしたか, full 入ろうとした所が埋まっているか }
 var PIT = (function () {
   var rq = typeof module !== 'undefined' && typeof require !== 'undefined' ? require : null;
-  var _PH = rq ? rq('./phys.js') : PH, _C = rq ? rq('./course.js') : CRS, _SG = rq ? rq('./start.js') : STG, _LU = rq ? rq('./lineup.js') : LUP;
+  var _PH = rq ? rq('./phys.js') : PH, _C = rq ? rq('./course.js') : CRS, _SG = rq ? rq('./start.js') : STG, _LU = rq ? rq('./lineup.js') : LUP, _RJ = rq ? rq('./rejoin.js') : typeof RJN !== 'undefined' ? RJN : null;
   var K = {
     T: 80,                       // 【92回目：67→】 ピットを離れる時刻（大時計の0秒の何秒前か。80秒は、大村の2014年の大会で実際にあった長さ。ふだんの現実はもっと長い）
     X: -255, Z1: 27, DZ: 6,      // ピット（−229だと5・6号艇の回り込みが桟橋に当たり、その場で5〜17m戻されていた）：1号艇の位置と間隔（2Mの奥・スタンド側に縦一列、内から1号艇）
     R1: 20, DR: 2,               // ブイを回る半径：1号艇と、1枠ごとに足す分（1Mと2Mの向こう側の線も同じ）[m]
     XS: [0, -147, -147, -147, 0, 0, 0], BK: 12, // 2Mを回り終えて向き直る x（スロー）。ダッシュは待機位置の BK m 手前で向き直る
     V0: 11, V1: 7.2, V2: 6.4,    // 速さの目安 [m/s]：ピットを離れた所、ブイの回り、向こう側〜2Mの回り
-    VMAX: 12, SC0: 0.5, SC1: 1.25, // 速さの上限と、時刻に合わせて伸び縮みさせる範囲
+    VMAX: 12, SC0: 0.5, SC1: 1.25, SC2: 1.5, // 速さの上限と、時刻に合わせて伸び縮みさせる範囲（SC2＝手を離して道へ戻った艇の上限）
     LOOK: 8, LOOKT: 0.8, KM: 0.11, KD: 1.2, // 追う点：艇の前 LOOK＋LOOKT·速さ [m]
     LATE: -12,                   // この時刻（大時計の秒）までにコースへ向き直れなかった艇は、待機位置へ移す（手動で2マークを回り終えている艇は、移さずにその場所で決める）
     NEARZ: 5,                    // 手動：時間切れのとき、この距離までの空きコースなら、そこへ寄せて入ったことにする [m]
@@ -62,11 +62,18 @@ var PIT = (function () {
     var P = path(b.fr, b.co, b.S, null, b.sl), S = b.S, q = w.opt.seed == null ? Math.random() : Math.abs(Math.sin(w.opt.seed * 3.7 + b.fr * 2.3)); S.x = K.X; S.z = P.p[0][1]; S.psi = 0; S.u = 0; S.thr = 0;
     b.A.pre = false; b.A.hold = null; b.pt = { P: P, s: 0, set: false, dly: _LU.sup(b) ? 0 : q * K.DLY, rel: 9, man: false, t: 0, re: reP };
   }
-  function reP(b, keep) { b.pt.P = path(b.fr, b.co, b.S, keep ? b.pt.P.xA : null, b.sl); }   // 進入争いでコースが変わった：ピットから門までは同じ道なので、進んだ距離 s はそのまま
+  function reP(b, keep) { if (b.pt.P.sJ > b.pt.s) b.pt.rj = true; b.pt.P = path(b.fr, b.co, b.S, keep ? b.pt.P.xA : null, b.sl); }   // 進入争いでコースが変わった：ピットから門までは同じ道なので、進んだ距離 s はそのまま
   // 96回目：手動の艇が2マークを回り終えたか。通り道からの外れ方に関係なく、z=0 の線をどこで越えたかだけで数える（ブイと2Mの間は帯があって通れない）
   function rounded(g, S) {
     var z = g.zp == null ? S.z : g.zp; g.zp = S.z; if ((z < 0) === (S.z < 0)) return;
     if (S.x > _C.BUOY_X) g.bk = S.z < 0; else if (S.x < _C.M2.x) { g.rd = S.z >= 0 && !!g.bk; g.hm = false; }
+  }
+  // 114回目：手を離したあと、または戻る途中でコースが変わったとき。いまの向きから合流する道を作る（rejoin.js）。ほぼ道の上なら何もしない
+  function rejoin(b) {
+    var g = b.pt, S = b.S, P = path(b.fr, b.co, S, g.P.xA, b.sl), q = pos(P, Math.max(0, g.s)), q2 = pos(P, Math.max(0, g.s) + 2), dh = S.psi - Math.atan2(-(q2[1] - q[1]), q2[0] - q[0]), N;
+    g.rj = false; if (!_RJ) return; if (Math.hypot(q[0] - S.x, q[1] - S.z) < 3 && Math.cos(dh) > 0.8) { g.P = P; return; }
+    if (S.z < 0 && !g.bk) return;   // ブイを回らずに向こう側へ出た艇
+    N = _RJ.plan(P, S, S.z < 0 ? 1 : g.rd ? 2 : 0, g.s, K.X, K.Z1 - K.DZ / 2 - 2); if (N) { g.P = N; g.s = N.s0; } else { g.rj = true; g.rjT = g.t + 0.5; }   // 帯に当たっているなどで線が引けなければ、少し動いてからもう一度
   }
   // 入った場所のコースに決める。近いコースにもう艇が入っていれば決めない（force＝時間切れなら、NEARZ m までの空きにする。それもなければ、割り込みになるので決めない→待機位置へ移す）。まだ入っていない艇は、残ったコースへ内から順に入る。戻り値＝決まったか
   function enter(w, b, force) {
@@ -110,25 +117,27 @@ var PIT = (function () {
   // 1コマの操作を決める。out = { thr, delta }。inp＝自分の入力 { on 触れているか, thr }、hd＝自分のハンドル [rad]
   function drive(w, b, h, out, inp, hd) {
     var g0 = b.pt.P;
+    if (inp) rounded(b.pt, b.S);   // 114回目：自動運転の間も数える（途中で手動に変えても、どこまで回ったかが分かる）
     if (!b.auto && inp) { // 96回目：手動の艇は、2マークを回り終えてラインの方を向いたら、入った場所が自分のコース
-      var h0 = b.pt, S0 = b.S, tl = _SG.clock(w) >= g0.late, c0 = Math.cos(S0.psi) > 0; rounded(h0, S0); if (h0.rd && inp.on) h0.hm = true;
+      var h0 = b.pt, S0 = b.S, tl = _SG.clock(w) >= g0.late, c0 = Math.cos(S0.psi) > 0; if (h0.rd && inp.on) h0.hm = true;
       if (h0.rd && c0 && (tl || h0.hm && Math.abs(Math.sin(S0.psi)) < K.FACE && Math.abs(S0.r) < K.FACER) && enter(w, b, tl)) { out.thr = _SG.K.IDLE; out.delta = _SG.keep(b); return; }
     }
     if (_SG.clock(w) >= g0.late) { late(w, b, out); return; }
-    var g = b.pt, P = g.P, S = b.S, i, d, best = 1e9, i0 = idx(P, Math.max(0, g.s - 8)), bi = i0; g.t += h;
+    var g = b.pt, S = b.S; if (g.rj && !g.man && !(g.t < g.rjT)) rejoin(b); var P = g.P, i, d, best = 1e9, i0 = idx(P, Math.max(P.S[0], g.s - 8)), bi = i0; g.t += h;
     if (S.x < K.X - 1 && S.z > K.Z1 - K.DZ / 2 - 2) { S.x = K.X - 1; if (Math.cos(S.psi) * S.u < 0) S.u *= 0.5; } // 桟橋より奥へは行けない（36回目f：桟橋のある所 z≧約22 だけ。ダッシュは2Mとピットの間で向き直るので、桟橋の手前の水面は奥まで回れる）
     for (i = i0; i < P.p.length && P.S[i] < g.s + 25; i++) { d = Math.hypot(P.p[i][0] - S.x, P.p[i][1] - S.z) + Math.abs(P.S[i] - g.s) * 0.02; if (d < best) { best = d; bi = i; } } // いちばん近い点（近くだけを見る）
     g.s = P.S[bi]; var ru = _LU.tick(w, b); P = b.pt.P; var last = g.s >= P.sA;
     if (Math.cos(S.psi) > 0 && (last && Math.abs(Math.sin(S.psi)) < 0.08 && Math.abs(S.z - P.zl) < 2.5 && Math.abs(S.r) < 0.15 || g.mv && g.s >= P.sA - 10 && Math.abs(Math.sin(S.psi)) < 0.2)) { fix(b); out.thr = _SG.K.IDLE; out.delta = _SG.keep(b); return; } // 36回目f：0.05・0.5・0.08 → 0.08・2.5・0.15（深い起こしの外の艇は桟橋の手前で回るので、残りのずれは start.js の進路の保持で直す）
-    if (!b.auto && inp) { g.rel = inp.on ? 0 : g.rel + h; g.man = g.rel < K.REL; if (g.man) { out.thr = inp.thr; out.delta = hd; return; } }
+    if (!b.auto && inp) { g.rel = inp.on ? 0 : g.rel + h; if (g.man && g.rel >= K.REL) g.rj = true; g.man = g.rel < K.REL; if (g.man) { out.thr = inp.thr; out.delta = hd; return; } }
     if (g.t < g.dly) { out.thr = 0; out.delta = 0; return; }
     // ハンドル：少し先の点へ向かう円弧の曲がり（pure pursuit）→ モーター角
     var q = pos(P, g.s + look(S)), e = err(S, q); out.delta = steer(S, q);
     // 速さ：A点に着いてほしい時刻に合わせて目安を伸び縮みさせる。コースに入ったら微速
     var v = _SG.table(eS(S)).idle, al = Math.abs(Math.sin(S.psi)) > K.AL || Math.cos(S.psi) < 0;   // al：まだ向き直れていない。微速では舵が効かず向き直れないので、向き直るまで VA で回る
     if (last && al) v = K.VA;
-    if (!last) { var left = P.tA - _SG.clock(w), sc = left > 0.5 ? clamp(P.T[bi] / left, K.SC0, K.SC1) : K.SC1; v = Math.min(K.VMAX, vAt(P, g.s) * (ru ? K.SC1 : sc), (al ? K.VA : 2.9) + (P.sA - g.s) * 0.45); }
+    if (!last) { var left = P.tA - _SG.clock(w), sx = P.sJ ? K.SC2 : K.SC1, sc = left > 0.5 ? clamp(P.T[bi] / left, K.SC0, sx) : sx; v = Math.min(K.VMAX, vAt(P, g.s) * (ru ? K.SC1 : sc), (al ? K.VA : 2.9) + (P.sA - g.s) * 0.45); }
     if (Math.abs(e) > 0.6) v = Math.min(v, K.VT);
+    if (P.sJ > g.s) v = Math.abs(e) > 0.6 ? K.VT : _RJ.cap(P, g.s);   // 合流するまで
     var c = Math.cos(S.psi), sn = Math.sin(S.psi), all = w._all; // 前の艇に詰まる：近いほど、その艇の速さに合わせる
     for (i = 0; i < all.length; i++) { var O = all[i]; if (O === S) continue; var ox = O.x - S.x, oz = O.z - S.z, f = ox * c - oz * sn, l = -ox * sn - oz * c; if (f > 1.5 && f < K.FOL && Math.abs(l) < K.FOLW) v = Math.min(v, Math.max(0, O.u * Math.cos(O.psi - S.psi) + (f - 5) * 0.8)); }
     // 105回目：横から寄ってくる艇。今の速さと向きのまま YT 秒先までに YD m より近づくなら、少しでも後ろの艇がゆるめて先に行かせる（争って急いでいる艇はゆるめない）

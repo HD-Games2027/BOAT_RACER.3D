@@ -11,7 +11,7 @@ function stkNext() { for (var k in STK.pts) return STK.pts[k]; return null; } //
 function stkTake(e) { STK.id = e.pointerId; STK.wait = 0; stickSet(e); }
 function stkDown(e, out) {
   if (world.me.auto) setAuto(false);
-  STK.pts[e.pointerId] = e; try { stick.setPointerCapture(e.pointerId); } catch (x) {}
+  STK.pts[e.pointerId] = e; STK.last = String(e.pointerId); try { stick.setPointerCapture(e.pointerId); } catch (x) {}
   if (STK.id == null) { stkTake(e); stkLog(out ? '外で触れた' : '触れた', e); } else stkLog('2本目', e);
   e.preventDefault();
 }
@@ -36,6 +36,12 @@ stick.addEventListener('pointerup', function (e) { stkEnd(e, false); });
 stick.addEventListener('pointercancel', function (e) { stkEnd(e, true); });
 // iPhone・iPad：スティックの上で始まった指の動きを、ページやアプリの動き（スクロール・戻る）に使わせない
 ['touchstart', 'touchmove'].forEach(function (k) { stick.addEventListener(k, function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false }); });
+// 115回目：「離した」（pointerup・pointercancel）が届かないことがあると、触れたままの扱いで曲がり続け、次の指も2本目になって効かない。
+//  画面に実際に触れている指の数（touches）で確かめ、もういない指は離したことにする
+var stkN = 0;
+function stkLost(n) { var k = Object.keys(STK.pts); if (k.length <= n) return; if (n === 0) { STK.pts = {}; if (STK.id != null) { stkLog('離した（届かず）'); stkFree(); } return; }
+  k = k.filter(function (q) { return q !== STK.last; }); k.slice(0, k.length + 1 - n).forEach(function (q) { delete STK.pts[q]; }); if (STK.id != null && !STK.pts[STK.id]) { stkLog('離した（届かず）'); stkTake(STK.pts[STK.last]); } }
+['touchend', 'touchcancel', 'touchstart'].forEach(function (k) { document.addEventListener(k, function (e) { stkN = e.touches.length; setTimeout(function () { stkLost(stkN); }, 50); }, { capture: true, passive: true }); });
 // 画面が隠れたら全部離したことにする
 function stkReset() { STK.pts = {}; if (STK.id != null || STK.wait > 0) { stkLog('画面が隠れた'); stkFree(); } }
 document.addEventListener('visibilitychange', function () { if (document.hidden) stkReset(); });
