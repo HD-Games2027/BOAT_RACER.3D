@@ -53,11 +53,11 @@
     // ⑦d：産休・育休は補助の選手を最優先（同じ級がいなければほかの級から）。休みの間のF休みは、復帰のあとに回す
     const lvIds = C.ff ? [] : leaveIds(C); C.lvIds = lvIds;
     for (const id of lvIds) { if (tryRest(id)) continue; const c = ['B2', 'B1', 'A2', 'A1'].find(x => subFree[x].length); rest.add(id); if (c) C.subIn.push(subFree[c].shift()); }
-    C.pRestHold = lvIds.includes(0) && !!C.pRest;
+    C.pRestHold = !!C.pRest && (lvIds.includes(0) || ladyMust(C, 0));
     if (lvIds.includes(0)) restNote = 'leave';
-    else if ((C.pRest || C.ff) && tryRest(0)) restNote = C.ff ? 'ff' : 'player';   // ⑦c1：早送り中のあなたは走らない（補充が入る）
+    else if (((C.pRest && !C.pRestHold) || C.ff) && tryRest(0)) restNote = C.ff ? 'ff' : 'player';   // ⑦c1：早送り中のあなたは走らない（補充が入る）
     const q = C.fQueue.slice(); C.fQueue = [];
-    for (const id of q) if (lvIds.includes(id) || !tryRest(id)) C.fQueue.push(id);
+    for (const id of q) if (lvIds.includes(id) || ladyMust(C, id) || !tryRest(id)) C.fQueue.push(id);
     const part = C.racers.filter(r => ((!r.isSub && !rest.has(r.id)) || C.subIn.includes(r.id) || C.gpSubs.includes(r.id)) && !(C.ff && r.id === 0));
     const hot = hotSet(C);
     // 並び：級（高い順）→ 前期勝率（同点は抽選）。あなたの初期値は級の最下位扱い

@@ -24,6 +24,13 @@
     const S = ladyY(C).s, q = r => { const x = S[r.id]; return x && x[2] ? x[1] / x[2] : -1; }, w = r => (S[r.id] || [])[3] || 0;
     return pySort(ladies(C)).sort((a, b) => (q(b) - q(a)) || (w(b) - w(a))).map(r => r.id);
   }
+  // F休みより女子の予選を優先する（2026-12-27 指定）：今月休むと年2回に届かない選手は、休みを翌月へ回す。残りの予選だけで届くなら、今月休む
+  //  4月はマスターズに出るかもしれないので、45歳以上は残りの予選に数えない
+  function ladyMust(C, id) {
+    const r = C.racers[id]; if (!C.sexVer || r.sex !== 'f' || r.isSub || (C.ff && r.isPlayer) || !ladyGenN(C)) return false;
+    const left = LADY_M.filter(m => m > C.month && !(m === 4 && ageOf(C, r) >= MAS_AGE)).length;
+    return LADY_N - (ladyY(C).s[id] || [0])[0] > left;
+  }
   // 今月の予選の開催数：1人2回ずつになる数を予選の月に分ける（216人なら 3開催ずつ）
   function ladyGenN(C) {
     const k = LADY_M.indexOf(C.month), T = Math.round(ladies(C).length * LADY_N / SPN);
@@ -53,7 +60,7 @@
       const S = ladyY(C).s, c = id => (S[id] || [0])[0], sr = id => (m === 7 ? 0 : m === 4 ? 1 : -1) * (ageOf(C, C.racers[id]) >= MAS_AGE), L = shuffle(free(lady).map(r => r.id)).sort((a, b) => (c(a) - c(b)) || (sr(a) - sr(b))), k = Math.min(n, Math.floor(L.length / SPN));
       const sls = slots.filter(s => s.grade === '一般').slice(0, k), ids = L.slice(0, k * SPN);
       sls.forEach(s => { s.sp1 = 'lgen'; }); dealLv(C, sls, ids);
-      for (const id of ids) { placed.add(id); (S[id] || (S[id] = [0, 0, 0, 0]))[0]++; why[id] = `女子の予選（今年${S[id][0]}回目）`; }
+      for (const id of ids) { placed.add(id); (S[id] || (S[id] = [0, 0, 0, 0]))[0]++; why[id] = `女子の予選（今年${S[id][0]}回目）${id === 0 && C.pRestHold ? '。F休みは来月に回る' : ''}`; }
     }
     if (m === 8 || m === 10) {
       const Y = ladyY(C), R = ladyRank(C).filter(id => !lvOn(C.racers[id], nowN(C))), here = new Set(free(lady).map(r => r.id));

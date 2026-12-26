@@ -52,7 +52,7 @@
       const v = me.lvs || {};
       h += `<div class="nextcard"><div><div class="t">${C.month}月のあっせん</div><div class="h">${E.lvName(me)}</div><div class="s">${E.nTxt(v.to)}まで斡旋なし（補助の選手が代わりに出場）。ほかの開催は進んでいる。</div><div class="s">休みの間は訓練なし。期末の審査は強制B2。${C.pRestHold ? 'F休みは復帰のあとに回る。' : ''}</div></div><button class="btn primary" id="crLeave">翌月へ</button></div>`;
     } else if (C.phase === 'rest') {
-      h += `<div class="nextcard"><div><div class="t">${C.month}月のあっせん</div><div class="h">F休み（30日）</div><div class="s">前月のフライングで今月は斡旋なし。ほかの開催は進んでいる。</div><div class="s">今月は4週間とも訓練所（スタートの訓練）。月の休みの予定（3週間）はなし。結果は翌月のはじめに出る。</div></div><button class="btn primary" id="crRest">翌月へ</button></div>`;
+      h += `<div class="nextcard"><div><div class="t">${C.month}月のあっせん</div><div class="h">F休み（30日）</div><div class="s">フライングのため今月は斡旋なし。ほかの開催は進んでいる。</div><div class="s">今月は4週間とも訓練所（スタートの訓練）。月の休みの予定（3週間）はなし。結果は翌月のはじめに出る。</div></div><button class="btn primary" id="crRest">翌月へ</button></div>`;
     } else if (mm && !(wl > 0)) {   // 休みの訓練（3週間）を決めている間は前検の窓を出さない
       const meet = C.cur;
       const pos = mm.ids.indexOf(0) + 1;
