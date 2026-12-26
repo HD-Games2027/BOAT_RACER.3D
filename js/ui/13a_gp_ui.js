@@ -30,7 +30,7 @@
   function meetHub() {
     const meet = C.cur; if (!meet) return hub();
     if (!meet.ab0) { E.snapMeet(C, meet); meet.snapLate = true; }
-    const next = E.advance(C, meet); save();
+    const next = E.advance(C, meet); E.festScan(C, meet); save();   // 節目のイベント（10i・12f）を見つける。見せるのは開催表を出したあと
     const st = E.standings(meet), meIdx = st.findIndex(s => s.id === 0), me = st[meIdx];
     const curDay = next ? next.day : meet.days;
     const mName = meet.gp ? (meet.gpIds.includes(0) && !(meet.lose1 && meet.lose1.includes(0)) ? meet.name : meet.serName) : meet.name;
@@ -104,7 +104,7 @@
     }
     let body = '';
     if (meet.grad) { $('#srBody').innerHTML = gradBody(meet, st); $('#srQuit').hidden = false; $('#srQuit').textContent = '養成所へ'; $('#srQuit').onclick = () => hub(); show('#scr-series'); return; }
-    if (meet.gp) { $('#srBody').innerHTML = gpBody(meet, st); $('#srQuit').hidden = false; $('#srQuit').textContent = 'キャリア表へ'; $('#srQuit').onclick = () => hub(); show('#scr-series'); return; }
+    if (meet.gp) { $('#srBody').innerHTML = gpBody(meet, st); $('#srQuit').hidden = false; $('#srQuit').textContent = 'キャリア表へ'; $('#srQuit').onclick = () => hub(); show('#scr-series'); festShow(); return; }
     const fin = meet.races.find(r => r.kind === '優勝戦'), semis = meet.races.filter(r => r.kind === '準優勝戦'), dream = meet.races.find(r => r.kind === 'ドリーム戦');
     if (fin.lineup && fin.lineup.length) body += `<div class="sec"><h2>優勝戦</h2><span>勝率点：1〜3着+1・4〜6着+2</span></div><div class="lineups">${lineupBox(fin, '優勝戦')}</div>`;
     if (semis[0].lineup) body += `<div class="sec"><h2>準優勝戦</h2><span>各レース2着までが優勝戦へ</span></div><div class="lineups">${semis.slice().reverse().map(r => lineupBox(r, '準優勝戦')).join('')}</div>`;
@@ -120,7 +120,7 @@
     $('#srBody').innerHTML = body;
     $('#srQuit').hidden = false; $('#srQuit').textContent = 'キャリア表へ'; $('#srQuit').onclick = () => hub();
     show('#scr-series');
-    msShow();
+    meetModal();
   }
   // 同じレースに乗ったライバル・師匠・両親のひとこと。k＝pre（出走表）か post（結果・前走）
   const RT_WHO = { ms: '師匠', par: '親・師匠', par2: '親' };

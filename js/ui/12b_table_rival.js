@@ -83,6 +83,7 @@
       const tv = C.hist.filter(x => x.res.code === 'V').length, sgv = C.hist.filter(x => x.res.code === 'V' && x.grade === 'SG').length;
       h += `<div class="sec"><h2>過去の年</h2><span>通算 優勝${tv}（SG${sgv}）・${C.hist.length}開催</span></div><div style="overflow-x:auto"><table class="st"><tr><th></th><th>級（前期・後期）</th><th>優勝・優出</th><th>勝率</th></tr>${rowsY.join('')}</table></div>`;
     } else if (C.reviews.length) h += `<div class="sec"><h2>級別の推移</h2></div><table class="st">${C.reviews.map(v => `<tr><td>${v.year}年目 ${v.half}</td><td>${cB(v.from)} → ${cB(v.to)}</td><td class="num">勝率 ${r2(v.rate)}（${v.rank}位）</td><td class="num">優勝${v.v}</td></tr>`).join('')}</table>`;
+    h += festLog();
     h += `<div class="cta" style="margin-top:18px"><button class="btn" id="crQuit">キャリアを破棄</button><button class="btn" id="crRv">ライバル</button><button class="btn" id="crNotes">研究ノート</button><button class="btn" id="crSetup">中断してトップへ（保存済み）</button></div>`;
     $('#crBody').innerHTML = h;
     adjBind();

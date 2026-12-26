@@ -271,4 +271,13 @@ table.st.rvct .nw { white-space: nowrap; }
 @keyframes mtR { to { background-position: 16px 0; } } @keyframes mtL { to { background-position: -16px 0; } }
 @keyframes mtU { from { transform: translateY(5px); opacity: .2; } } @keyframes mtD { from { transform: translateY(-5px); opacity: .2; } }
 @media (prefers-reduced-motion: reduce) { #meters .bar i, #meters .bar em { transition: none; } .meter.go em, .meter.go .td { animation: none !important; } }
+/* 節目のイベント（10i_fest・12f_fest）：水神祭の絵と、インタビューの答え */
+.feart { display: block; width: 100%; height: auto; border-radius: 10px; overflow: hidden; margin: 8px 0; } .fetx { margin: 0 0 4px; font-size: 14px; line-height: 1.6; } .femodal .fewh { margin: 0 0 4px; }
+.fering { fill: none; stroke: #e3f5fc; stroke-width: 2.5; opacity: 0; transform: scale(.15); } .fecol { fill: #e3f5fc; opacity: .9; transform-origin: 0 4px; } .fedrop { fill: #f4fbfe; transform: translate(var(--x), var(--y)); }
+.feart.on .fering { animation: feR 1.6s ease-out 2 both; } .feart.on .fecol { animation: feC 1.3s ease-out both; } .feart.on .fedrop { animation: feD 1.3s cubic-bezier(.2,.7,.4,1) both; }
+@keyframes feR { from { transform: scale(.15); opacity: 1; } to { transform: scale(1.5); opacity: 0; } } @keyframes feC { 0% { transform: scaleY(0); } 35% { transform: scaleY(1); } 100% { transform: scaleY(.35); } }
+@keyframes feD { 0% { transform: translate(0, 0); opacity: 1; } 55% { transform: translate(var(--x), var(--y)); opacity: 1; } 100% { transform: translate(calc(var(--x) * 1.3), 6px); opacity: 0; } }
+.feq { margin: 8px 0; padding: 8px 10px; border-radius: 10px; background: #eef3f6; font-size: 15px; font-weight: 700; line-height: 1.5; } .feq b { display: block; font-size: 11px; color: var(--muted); }
+.feans { display: grid; gap: 8px; } .feans button { min-height: 52px; padding: 8px 12px; text-align: left; font: inherit; font-size: 14px; font-weight: 700; line-height: 1.45; color: #14202a; background: #fff; border: 1.5px solid #1c7ea6; border-radius: 10px; cursor: pointer; } .feans button small { display: block; font-size: 11px; color: #1c7ea6; } .feans button:active { background: #e3f1f7; }
+.feup { color: #c2255c; } .fedn { color: #1a6fd0; }
 .r3trk{display:none!important}   /* 航跡の書き出しは開発用 */

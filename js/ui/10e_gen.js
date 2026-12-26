@@ -238,7 +238,7 @@
     C.hist = []; C.reviews = []; C.lifePrize = 0; C.plDec = null; C.awardLog = []; C.ltFrom = null;
     const LVn = { B2: 0, B1: 1, A2: 2, A1: 3 }; C.got = { B1: LVn[kid.cls] >= 1, A2: LVn[kid.cls] >= 2, A1: LVn[kid.cls] >= 3 };
     C.xp = null; initXP(C); C.bonusPts = 0; C.pendingPts = 0; C.rankPts = 0; C.revAlloc = {}; C.freePts = 0;
-    C.h2h = {}; C.rvCmp = null; C.rvHist = []; C.rvMs = null; C.rvV = {}; C.rvAlert = null; C.rvSk0 = null; C.newSk = [];
+    C.h2h = {}; C.rvCmp = null; C.rvHist = []; C.rvMs = null; C.rvV = {}; C.rvAlert = null; C.rvSk0 = null; C.newSk = []; C.fest = null;
     C.msOb = {}; C.msF = null; C.msMon = null; delete C.msCand; C.fTrain = null; C.pRest = false; C.pRestNext = false;
     C.love = null; C.kid = null; C.preg = null; C.ff = null; C.kidPol = null; C.gradRes = null; C.ending = null;
     // 子供の代のライバル5人
