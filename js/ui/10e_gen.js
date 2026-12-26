@@ -223,7 +223,7 @@
     // 元のあなたが定年（または早送り中）なら、その枠には新人をもう1人
     if (retired) {
       rec.obj = old;
-      const rng = KY.mulberry32((rnd() * 4294967296) >>> 0), used = new Set(C.racers.map(r => r && r.name)), s = rookieSlots(rng, 1)[0];
+      const rng = KY.mulberry32((rnd() * 4294967296) >>> 0), used = new Set(C.racers.map(r => r && r.name)), s = rookieSlots(rng, 1, rng() < FEMALE_P ? 1 : 0)[0];
       const reg = Math.max(5400, ...C.racers.map(r => (r && r.regNo) || 0)) + 1;
       const nr = makeRookie(rng, used, k, C.year, s.tt, s.pt, s.sex, { yr: emptyPer(), rookie: C.year, regNo: reg }); nr.prev = null; C.racers[k] = nr;
       if (C.rookies && C.rookies.y === C.year) C.rookies.inn.push(nr.name);

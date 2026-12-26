@@ -35,7 +35,7 @@ const CR = (() => {
   let C = store.get(KEY);
   if (C && C.v !== 2) C = null;   // 能力の項目を作り直した（v2）：前の形式のデータは読み込まない
   const save = () => store.set(KEY, C);
-  if (C && E.migrate(C)) save();
+  if (C && E.migrate(C)) store.keep(KEY, C);   // 開いた直後の直しは端末にだけ残す（save だと「この端末で進めた」扱いになり、アカウントの進んだセーブを読まずに上書きする）
   const racer = id => C.racers[id];
   const GCLS = { SG: 'sg', G1: 'g1', G2: 'g2', G3: 'g3', '一般': 'ip', '卒業': 'gr' };
   // ライバルの印（名前の後ろ）と行の色
@@ -96,6 +96,15 @@ const fmtM = m => { m = Math.round(m || 0); return m >= 10000 ? `${Math.floor(m 
       const res = h ? ({ V: '優勝', Y: '優出', S: '準優', Q: '予選', X: '除外', R: '休み', T: 'TR' }[h.res.code] || '') : '';
       return `<div class="${m === C.month ? 'now' : m < C.month ? 'done' : ''}"><b>${m}月</b><span>${m === 12 ? 'GP' : [...new Set(g)].map(x => { const n = g.filter(y => y === x).length; return n > 1 ? x + '×' + n : x; }).join('・') || '一般'}</span>${h ? `<em class="r${h.res.code}">${h.grade !== '—' ? h.grade + ' ' : ''}${res}</em>` : '<em></em>'}</div>`;
     }).join('')}</div>`;
+  }
+  // 出場する選手が決まっている大会の案内。あなたが女子なら、予選の順位と、11月のG1に出られるかも
+  function spNote() {
+    if (!C.sexVer) return '<p class="note">マスターズ・女子の大会・期内未勝利戦は、来年1月に選手が男女半々になってから始まる</p>';
+    const Y = C.lady && C.lady.y === C.year ? C.lady : null, x = Y && Y.s[0], k = Y ? Y.res.findIndex(o => o && o.includes(0)) : -1; let t = '';
+    if (k >= 0 && C.month < 11) { const i = Y.res[k].indexOf(0), n = Y.b.length || Y.res.length > 1 ? 24 : 48; t = i < n ? `11月のレディースチャンピオンに出場できる（女子G3で${i < 18 ? '準優出' : '勝率上位'}。フライングをすると外れる）` : '11月のレディースチャンピオンは補欠'; }
+    else if (Y && Y.b.includes(0) && C.month < 10) t = '10月の女子G3に出場できる';
+    else if (x && x[2] && C.month < 8) t = `女子の予選：${x[0]}回出場・勝率${(x[1] / x[2]).toFixed(2)}・いま${E.ladyRank(C).indexOf(0) + 1}位（上位96人が8・10月のG3へ）`;
+    return `<p class="note">4月 マスターズ（45歳以上）　6・12月 期内未勝利戦<br>女子：2・4・7月 予選 → 8・10月 G3 → 11月 G1${t ? `<br><b>${t}</b>` : ''}</p>`;
   }
   // 期のランキング（2026-11-26：勝率・賞金・出走・優勝・1着で並べ替え）
   const RK_KEYS = [['rate', '勝率'], ['prize', '賞金'], ['n', '出走'], ['v', '優勝'], ['w1', '1着']];

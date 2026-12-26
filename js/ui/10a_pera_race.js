@@ -196,6 +196,7 @@
     mm.final = fin.lineup ? fin.lineup.slice() : [];
     mm.finalOrder = fin.res ? fin.res.order.slice() : [];
     if (mm.hasPlayer) mm.playerRes = meetResultOf(meet, 0);
+    ladyDone(C, mm, meet);   // 女子のG3：11月のG1の選出用に順位を残す
     // ライバルの節の成績（比較表用）と通算優勝
     mm.rv = {}; for (const id of meet.ids) if (C.racers[id].isRival || C.racers[id].isMaster || C.racers[id].isKid) { const x = meetResultOf(meet, id); mm.rv[id] = { code: x.code, text: x.text, w: meetWins(meet, id), f: meetFs(meet, id) }; }
     if (!mm.rvCounted) { mm.rvCounted = true; C.rvV = C.rvV || {};

@@ -153,7 +153,7 @@
   // 優勝の合計（通算）
   const lifeV = r => r && r.lt && r.lt.v ? Object.values(r.lt.v).reduce((a, b) => a + b, 0) : 0;
   // 引退した選手の枠（id はそのまま）に新人を入れる。級はB2、前期勝率0、成績・F待ちは消す
-  //  ③：能力タイプ12種（tt×pt）を1人ずつ、女性3人。初期能力 200＋5×(年−1)、成長上限 capOfY、どちらも±5%
+  //  ③：能力タイプ12種（tt×pt）を1人ずつ、女性6人。初期能力 200＋5×(年−1)、成長上限 capOfY、どちらも±5%
   function retireDebut(C, R) {
     const rng = KY.mulberry32((rnd() * 4294967296) >>> 0), used = new Set(C.racers.map(r => r.name)), y = C.year + 1;
     let reg = Math.max(5400, ...C.racers.map(r => r.regNo || 0)) + 1 + Math.floor(rnd() * 20);
@@ -161,8 +161,8 @@
     for (const id of ids) { const o = C.racers[id]; if (o.oPl && C.gen && C.gen[o.oPl - 1]) C.gen[o.oPl - 1].obj = o; }   // 元のあなたの記録は残す
     { const W = C.love && C.love.wed; if (W && W.id != null && !W.sp && ids.includes(W.id)) { const o = C.racers[W.id]; W.sp = { name: o.name, sex: o.sex, tt: o.tt, pt: o.pt, rv: o.rv, rvd: o.rvd, ab: { style: o.ab.style, ftac: o.ab.ftac, prop: o.ab.prop, maint: o.ab.maint } }; } }   // 結婚相手が定年：甥姪の型のために控える
     promoApply(C, R.promo || promoPlan(C, ids));   // 先に繰り上げ（新人の入る枠はB2）
-    // ⑦c1：子供・二世・甥姪は決まった枠。残りは型が重ならないように、女性は全部で3人
-    const fx = genFixed(C, y).slice(0, ids.length), nF = Math.max(0, 3 - fx.filter(F => F.sex === 'f').length);
+    // ⑦c1：子供・二世・甥姪は決まった枠。残りは型が重ならないように、女性は全部で6人
+    const fx = genFixed(C, y).slice(0, ids.length), nF = Math.max(0, COHORT_F - fx.filter(F => F.sex === 'f').length);
     const sl = fx.concat(rookieSlots(rng, ids.length - fx.length, nF, fx.map(F => [F.tt, F.pt])));
     const fam = [];
     ids.forEach((id, i) => { const old = C.racers[id];

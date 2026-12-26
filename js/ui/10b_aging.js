@@ -61,8 +61,8 @@
     r.tt = tt; r.pt = pt; r.cap = cap; r.g0 = tot; r.gf = 0;
     return r;
   }
-  // 1期12人の型（12種を1人ずつ）と性別（女性3人）。n が12を超えたら繰り返す
-  function rookieSlots(rng, n, nF = 3, ex = []) {
+  // 1期12人の型（12種を1人ずつ）と性別（女性 nF 人）。n が12を超えたら繰り返す
+  function rookieSlots(rng, n, nF, ex = []) {
     const ty = []; for (const tt of TT4) for (const pt of PT3) if (!ex.some(e => e[0] === tt && e[1] === pt)) ty.push([tt, pt]);   // ex：使わない型（1年目の同期：あなた・ライバルの型）
     const out = [];
     for (let i = 0; i < n; i += ty.length) {

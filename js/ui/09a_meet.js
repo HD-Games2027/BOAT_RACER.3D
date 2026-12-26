@@ -21,6 +21,19 @@
     return o;
   }
   const PY_MIN = 30;   // ダービー：過去1年の勝率は30走以上を優先
+  // SGの選出順（2026-11-26）：[選手, 理由] を選ぶ順に並べる。list＝選んでよい選手。①過去1年のSG優勝者（級は問わない）
+  function sgList(C, list, m) {
+    const py = new Map(list.map(r => [r.id, pastYear(r)])), P = r => py.get(r.id), pyR = r => P(r).n ? P(r).pts / P(r).n : 0, out = [];
+    const sgw = new Set((C.sgV || []).map(x => x.id)), add = (r, why) => out.push([r, why]);
+    list.filter(r => sgw.has(r.id)).sort((a, b) => (pyR(b) - pyR(a))).forEach(r => add(r, '過去1年のSG優勝者'));
+    const A = list.filter(r => !sgw.has(r.id) && !r.isSub && (r.cls === 'A1' || r.cls === 'A2'));
+    if (m === 6) {
+      // 海神賞：②A1・A2で過去1年の優勝数の多い順 → ③足りなければA1・A2で過去1年の1着数の多い順
+      A.filter(r => P(r).v > 0).sort((a, b) => (P(b).v - P(a).v) || (P(b).w1 - P(a).w1) || (pyR(b) - pyR(a))).forEach(r => add(r, `過去1年の優勝${P(r).v}回`));
+      A.sort((a, b) => (P(b).w1 - P(a).w1) || (pyR(b) - pyR(a))).forEach(r => add(r, `過去1年の1着${P(r).w1}回`));
+    } else pySort(A).forEach(r => add(r, `過去1年の勝率${pyR(r).toFixed(2)}（${P(r).n}走）`));   // ダービー：②A1・A2で過去1年の勝率順（30走以上を優先）
+    return out;
+  }
   function startMonth(C) {
     const m = C.month;
     kidPolOpen(C);   // ⑦c2：前期（1月）・後期（7月）の初めに、子供の成長方針を聞く
@@ -65,33 +78,21 @@
         const curRate = r => (r.per && r.per.n >= HOT_MIN) ? rateOf(r.per) : -1;
         const cand = order.filter(r => ok(r) && aCls(r)).sort((a, b) => (yearPrize(b) - yearPrize(a)) || (curRate(b) - curRate(a)));
         cand.forEach((r, i) => add(r, `年間獲得賞金${i + 1}位`));
-      } else {
-        // 6月 海神賞・9月 ダービー（2026-11-26）：①過去1年のSG優勝者（級は問わない）
-        const py = new Map(order.map(r => [r.id, pastYear(r)])), P = r => py.get(r.id), pyR = r => P(r).n ? P(r).pts / P(r).n : 0;
-        const sgw = new Set((C.sgV || []).map(x => x.id));
-        order.filter(r => sgw.has(r.id)).sort((a, b) => (pyR(b) - pyR(a))).forEach(r => add(r, '過去1年のSG優勝者'));
-        const A = order.filter(r => ok(r) && aCls(r));
-        if (m === 6) {
-          // 海神賞：②A1・A2で過去1年の優勝数の多い順 → ③足りなければA1・A2で過去1年の1着数の多い順
-          A.filter(r => P(r).v > 0).sort((a, b) => (P(b).v - P(a).v) || (P(b).w1 - P(a).w1) || (pyR(b) - pyR(a))).forEach(r => add(r, `過去1年の優勝${P(r).v}回`));
-          A.sort((a, b) => (P(b).w1 - P(a).w1) || (pyR(b) - pyR(a))).forEach(r => add(r, `過去1年の1着${P(r).w1}回`));
-        } else {
-          // ダービー：②A1・A2で過去1年の勝率順（30走以上を優先）
-          A.sort((a, b) => ((P(b).n >= PY_MIN) - (P(a).n >= PY_MIN)) || (pyR(b) - pyR(a)) || (P(b).w1 - P(a).w1)).forEach(r => add(r, `過去1年の勝率${pyR(r).toFixed(2)}（${P(r).n}走）`));
-        }
-      }
+      } else sgList(C, order.filter(ok), m).forEach(([r, why]) => add(r, why));   // 6月 海神賞・9月 ダービー
       // A1・A2で届かないとき（F持ちが多いなど）は、級の高い順に補う
       for (const r of order) { if (sl.ids.length >= cap) break; add(r, '欠員の補充'); }   // 補充選手は入れない
     }
+    spBig(C, slots, order, placed, put, C.sgWhy, fHold);   // マスターズ・女子の予選とG3・G1（09e_series.js）
     // 特別選出：G1にA2（当期18位以内）・G2にB1（当期24位以内）・G3にB2（期の後半、当期A2ボーダー以上）。1開催につき3人まで（G1はF持ちを除く）
     for (const g of ['G1', 'G2', 'G3']) {
-      const sls = slots.filter(s => s.grade === g); if (!sls.length) continue;
+      const sls = slots.filter(s => s.grade === g && !s.sp1); if (!sls.length) continue;
       const cand = hot[g].filter(r => !placed.has(r.id) && !rest.has(r.id) && !(g === 'G1' && fHold(r.id)) && part.includes(r));
       for (const sl of sls) for (const r of cand) { if (placed.has(r.id)) continue; if ((sl.sp || 0) >= SP_N) break; put(sl, r.id); sl.sp = (sl.sp || 0) + 1; }
     }
     // 残りを上から順に流し込む（F持ちはG1を飛ばす）。同じグレードの開催は1つの塊として埋めてから、中で抽選して分ける
-    const groups = []; for (const sl of slots) { if (sl.grade === 'SG') continue; const g = groups.find(x => x.grade === sl.grade); if (g) g.sl.push(sl); else groups.push({ grade: sl.grade, sl: [sl] }); }
+    const groups = []; for (const sl of slots) { if (sl.grade === 'SG' || sl.sp1) continue; const g = groups.find(x => x.grade === sl.grade); if (g) g.sl.push(sl); else groups.push({ grade: sl.grade, sl: [sl] }); }
     for (const g of groups) {
+      if (g.grade === '一般') { spGen(C, slots, part, placed, put, C.sgWhy); g.sl = g.sl.filter(s => !s.sp1); }   // 期内未勝利戦
       const cap = g.sl.length * 48, pre = g.sl.flatMap(s => s.ids), pick = [];
       for (const r of order) { if (pre.length + pick.length >= cap) break; if (placed.has(r.id) || (g.grade === 'G1' && fHold(r.id))) continue; pick.push(r.id); placed.add(r.id); }
       // F持ちしか残っていなければG1にも入れる
@@ -99,14 +100,7 @@
       const all = shuffle(pre.concat(pick));
       g.sl.forEach(s => { s.ids = []; });
       if (g.grade === '一般' && g.sl.length > 1) {
-        // 一般戦：各級の比率がある程度揃うように配る。級の高い順に（級の中は抽選の順で）、その級がいちばん少ない開催（空きのある開催）へ1人ずつ入れる
-        const byLv = [3, 2, 1, 0].map(lv => all.filter(id => lvlOf(C.racers[id]) === lv));
-        for (const ids of byLv) for (const id of ids) {
-          const lv = lvlOf(C.racers[id]), open = g.sl.filter(s => s.ids.length < 48);
-          const cnt = s => s.ids.filter(x => lvlOf(C.racers[x]) === lv).length;
-          let best = null; for (const s of shuffle(open.slice())) if (!best || cnt(s) < cnt(best) || (cnt(s) === cnt(best) && s.ids.length < best.ids.length)) best = s;
-          best.ids.push(id);
-        }
+        dealLv(C, g.sl, all);   // 一般戦：各級の比率がある程度揃うように配る
       } else {
         // 例外で入った選手もそのグレードの塊の中で抽選
         all.forEach((id, i) => { g.sl[Math.floor(i / 48)].ids.push(id); });
@@ -116,11 +110,14 @@
     let gi = 0, g3i = 0; const bigUsed = {};
     C.monthMeets = slots.map((mt, i) => {
       let name;
-      if (mt.grade === '一般') name = `一般 ${genNames[gi++]}`;
+      if (mt.sp1 && SP_NAME[mt.sp1]) name = SP_NAME[mt.sp1];
+      else if (mt.sp1 === 'lg3') name = `G3 レディースシリーズ${C.lady.b.length || mt.leg > 1 ? `第${mt.leg}戦` : ''}`;
+      else if (mt.sp1 === 'lgen') name = `一般 レディースシリーズ${genNames[gi++]}`;
+      else if (mt.grade === '一般') name = `一般 ${genNames[gi++]}`;
       else if (mt.grade === 'G3') name = `G3 ${g3n[g3i++]}企業杯`;
       else { const L = NAMES[mt.grade][m] || [mt.grade]; const k = bigUsed[mt.grade] = (bigUsed[mt.grade] ?? -1) + 1; name = L[k] || `${mt.grade} 波頭杯`; }
       const gp = mt.grade === 'SG' && m === 12;
-      return { idx: i, grade: mt.grade, name, days: daysOf(mt.grade), ids: mt.ids, hasPlayer: mt.ids.includes(0), winner: null, playerRes: null, ...(gp ? { gp: true, serName: 'SG 波頭グランプリシリーズ' } : {}) };
+      return { idx: i, grade: mt.grade, name, days: daysOf(mt.grade), ids: mt.ids, hasPlayer: mt.ids.includes(0), winner: null, playerRes: null, ...(mt.sp1 ? { sp: mt.sp1, leg: mt.leg } : {}), ...(gp ? { gp: true, serName: 'SG 波頭グランプリシリーズ' } : {}) };
     });
     C.restIds = [...rest];
     C.restNote = restNote;
@@ -134,6 +131,7 @@
     }
     C.phase = C.cur ? 'meet' : 'rest';
     rvAlertSet(C);
+    if (C.month === 1 && !C.sexVer && half.before(C)) sexHalf(C);   // 前のセーブ：年の変わり目に男女半々へ
   }
 
   // ---- 開催 ----

@@ -98,11 +98,20 @@
   $('#crStart').onclick = () => start();
   $('#crResume').onclick = () => hub();
   const reload = () => { C = store.get(KEY); if (C && C.v !== 2) C = null; if (C && E.migrate(C)) save(); };
+  // 前のセーブを男女半々へ（1回だけ）。アカウントのデータを確かめ終わってから、変える前の写しを残して変える
+  //  アカウントを読めなかったとき（error）は変えない：古い端末のデータを変えて保存すると、アカウントの進んだデータを上書きしてしまう。写しを置けないときも変えない
+  //  途中でエラーになっても元のままにするため、写し取ったものを変えてから入れ替える
+  const canHalf = () => store.ready() && store.status() !== 'error';
+  E.half.before = c => canHalf() && store.backup(c);
+  function toHalf() {
+    if (!C || C.sexVer || C.month !== 1 || !canHalf()) return;   // 2月以降のセーブは、次の1月に変わる（startMonth）
+    try { const D = JSON.parse(JSON.stringify(C)); E.sexHalf(D); if (!store.backup(C)) return; C = D; save(); } catch (e) { console.warn('男女半々への変更を見送った', e); }
+  }
   function summary() {
     if (!C) return null;
     const me = racer(0), v = C.hist.filter(x => x.res.code === 'V').length;
     return { name: me.name, cls: me.cls, year: C.year, month: C.month, v, phase: C.phase };
   }
-  return { hub, record, ptsText, hasSaved, backLabel: '開催表へ', meetHub, reload, summary, cB, luBox, rides, autoRace, peek: () => C, saveNow: () => { if (C) save(); }, E };
+  return { hub, record, ptsText, hasSaved, backLabel: '開催表へ', meetHub, reload, toHalf, summary, cB, luBox, rides, autoRace, peek: () => C, saveNow: () => { if (C) save(); }, E };
 })();
 

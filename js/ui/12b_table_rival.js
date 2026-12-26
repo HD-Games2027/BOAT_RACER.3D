@@ -58,10 +58,10 @@
       const pos = mm.ids.indexOf(0) + 1;
       h += `<div class="nextcard"><div><div class="t">${C.month}月のあっせん</div><div class="h">${gB(mm.grade)} ${esc(mm.name.replace(/^(SG|G1|G2|G3|一般) /, ''))}</div>
         ${(() => { const L = mm.ids.filter(id => rvOf(id)); return L.length ? `<div class="s" style="font-weight:900;color:#c2255c">ライバルも出場：${L.map(id => esc(racer(id).name)).join('・')}</div>` : ''; })()}
-        <div class="s">${mm.days}日間・${mm.ids.length}人　${mm.gp ? (pos <= 18 ? `年間獲得賞金${pos}位でグランプリ出場（${pos <= 6 ? 'トライアル2ndから' : 'トライアル1stから'}）` : `年間獲得賞金${pos}位でグランプリシリーズ出場`) : mm.grade === '一般' ? '一般戦は残りの選手から抽選' : mm.grade === 'SG' && C.sgWhy && C.sgWhy[0] ? `選出理由：${C.sgWhy[0]}` : `前期の成績順で${pos}番目に選出`}</div></div>
+        <div class="s">${mm.days}日間・${mm.ids.length}人　${mm.gp ? (pos <= 18 ? `年間獲得賞金${pos}位でグランプリ出場（${pos <= 6 ? 'トライアル2ndから' : 'トライアル1stから'}）` : `年間獲得賞金${pos}位でグランプリシリーズ出場`) : C.sgWhy && C.sgWhy[0] ? `選出理由：${C.sgWhy[0]}` : mm.grade === '一般' ? '一般戦は残りの選手から抽選' : `前期の成績順で${pos}番目に選出`}</div></div>
         <button class="btn primary" id="crGo" ${wl > 0 ? 'disabled' : ''}>${meet && meet.drawn ? '開催を続ける' : '前検へ（モーター抽選）'}</button></div>`;
     }
-    h += monthStrip();
+    h += monthStrip() + spNote();
     h += `<div class="sec"><h2>${C.month}月の開催</h2><span>1開催48人×9場</span></div><div class="meets">${C.monthMeets.map(x => `<div class="${x.hasPlayer ? 'me' : ''}">
       <div>${gB(x.grade)} <b>${esc(x.name.replace(/^(SG|G1|G2|G3|一般) /, ''))}</b></div><small>${x.days}日間${x.hasPlayer ? '・あなたが出場' : ''}</small>
       <small>${x.hasPlayer ? (x.playerRes ? `あなた：<b>${x.playerRes.text}</b>` : '開催中') : ''}</small></div>`).join('')}</div>`;

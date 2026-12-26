@@ -21,7 +21,7 @@
 // ---------- タイトル ----------
 let newArm = false;
 function goTop() {
-  newArm = false; $('#ttWarn').hidden = true;
+  newArm = false; $('#ttWarn').hidden = true; CR.toHalf();
   const sm = CR.summary(), chk = !store.ready() && !topTimedOut;
   // 確認が終わるまでは「続きから」を押せない状態で出しておき、下に「データ確認中…」を点滅
   $('#ttCont').hidden = !sm && !chk; $('#ttCont').disabled = chk; $('#ttChk').hidden = !chk;

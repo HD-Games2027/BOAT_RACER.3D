@@ -66,7 +66,7 @@
   //  cap：成長上限（デビューした年で固定。1年目400、毎年+2、最高450）
   //  lg：レースの明細（年ごとの文字列。1走6文字＝月・格・種類・着・ST2桁）、lt：通算の集計
   //  明細を生涯残すのは keepLog（あなた・ライバル・keep印＝元ライバル・子供・元プレイヤー）。ほかは12月の入れ替えで直近2年＋進行中の年だけにする
-  const FEMALE_P = 0.15;   // CPUの女性の割合（実際の女子レーサーは約15%）
+  const FEMALE_P = 0.5, COHORT_F = 6;   // 補充選手などの女性の割合と、1期12人の中の女性の人数：男女半々（2026-12-27 。実際の女子レーサーは約15%）
   const NM_M = ['翔太', '大輔', '健太', '拓也', '雄一', '隆', '誠', '浩二', '直樹', '亮', '和也', '達也', '剛', '修', '祐介', '啓太', '慎吾', '光', '蓮', '陸', '優斗', '大地', '勇気', '颯', '海斗',
     '健一', '隼人', '圭', '悠真', '晴人', '湊', '大和', '拓海', '竜也', '智也', '康平', '将太', '匠', '恭平', '秀樹', '一輝', '裕太', '航', '洋平', '宏'];
   const NM_F = ['美咲', '彩', '遥', '千尋', '真由', '結衣', '葵', 'さくら', '菜々', '真奈美', '由佳', '早紀', '舞', '奈央', '香織', '美穂', '恵', '沙織', '杏', '楓', '陽菜', '莉子', '理沙', '瞳', '加奈', '明日香'];
@@ -131,6 +131,34 @@
     r.sb = age; r.gt = null; r.pt = PT3[Math.floor(rng() * 3)]; return r;   // ③：年を取らない・成長しない。部品タイプはランダムで固定
   }
 
+  // ---- 前のセーブを、年齢ごとに男女半々へ（2026-12-27 指定。1つのセーブに1回だけ、sexVer が印）----
+  //  変えるのは1月だけ。1月のセーブは開いたとき（13a の toHalf）、2月以降のセーブは次の1月の番組ができたとき（startMonth の最後）。
+  //  新しい大会（09e_series.js）も、この印がついてから始まる。half.before は変える直前に呼ぶ（画面側が写しを残す。false なら変えない）
+  const half = { before: () => true };
+  //  変えない人：あなた・師匠（候補も）・ライバル（元も）・子供や二世・元のあなた・交際や婚約や結婚の相手（前の相手も）
+  //  ほかの選手から、足りない性別の人数だけ抽選で変える。名字・能力・級・成績・年齢はそのままで、下の名前だけ合うものにする。補充選手は級ごとに半々
+  function sexHalf(C) {
+    if (C.sexVer) return false;
+    C.sexVer = 1;
+    const L = C.love || {}, fix = new Set([C.ms && C.ms.id, L.wed && L.wed.id, L.eng, L.date, ...(L.ex || []), ...(C.msCand || [])]);
+    const free = r => !(r.isPlayer || r.isMaster || r.isRival || r.keep || r.oRv || r.oPl || r.isKid || r.nisei || r.rkid || r.rwed || fix.has(r.id));
+    const rng = KY.mulberry32((rnd() * 4294967296) >>> 0), used = new Set(C.racers.map(r => r.name)), G = {}, ren = new Map();
+    for (const r of C.racers) (G[r.isSub ? r.subLv : ageOf(C, r)] = G[r.isSub ? r.subLv : ageOf(C, r)] || []).push(r);
+    for (const g of Object.values(G)) {
+      const d = Math.floor(g.length / 2) - g.filter(r => r.sex === 'f').length, to = d > 0 ? 'f' : 'm', pool = g.filter(r => r.sex !== to && free(r));
+      if (d < 0 && g.length % 2 && d === -1) continue;   // 奇数のときは1人差まで
+      for (let n = Math.abs(d); n > 0 && pool.length; n--) {
+        const r = pool.splice(Math.floor(rng() * pool.length), 1)[0], sur = surOf(r.name), N = to === 'f' ? NM_F : NM_M;
+        const ok = N.map(x => sur + ' ' + x).filter(x => !used.has(x) && !KY.ngName(x)), nm = ok.length ? ok[Math.floor(rng() * ok.length)] : sexName(rng, used, to);
+        ren.set(r.name, nm); used.add(nm); r.sex = to; r.name = nm;
+      }
+    }
+    // 名前を文字で控えている所（審査・表彰・新人の一覧）も合わせる
+    const fixN = o => { for (const k in o) { const v = o[k]; if (typeof v === 'string') { if (ren.has(v)) o[k] = ren.get(v); } else if (v && typeof v === 'object') fixN(v); } };
+    for (const k of ['review', 'award', 'awardLog', 'rookies']) if (C[k]) fixN(C[k]);
+    return true;
+  }
+
   // ---- 新規キャリア ----
   function create(cfg) {
     const rng = KY.mulberry32((rnd() * 4294967296) >>> 0);
@@ -144,12 +172,13 @@
     RIVALS.forEach(P => used.add(P.name));
     // ③（2026-12-03）：年齢は20〜55歳に12人ずつ。20歳＝あなた＋同期11人（ライバル5人＋新人6人、全員B2）。21〜55歳の420人は若いほどB級・年長ほどA級
     const n20 = 12 - 1 - RIVALS.length, plan = ageClassPlan(rng, QUOTA.A1 + QUOTA.A2 + QUOTA.B1 + QUOTA.B2 - 12);
-    const nTop = { A1: 0 };
+    const nTop = { A1: 0 }, sexQ = {};   // 性別は、どの年齢も12人のうち女性6人（毎年6人ずつ入れ替わるので、人数が変わらない）
+    for (let a = 21; a <= 55; a++) sexQ[a] = rookieSlots(rng, 12, COHORT_F).map(o => o.sex);
     for (const c of CLS) for (const x of plan.filter(x => x.c === c)) {
-      const total = c === 'A1' && nTop.A1 < A1_TOP.length ? A1_TOP[nTop.A1++] : TOTALS[c], sex = rng() < FEMALE_P ? 'f' : 'm';
+      const total = c === 'A1' && nTop.A1 < A1_TOP.length ? A1_TOP[nTop.A1++] : TOTALS[c], sex = sexQ[x.a].pop();
       racers.push(bioSet({ id: id++, isPlayer: false, name: sexName(rng, used, sex), cls: c, ab: cpuAb(rng, total, c), total, prev: 0, per: emptyPer() }, sex, x.a, 1, rng));
     }
-    { const nF = Math.max(0, 3 - RIVALS.filter(P => P.sex === 'f').length);   // 同期の女性は（ライバルを含めて）3人
+    { const nF = Math.max(0, COHORT_F - RIVALS.filter(P => P.sex === 'f').length - (cfg.sex === 'f' ? 1 : 0));   // 同期の女性は（あなた・ライバルを含めて）6人
       const ex = [[pab.ftac, ptOf(pab)], ...RIVALS.map(P => [P.tt, P.pt])];   // ④：同期12人は能力タイプが全員別々（あなた・ライバルと同じ型は作らない）
       rookieSlots(rng, n20, nF, ex).forEach(o => racers.push(makeRookie(rng, used, id++, 1, o.tt, o.pt, o.sex))); }
     RIVALS.forEach((P, i) => racers.push(makeRival(i, id++)));   // ライバル5人（B2の定員の中）
@@ -163,7 +192,7 @@
     }
     racers[0].prev = null;
     const C = { v: 2, noXP: 1, tacVer: 2, abVer: 3, ab0fix: true, ab0: Object.fromEntries(S5.map(k => [k, pab[k]])), year: 1, month: 1, racers, fQueue: [], pRest: false, got: { B1: false, A2: false, A1: false }, pendingPts: 0, bonusPts: 0,
-      hist: [], cur: null, monthMeets: [], review: null, reviews: [], phase: 'month', yearLog: [], subIds: racers.filter(r => r.isSub).map(r => r.id), bioVer: 1, lifePrize: 0 };
+      hist: [], cur: null, monthMeets: [], review: null, reviews: [], phase: 'month', yearLog: [], subIds: racers.filter(r => r.isSub).map(r => r.id), bioVer: 1, sexVer: 1, lifePrize: 0 };
     for (const r of racers) if (!r.isPlayer && !r.isRival && !r.isSub && r.g0 == null) fitCurve(C, r, rng);   // 最初の選手を成長曲線に乗せる（③）
     C.ageVer = 1;
     initXP(C);
