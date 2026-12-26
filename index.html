@@ -17,8 +17,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=Barlow+Condensed:wght@500;600;700&family=Inter+Tight:wght@600;800&display=swap">
-<link rel="stylesheet" href="css/base.css?v=3d15ddbc">
-<link rel="stylesheet" id="theme2026" href="css/theme.css?v=3d15ddbc">
+<link rel="stylesheet" href="css/base.css?v=4dcd3955">
+<link rel="stylesheet" id="theme2026" href="css/theme.css?v=4dcd3955">
 </head>
 <body>
 <section id="scr-title" class="screen">
@@ -215,6 +215,6 @@ const get=p=>fetch(p,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(p+' '
 Promise.all(G.map(g=>Promise.all(g.map(get)))).then(T=>{T.forEach((t,i)=>{const s=document.createElement('script');s.text=t.join('')+'\n//# sourceURL=part'+i+'.js';document.body.appendChild(s);});})
 .catch(e=>{const d=document.createElement('pre');d.style.cssText='position:fixed;inset:auto 0 0 0;z-index:999;background:#b00;color:#fff;padding:8px;margin:0;white-space:pre-wrap';d.textContent='読み込みエラー: '+e.message;document.body.appendChild(d);});})();
 </script>
-<script src="js/app.js?v=3d15ddbc"></script>
+<script src="js/app.js?v=4dcd3955"></script>
 </body>
 </html>

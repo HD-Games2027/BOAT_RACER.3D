@@ -10,6 +10,7 @@ var STG = (function () {
   var K = {
     LEAD: 15,                                  // 大時計を動かし始める時刻（0秒の何秒前か）
     RUN: [0, 90, 95, 100, 195, 203, 211],      // 起こす位置の目安：切っ先からラインまで [m]（枠番ごと。36回目f：スロー80〜100m・ダッシュは2マークとピットの間から（ユーザー確認）。前は 100・105・112／155・163・171）
+    SKIP: 15,                                  // 位置どりを飛ばしたとき、最初の艇が起こすまでに最低あける時間 [s]
     IDLE: 0.07,                                // 待機中のレバー（エンジンをかけたままの微速。約1.9m/s＝7km/h）
     OKO: 0.2,                                  // 手動：レバーがこれを超えたら起こし
     HINT: 0.15,                                // 目安のひとことが狙うST [s]（48回目：能力があるときはスタート能力の平均ST）
@@ -81,6 +82,12 @@ var STG = (function () {
   }
   function hold(b) { b.A.pre = true; b.A.hold = b.S.z; } // ラインを越えるまで、自分の進路をまっすぐ（自動運転が最初のコマで進路を決めないよう、置いた時点で印を付ける）
   function begin(w) { w.sg.t0 = w.t + K.LEAD; }
+  // 位置どりを飛ばしたあと（119回目、ユーザー決定 2026-12-27）：いちばん先に起こす艇（ふつうはダッシュ）の起こしまで、最低 SKIP 秒あける。
+  //  足りない秒数だけ全艇を微速で流れる分うしろへ下げ、大時計も同じだけ戻す（起こす位置・助走・STは変わらない）
+  function wait(w) {
+    var t = clock(w), bs = [w.me].concat(w.rivals), ex = K.SKIP - (Math.min.apply(null, bs.map(function (b) { return tapAt(t, togo(b.S), b.sg.aim, b.S); })) - t);
+    if (ex > 0) { bs.forEach(function (b) { b.S.x -= table(eS(b.S)).idle * ex; }); w.sg.t0 += ex; }
+  }
   // ラインを越えるまでのレバー。thr＝自分の入力か自動運転が出したレバー
   function lever(w, b, thr) {
     var g = b.sg, t = clock(w), S = b.S; if (!g || g.over) return thr;
@@ -107,6 +114,6 @@ var STG = (function () {
   // 起こした後の ST0 のバー：今の速さから全開で残り時間を走ると、ちょうど0秒にラインへ着く位置の x。なければ null
   function barX(w, b) { var t = clock(w), g = b.sg; return !g || g.oko == null || g.over || t >= 0 ? null : _C.LINE_X - dist(b.S.u, -t, b.S); }
   function stText(st, dq) { return dq === 'L' ? 'L' : st == null ? '—' : (dq === 'F' ? 'F' : '') + '.' + ('0' + Math.min(99, Math.floor(Math.abs(st) * 100 + 1e-6))).slice(-2); } // ST の書き方：.15／F.03／L
-  return { K: K, runOf: runOf, table: table, need: need, bowX: bowX, togo: togo, clock: clock, tapAt: tapAt, put: put, hold: hold, begin: begin, lever: lever, locked: locked, keep: keep, ease: ease, barX: barX, stText: stText };
+  return { K: K, runOf: runOf, table: table, need: need, bowX: bowX, togo: togo, clock: clock, tapAt: tapAt, put: put, hold: hold, begin: begin, wait: wait, lever: lever, locked: locked, keep: keep, ease: ease, barX: barX, stText: stText };
 })();
 if (typeof module !== 'undefined') module.exports = STG;

@@ -136,7 +136,7 @@ var DRL = (function () {
     function dial(t) { var c = STG.clock; if (t != null) STG.clock = function () { return t; }; STUI.draw(); STG.clock = c; }   // 説明用に、大時計だけを t 秒の姿で描く（なければいまの時刻）
     function hold(f) { paused = true; f(); }
     function sceneA() { paused = false; ready(3, 0, false); setAuto(true); skipTo(function () { return world.me.S.x > 40; }, 20); setAuto(false); after(120, function () { paused = true; show(); }); }
-    function sceneB() { paused = false; L = STC; i = 0; ready(3, 5, true); WLD.skipPit(world); skipTo(function () { return STG.clock(world) > -10; }, 10); after(120, function () { paused = true; show(); }); }
+    function sceneB() { paused = false; L = STC; i = 0; ready(3, 5, true); WLD.skipPit(world); skipTo(function () { return STG.clock(world) > -10; }, 60); after(120, function () { paused = true; show(); }); }
     function end() { card({ t: '画面の説明は以上だ', h: '<p>全部を一度に見る必要はない。<b>直線は前と相手、ターンは進行方向の円、スタートは大時計。</b>まずこの3つだ。</p>', b: [['もう一度', function () { L = RUN; i = 0; sceneA(); }], ['授業を終える', function () { finish({ ok: true }); }, 1]] }); }
     card({ t: '画面の見方', h: '<p>これがレース中の画面だ。止めたまま、一つずつ説明する。</p>', b: [['やめる', function () { finish(null); }], ['始める', sceneA, 1]] });
   }

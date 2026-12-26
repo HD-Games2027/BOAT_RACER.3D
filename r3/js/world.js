@@ -98,10 +98,11 @@ var WLD = (function () {
   function skipPit(w) {
     if (!w.sg || !_PT.any(w)) return; var go = w.go;
     if (w.lu) { // 進入争いがあるとき：同じ走りを、引き波なし・描画なしで最後まで進める（引き波の計算が時間の8割。待機の速さではほとんど効かない）
-      if (!go) begin(w); var wk = w.opt.wake; w.opt.wake = false; w.inp.on = false; w.inp.thr = w.inp.th = 0; while (_PT.any(w)) step(w, H); w.opt.wake = wk; [w.me].concat(w.rivals).forEach(function (b) { b.W.pts.length = 0; }); return;
+      if (!go) begin(w); var wk = w.opt.wake; w.opt.wake = false; w.inp.on = false; w.inp.thr = w.inp.th = 0; while (_PT.any(w)) step(w, H); w.opt.wake = wk; [w.me].concat(w.rivals).forEach(function (b) { b.W.pts.length = 0; b.pt.late = false; }); _SG.wait(w); return;
     }
     [w.me].concat(w.rivals).forEach(function (b) { var a = b.sg.aim; b.S = newS(w, b); b.W.pts.length = 0; b.wall.side = 1; b.pt = null; _SG.put(w, b, 0.5); b.sg.aim = a; b.A.next = 0; });
     if (go) _SG.begin(w); else begin(w);
+    _SG.wait(w);
   }
   function reset(w) {
     var m = w.me; m.cr = m.wd = null; m.tc1 = 0; // 56回目b：wd（欠場）も消す。残ると次のレースで自動運転がレバーを握り続け、起こせなかった
