@@ -2373,9 +2373,9 @@ var CRS = (function () {
   var STAND_Z = 66;                             // スタンド側の限度
   var START = { x: -70, z: 25, psi: 0 };        // 1艇だけのときのスタート位置
   var LINE_Z1 = 10, LINE_GAP = 5;               // （37回目まで）横一直線に並べるとき：1号艇の z と間隔（4号艇＝25）
-  // 38回目：スタートの並びを映像に合わせた（SG優勝戦 福岡2025、線の5m手前の真上から。中心どうし 1-2 4.8・2-3 2.75・3-4 7.7・4-5 3.95・5-6 2.75m）。
-  // スロー勢は詰まり、3号艇と4号艇の間（カド）だけ大きく開く。6艇の幅 約22m（前は25m）
-  var LANE_Z = [0, 10, 14.8, 17.55, 25.25, 29.2, 31.95];
+  // 121回目（ユーザー決定 2026-12-27）：横の間隔は、助走の間に、先に前にいる艇の引き波（高さ1cm以上）が届かない幅の比で決める（計算は 検証/wkh.js）
+  //  起こす位置の差が5〜8m（スローどうし・ダッシュどうし）なら約2.6m、25m以上（スローとダッシュの間）なら約5.2m ＝ 1：2。6艇の幅22m（38回目に福岡の映像から）に割り付けて 3.67m・7.33m
+  var LANE_Z = [0, 10, 13.67, 17.33, 24.67, 28.33, 32];
   var LINE_X = M1.x - 140;                      // スタート・ゴールライン（1Mの140m手前。年間版と同じ）
   function lineZ(fr) { return LANE_Z[fr] != null ? LANE_Z[fr] : LINE_Z1 + (fr - 1) * LINE_GAP; }
   // 1M〜2Mの間の帯（25回目：固い壁をやめ、力のかけ方は barrier.js）。戻り値＝触れたか。S.bar＝めり込み [m]（自動運転が見る）
@@ -3980,7 +3980,7 @@ if (typeof module !== 'undefined') module.exports = RACE;
 var SIM = (function () {
   var rq = typeof module !== 'undefined' && typeof require !== 'undefined' ? require : null;
   var _W = rq ? rq('./world.js') : WLD, _R = rq ? rq('./race.js') : RACE, _P = (rq ? rq('./phys.js') : PH).P, _MO = rq ? rq('./motor.js') : MOT, _SK = rq ? rq('./skill.js') : SKL, _TN = rq ? rq('./tune.js') : TUN;
-  var VER = '114回目'; // 走りに関わるファイルを変えたら上げる（結果に付く）
+  var VER = '121回目'; // 走りに関わるファイルを変えたら上げる（結果に付く）
   var DEF = {}; for (var k0 in _P) DEF[k0] = _P[k0]; // 設定のスライダーで変わる前の物理の値。シミュレーションはいつもこの値で走る
   var rng = (rq ? rq('./util.js') : UTL).rng;
   // レース番号 no（1〜）の組み合わせ。同じ番号ならいつも同じ → 直す前と後を同じ相手どうしで比べられる
