@@ -18,13 +18,7 @@ var TOPH = (function () {
     // 大時計：待機位置に入ってから、起こすまで（2D版：起こしたら消す）。1周12秒、目盛りの数字＝スタートまでの秒数
     function bigClock(w, f) {
       var t = STG.clock(w), on = !(o && o.clock === false) && t != null && !PIT.on(f) && f.sg && f.sg.oko == null && !f.sg.over && t < STG.K.LATE; if (clk.hidden === on) clk.hidden = !on; if (!on) return;
-      var q = fit(clk), x = q.x, r = Math.max(8, Math.min(q.W, q.H) / 2 - 4), s = r / 60, i, a; x.translate(q.W / 2, q.H / 2); function an(v) { return -Math.PI / 2 + v / 6 * Math.PI; }
-      x.fillStyle = 'rgba(8,28,38,.22)'; x.strokeStyle = 'rgba(225,240,246,.85)'; x.lineWidth = 2.2 * s; x.beginPath(); x.arc(0, 0, r - 1, 0, 7); x.fill(); x.stroke(); x.fillStyle = DIAL.band('rgba(74,222,128,.42)', .6); x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, r - 3 * s, an(0), an(1)); x.fill();
-      x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 ' + 11 * s + 'px "Barlow Condensed",sans-serif'; x.lineCap = 'round';
-      for (i = 0; i < 12; i++) { a = an(-i); x.strokeStyle = i ? 'rgba(230,240,245,.85)' : '#ff6a1f'; x.lineWidth = (i ? 2 : 4) * s; x.beginPath(); x.moveTo(Math.cos(a) * (r - 4 * s), Math.sin(a) * (r - 4 * s)); x.lineTo(Math.cos(a) * (r - (i ? 11 : 16) * s), Math.sin(a) * (r - (i ? 11 : 16) * s)); x.stroke(); if (!DIAL.num(i)) continue; x.lineWidth = 2 * s; x.strokeStyle = 'rgba(0,0,0,.45)'; x.strokeText(i, Math.cos(a) * (r - 24 * s), Math.sin(a) * (r - 24 * s)); x.fillStyle = i ? '#f0f8fa' : '#ff8a4a'; x.fillText(i, Math.cos(a) * (r - 24 * s), Math.sin(a) * (r - 24 * s)); }
-      x.save(); x.rotate(an(Math.max(-12, t))); x.beginPath(); x.moveTo(r - 6 * s, 0); x.lineTo(0, 4 * s); x.lineTo(-10 * s, 0); x.lineTo(0, -4 * s); x.closePath(); x.fillStyle = t < -12 ? 'rgba(255,255,255,.35)' : '#fff'; x.fill(); x.strokeStyle = 'rgba(0,0,0,.6)'; x.lineWidth = 1.2 * s; x.stroke(); x.restore(); x.fillStyle = '#ff6a1f'; x.beginPath(); x.arc(0, 0, 4.5 * s, 0, 7); x.fill();
-      if (!DIAL.digital()) return;
-      var tx = t < 0 ? (-t).toFixed(1) : '+' + t.toFixed(1); x.fillStyle = 'rgba(4,14,20,.62)'; x.fillRect(-17 * s, 11 * s, 34 * s, 17 * s); x.fillStyle = '#fff'; x.font = '700 ' + 14 * s + 'px "Barlow Condensed",sans-serif'; x.fillText(tx, 0, 20 * s);
+      var q = fit(clk), x = q.x; x.translate(q.W / 2, q.H / 2); DIAL.draw(x, Math.max(8, Math.min(q.W, q.H) / 2 - 4), t, { px: 512, a: 0.8, dim: t < -12 });
     }
     return {
       el: hud, band: function () { return hud.getBoundingClientRect().bottom; },

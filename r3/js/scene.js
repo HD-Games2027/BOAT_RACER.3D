@@ -95,7 +95,7 @@ function mark(m) {
 mark(M1); mark(M2);
 // 1マーク〜2マークの間の帯は barrier_draw.js
 // 外側の小さいブイ（速さの目安）
-var NIGHTM = [];   // 夜に自分で少し光らせる物（[材質, 明るさ]。照明が当たっている分。night_draw.js）
+var NIGHTM = [];   // 夜に自分で少し光らせる物（[材質, 明るさ, 昼の下限（省けば0）]。照明が当たっている分。night_draw.js）
 var bg = new THREE.SphereGeometry(0.35, 10, 8), bm = new THREE.MeshLambertMaterial({ color: 0xffb21a });
 var buoys = [];
 for (var x = -230; x <= 230; x += 20) buoys.push([x, -78]);
@@ -110,11 +110,7 @@ for (var r = 0; r < 6; r++) { var s1 = new THREE.Mesh(new THREE.BoxGeometry(420,
 var roof = new THREE.Mesh(new THREE.BoxGeometry(430, 1.2, 40), new THREE.MeshLambertMaterial({ color: 0xe8ecef })); roof.position.set(0, 19, 95); st.add(roof);
 var wall = new THREE.Mesh(new THREE.BoxGeometry(520, 1.0, 1.5), new THREE.MeshLambertMaterial({ color: 0x324048 })); wall.position.set(0, 0.3, 70); st.add(wall);
 SHORE_G.add(st);
-// 大時計
-var ck = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 0.6, 40), new THREE.MeshLambertMaterial({ color: 0xffffff }));
-NIGHTM.push([ck.material, 0.85], [bm, 0.35], [gm, 0.26], [gm2, 0.2], [roof.material, 0.16]);   // 大時計は内側から照らす
-ck.rotation.x = Math.PI / 2; ck.position.set(-40, 14, 68); SHORE_G.add(ck);
-var ckp = new THREE.Mesh(new THREE.BoxGeometry(0.6, 9, 0.6), gm2); ckp.position.set(-40, 4.5, 68.5); SHORE_G.add(ckp);
+NIGHTM.push([bm, 0.35], [gm, 0.26], [gm2, 0.2], [roof.material, 0.16]);
 // 標識ポール
 [[-20, 62], [20, 62], [60, 62]].forEach(function (p) { var pl = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 8, 8), new THREE.MeshLambertMaterial({ color: 0xf2f2f2 })); pl.position.set(p[0], 4, p[1]); SHORE_G.add(pl); });
 // 遠くの陸

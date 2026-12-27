@@ -282,6 +282,7 @@ body.vic>*:not(#cv):not(#rainCv):not(#vicUI){display:none!important}
 @keyframes vicIn{from{opacity:0;transform:translateX(-50%) scale(.4)}to{opacity:1;transform:translateX(-50%) scale(1)}}@keyframes vicCut{from{background:#000}to{background:transparent}}
 @media (orientation:landscape) and (max-height:500px){#vicUI .ban{left:16px;top:50%;transform:translateY(-50%);width:min(340px,44%);padding:10px 14px 12px;animation:none}#vicUI .g{font-size:min(20vh,76px)}}
 #resRep,#vicTry{margin-top:8px}   /* 132回目：結果の画面に足したボタンのすき間 */
+.ver{grid-column:1/-1;margin-top:8px;font-size:12px;line-height:1.2;opacity:.75;text-align:center;font-variant-numeric:tabular-nums}   /* 139回目：バージョン（ver.js） */
 </style>
 <style>
 /* 真上から見た画：上に重ねる情報（2D版の theme.css の見た目：すりガラス・角丸）。クラス名は tv- で始め、3D版の画面とぶつからないようにする */
@@ -494,7 +495,7 @@ window.R3LD = 1;
   addEventListener('load', function () { late = true; });
   function next() {
     if (i === L.length) { if (late) dispatchEvent(new Event('load')); return; }   // 取り直しで遅れたときは、読み終わりの合図をもう一度出す
-    var s = document.createElement('script'); s.src = L[i][0] + '?v=2011bacf' + (n ? '-' + n : ''); s.onerror = again;
+    var s = document.createElement('script'); s.src = L[i][0] + '?v=e046ae51' + (n ? '-' + n : ''); s.onerror = again;
     s.onload = function () { if (!window[L[i][1]]) return again(); i++; n = 0; next(); }; document.body.appendChild(s);
   }
   function again() {

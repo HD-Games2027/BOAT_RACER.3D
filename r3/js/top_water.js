@@ -110,12 +110,10 @@ var TOPW = (function () {
   function line(c, V) { c.fillStyle = 'rgba(255,255,255,.75)'; c.save(); skew(c); c.fillRect(LX - Math.max(0.12, 0.6 / V.sc), Z0, Math.max(0.24, 1.2 / V.sc), B - Z0); c.restore(); }
 
   // ---------- 岸の大時計・吹き流し ----------
-  function clock(c, V, t) {   // 1周12秒、真上が0秒。扇＝スタート有効（0〜1秒。色は dial.js）
-    var Y = lineB() + 7, X = CRS.lineX(CRS.V.tilt ? Y : 0), r = 3.6; if (!hit(V, X, Y, 8)) return; function an(s) { return -Math.PI / 2 + s / 6 * Math.PI; }
-    c.save(); c.translate(X, Y); c.rotate(-V.rot || 0); X = Y = 0; c.fillStyle = '#10181c'; c.fillRect(X - 6, Y - 5, 12, 10); c.fillStyle = '#05090b'; c.strokeStyle = '#fff'; c.lineWidth = 0.35; c.beginPath(); c.arc(X, Y, r, 0, 7); c.fill(); c.stroke();
-    c.fillStyle = DIAL.band('rgba(34,211,107,.6)', .85); c.beginPath(); c.moveTo(X, Y); c.arc(X, Y, r - 0.35, an(0), an(1)); c.fill();
-    for (var i = 0; i < 12; i++) { var a = an(i), l = i % 3 ? 0.75 : 1.1; c.strokeStyle = i ? 'rgba(230,240,245,.9)' : '#ff6a1f'; c.lineWidth = i ? 0.22 : 0.45; c.beginPath(); c.moveTo(X + Math.cos(a) * (r - 0.3), Y + Math.sin(a) * (r - 0.3)); c.lineTo(X + Math.cos(a) * (r - l), Y + Math.sin(a) * (r - l)); c.stroke(); }
-    var n = an(t == null || t > 1.5 ? 0 : t); c.strokeStyle = '#fff'; c.lineWidth = 0.4; c.beginPath(); c.moveTo(X, Y); c.lineTo(X + Math.cos(n) * (r - 0.7), Y + Math.sin(n) * (r - 0.7)); c.stroke(); c.restore();
+  function clock(c, V, t) {   // 岸の大時計：上が丸い黒い箱と文字盤。見た目は dial.js（小さく映るので、実物の約2.4倍で描く）
+    var Y = lineB() + 7, X = CRS.lineX(CRS.V.tilt ? Y : 0), r = 3.6; if (!hit(V, X, Y, 8)) return;
+    c.save(); c.translate(X, Y); c.rotate(-V.rot || 0); c.fillStyle = '#1b2024'; c.beginPath(); c.arc(0, 0, r + 0.5, Math.PI, 0); c.lineTo(r + 0.5, r + 1.2); c.lineTo(-r - 0.5, r + 1.2); c.fill(); c.fillRect(-1.8, -r - 1.5, 3.6, 1.4);
+    DIAL.draw(c, r, t == null || t > 1.5 ? null : t); c.restore();
   }
   function sock(c, T, e, x, y, k) {   // 風下へなびく。強いほどまっすぐ長い（単位：長さ約0.7〜4.3×k）
     var ws = e ? e.ws : 0, d = wind(e), len = ws ? 1.4 + Math.min(7, ws) * 0.42 : 0.7, fl = ws ? 0.5 / (1 + ws * 0.35) + 0.08 : 0.25, fq = 5 + ws * 1.3;

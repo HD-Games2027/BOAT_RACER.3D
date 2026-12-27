@@ -12,18 +12,8 @@ var STUI = (function () {
     hint = null; key = ''; tEnd = 0; startBar(null); var on = !!world.sg;
     show('stGo', on); ENVUI.show(); MOTUI.table(); ['stClock', 'stHint', 'stRow', 'stTag'].forEach(function (k) { show(k, false); }); document.body.classList.toggle('stg', on); lockUI(lkOf(world.me)); PITUI.arm();
   }
-  function face(t) { // 文字盤：1周12秒。0が真上、針が真上に来たら0秒
-    var R = N / 2, i, a; c.clearRect(0, 0, N, N); c.save(); c.translate(R, R);
-    c.fillStyle = 'rgba(250,251,248,.9)'; c.beginPath(); c.arc(0, 0, R - 4, 0, 7); c.fill();
-    if (DIAL.band(null, 1)) { c.fillStyle = DIAL.band(null, 1); c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, R - 4, -Math.PI / 2, -Math.PI / 3); c.fill(); }   // 0〜1秒
-    c.lineWidth = 8; c.strokeStyle = '#16262e'; c.beginPath(); c.arc(0, 0, R - 4, 0, 7); c.stroke();
-    c.textAlign = 'center'; c.textBaseline = 'middle';
-    for (i = 0; i < 60; i++) { a = i * Math.PI / 30; c.lineWidth = i % 5 ? 2 : 6; c.beginPath(); c.moveTo(Math.sin(a) * (R - 12), -Math.cos(a) * (R - 12)); c.lineTo(Math.sin(a) * (R - (i % 5 ? 22 : 30)), -Math.cos(a) * (R - (i % 5 ? 22 : 30))); c.stroke(); }
-    for (i = 0; i < 12; i++) { if (!DIAL.num(i ? 12 - i : 0)) continue; a = i * Math.PI / 6; c.fillStyle = i ? '#16262e' : '#d3131b'; c.font = '800 ' + (i ? 40 : 56) + 'px sans-serif'; c.fillText(i ? 12 - i : 0, Math.sin(a) * (R - 58), -Math.cos(a) * (R - 58)); }
-    if (DIAL.digital()) { c.fillStyle = '#16262e'; c.font = '800 64px sans-serif'; c.fillText(Math.max(0, -t).toFixed(1), 0, R * 0.34); }
-    { a = t / 12 * 2 * Math.PI; c.rotate(a); c.fillStyle = t < -12 ? 'rgba(211,19,27,.35)' : '#d3131b'; // 12秒前より前は薄く
-      c.beginPath(); c.moveTo(-8, 26); c.lineTo(-4, -(R - 34)); c.lineTo(4, -(R - 34)); c.lineTo(8, 26); c.closePath(); c.fill(); }
-    c.fillStyle = '#16262e'; c.beginPath(); c.arc(0, 0, 14, 0, 7); c.fill(); c.restore();
+  function face(t) { // 文字盤：1周12秒。0が真上、針が真上に来たら0秒。見た目は dial.js（コースに立つ大時計と同じ）。12秒前より前は針を薄く
+    c.clearRect(0, 0, N, N); c.save(); c.translate(N / 2, N / 2); DIAL.draw(c, N / 2 - 2, t, { px: N, a: 0.94, dim: t < -12 }); c.restore();
   }
   function strip() { // 全艇のST（コースの順）
     var es = race.es.slice().sort(function (a, b) { return a.b.co - b.b.co; }), k = es.map(function (e) { return e.at.length + e.dq; }).join(); if (k === key) return; key = k;

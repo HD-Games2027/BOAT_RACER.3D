@@ -2565,17 +2565,39 @@ if (typeof module !== 'undefined') module.exports = STG;
 
 ;
 // ==== js/dial.js
-// ===== 大時計の文字盤の見せ方（DIAL） =====
-// 86回目（ユーザー決定）：デジタルの秒を出さず、0〜1秒（スタート有効）を黄色に、数字は10と5と0だけ（0は91回目に追加）。難しすぎたら SIMPLE を false に戻す（前の見え方に全部戻る）
-// 使うのは start_ui.js（画面の大時計）・top_hud.js（2D版の画面の大時計）・top_water.js（真上の画の岸の大時計）
+// ===== 大時計の見た目（DIAL） =====
+// 139回目（ユーザーの依頼）：本物の大時計（発走信号用時計）の見た目を描き起こした。黒い文字盤・1秒ごとのオレンジの三角の目盛り・白い数字・オレンジの12秒針・白く細い60秒針
+//   見た写真：公式サイトの用語辞典「大時計」・LEVEL.1 のスタートの写真（福岡）・Wikimedia Commons の桐生（2010年）
+// 86・91回目（ユーザー決定）：デジタルの秒を出さず、0〜1秒（スタート有効）を黄色に、数字は10と5と0だけ。難しすぎたら SIMPLE を false に（全部の数字とデジタルの秒が出て、黄色は消える）。本物には黄色と0の数字はない
+// 使うのは start_ui.js（画面の大時計）・clock_draw.js（コースに立つ大時計）・top_hud.js（2D版の画面の大時計）・top_water.js（真上の画の岸の大時計）。どれも同じ絵で、針の角度だけを毎コマ変える
 var DIAL = (function () {
-  var K = { SIMPLE: true, NUM: [10, 5, 0] };
-  return {
-    K: K,
-    digital: function () { return !K.SIMPLE; },                              // デジタルの秒を出すか
-    num: function (s) { return !K.SIMPLE || K.NUM.indexOf(s) >= 0; },        // 「s 秒前」の数字を書くか
-    band: function (old, a) { return K.SIMPLE ? 'rgba(255,208,0,' + a + ')' : old; }   // 0〜1秒の扇の色（old＝前の色。null なら扇なし）
-  };
+  var K = { SIMPLE: true, NUM: [10, 5, 0], FACE: '#0b0e11', RIM: '#262c31', MARK: '#ffa726', HAND: '#ff9a14', NUMC: '#ffffff', W0: -60, W1: -15 };   // W0〜W1：60秒針が見えている時間 [s]。本物は、残り15秒で遮蔽板の後ろに隠れる
+  function digital() { return !K.SIMPLE; }                              // デジタルの秒を出すか
+  function num(s) { return !K.SIMPLE || K.NUM.indexOf(s) >= 0; }        // 「s 秒前」の数字を書くか
+  // 文字盤（動かない所）。中心が原点、半径 100 の大きさで描く。a＝地の濃さ
+  function plate(c, a) {
+    var i, w, l; c.fillStyle = K.RIM; c.globalAlpha = a; c.beginPath(); c.arc(0, 0, 100, 0, 7); c.fill(); c.fillStyle = K.FACE; c.beginPath(); c.arc(0, 0, 96, 0, 7); c.fill(); c.globalAlpha = 1;
+    c.strokeStyle = 'rgba(150,165,175,.35)'; c.lineWidth = 1.2; c.beginPath(); c.arc(0, 0, 76, -1.4, 1.75); c.stroke();   // 右側の段差（左は60秒針を隠す遮蔽板と同じ高さ）
+    if (K.SIMPLE) { c.fillStyle = 'rgba(255,214,10,.92)'; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 75, -Math.PI / 2, -Math.PI / 3); c.fill(); }   // 0〜1秒
+    for (i = 0; i < 12; i++) { w = i ? 7 : 9.5; l = i ? 15 : 21; c.save(); c.rotate(i * Math.PI / 6); c.fillStyle = K.MARK; c.beginPath(); c.moveTo(-w, -95); c.lineTo(w, -95); c.lineTo(0, -95 + l); c.fill(); c.restore(); }
+    c.fillStyle = K.NUMC; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 27px "Arial Narrow","Helvetica Neue",Arial,sans-serif';
+    for (i = 0; i < 12; i++) { var s = i ? 12 - i : 0; if (!num(s)) continue; c.save(); c.translate(Math.sin(i * Math.PI / 6) * 60, -Math.cos(i * Math.PI / 6) * 60); c.scale(0.86, 1); if (!i && K.SIMPLE) { c.lineWidth = 5; c.strokeStyle = K.FACE; c.strokeText(s, 0, 0); } c.fillText(s, 0, 0); c.restore(); }
+  }
+  function needle(c, a, w, l, col, tail) { c.save(); c.rotate(a); c.beginPath(); c.moveTo(-w, tail); c.lineTo(-w, 0); c.lineTo(-w * 0.28, -l); c.lineTo(w * 0.28, -l); c.lineTo(w, 0); c.lineTo(w, tail); c.closePath(); c.fillStyle = col; c.strokeStyle = K.FACE; c.lineWidth = 5; c.lineJoin = 'round'; c.stroke(); c.fill(); c.restore(); }
+  // 針の角度 [rad]。t＝大時計の秒（0秒前は負。null は動いていない）。12秒で1周・60秒で1周、どちらも真上が0秒
+  function ang(t) { return t == null ? 0 : t / 6 * Math.PI; }
+  function ang60(t) { return t == null || t <= K.W0 ? 0 : t < K.W1 ? t / 30 * Math.PI : null; }   // null＝隠れている
+  function hands(c, t, dim) {
+    var b = ang60(t); if (b != null) needle(c, b, 2.4, 74, '#fff', 0);
+    c.globalAlpha = dim ? 0.42 : 1; needle(c, ang(t), 7.5, 78, K.HAND, 9); c.globalAlpha = 1;
+    c.fillStyle = K.HAND; c.beginPath(); c.arc(0, 0, 8, 0, 7); c.fill(); c.fillStyle = '#7a4a08'; c.beginPath(); c.arc(0, 0, 2.6, 0, 7); c.fill();
+  }
+  // 文字盤は大きさごとに1回だけ描いて使い回す
+  var kept = {};
+  function face(px, a) { var k = px + '_' + (a || 1) + K.SIMPLE; if (kept[k]) return kept[k]; var v = document.createElement('canvas'), c; v.width = v.height = px; c = v.getContext('2d'); c.translate(px / 2, px / 2); c.scale(px / 200, px / 200); plate(c, a || 1); return (kept[k] = v); }
+  // c の原点を中心に、半径 r で大時計を描く。o＝{ px 文字盤の細かさ, a 地の濃さ, dim 針を薄く }
+  function draw(c, r, t, o) { c.save(); c.scale(r / 100, r / 100); c.drawImage(face(o && o.px || 256, o && o.a), -100, -100, 200, 200); hands(c, t, o && o.dim); if (digital() && t != null) { c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 24px sans-serif'; c.fillText(Math.max(0, -t).toFixed(1), 0, 34); } c.restore(); }
+  return { K: K, digital: digital, num: num, ang: ang, ang60: ang60, face: face, draw: draw };
 })();
 if (typeof module !== 'undefined') module.exports = DIAL;
 
@@ -4362,7 +4384,7 @@ function mark(m) {
 mark(M1); mark(M2);
 // 1マーク〜2マークの間の帯は barrier_draw.js
 // 外側の小さいブイ（速さの目安）
-var NIGHTM = [];   // 夜に自分で少し光らせる物（[材質, 明るさ]。照明が当たっている分。night_draw.js）
+var NIGHTM = [];   // 夜に自分で少し光らせる物（[材質, 明るさ, 昼の下限（省けば0）]。照明が当たっている分。night_draw.js）
 var bg = new THREE.SphereGeometry(0.35, 10, 8), bm = new THREE.MeshLambertMaterial({ color: 0xffb21a });
 var buoys = [];
 for (var x = -230; x <= 230; x += 20) buoys.push([x, -78]);
@@ -4377,11 +4399,7 @@ for (var r = 0; r < 6; r++) { var s1 = new THREE.Mesh(new THREE.BoxGeometry(420,
 var roof = new THREE.Mesh(new THREE.BoxGeometry(430, 1.2, 40), new THREE.MeshLambertMaterial({ color: 0xe8ecef })); roof.position.set(0, 19, 95); st.add(roof);
 var wall = new THREE.Mesh(new THREE.BoxGeometry(520, 1.0, 1.5), new THREE.MeshLambertMaterial({ color: 0x324048 })); wall.position.set(0, 0.3, 70); st.add(wall);
 SHORE_G.add(st);
-// 大時計
-var ck = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 0.6, 40), new THREE.MeshLambertMaterial({ color: 0xffffff }));
-NIGHTM.push([ck.material, 0.85], [bm, 0.35], [gm, 0.26], [gm2, 0.2], [roof.material, 0.16]);   // 大時計は内側から照らす
-ck.rotation.x = Math.PI / 2; ck.position.set(-40, 14, 68); SHORE_G.add(ck);
-var ckp = new THREE.Mesh(new THREE.BoxGeometry(0.6, 9, 0.6), gm2); ckp.position.set(-40, 4.5, 68.5); SHORE_G.add(ckp);
+NIGHTM.push([bm, 0.35], [gm, 0.26], [gm2, 0.2], [roof.material, 0.16]);
 // 標識ポール
 [[-20, 62], [20, 62], [60, 62]].forEach(function (p) { var pl = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 8, 8), new THREE.MeshLambertMaterial({ color: 0xf2f2f2 })); pl.position.set(p[0], 4, p[1]); SHORE_G.add(pl); });
 // 遠くの陸
@@ -4402,6 +4420,28 @@ var venueDraw = (function () {
     var q = V.tilt ? (z + 2.5) / (Z + 2.5) : 1; LINE_G.matrix.set(1, 0, V.tilt * q, 0, 0, 1, 0, 0, 0, 0, q, 0, 0, 0, 0, 1); LINE_G.matrixWorldNeedsUpdate = true;
     buoys.forEach(function (b, i) { var z = V.tilt ? Math.max(CRS.bankZ(b[0]) + 5, Math.min(CRS.standZ(b[0]) - 4, b[1])) : b[1]; mtx.makeTranslation(b[0], 0.15, z); bInst.setMatrixAt(i, mtx); }); bInst.instanceMatrix.needsUpdate = true;
   };
+})();
+
+;
+// ==== js/clock_draw.js
+// 一人称3D — コースに立つ大時計（CLKV、139回目）：スタンド側の岸、スタートラインの延長の上。文字盤はスタートラインの40m手前の、コースの真ん中を向く。直径3m（どれも本物の決まり）
+// ※ 見た目は dial.js（DIAL）。世界の時計（STG.clock）を読んで、針の板を回すだけ。文字盤の絵は最初の1回だけ描く
+var CLKV = (function () {
+  var R = 1.5, Y0 = 0.75, CY = Y0 + 0.35 + R + 0.12, H = R + 0.12, DEP = 1.5, g = new THREE.Group(), body = new THREE.MeshLambertMaterial({ color: 0x1b2024 });
+  function put(m, x, y, z) { m.position.set(x, y, z); g.add(m); return m; }
+  // 台つきの、上が丸い黒い箱
+  var s = new THREE.Shape(); s.moveTo(-H, Y0 - CY); s.lineTo(H, Y0 - CY); s.lineTo(H, 0); s.absarc(0, 0, H, 0, Math.PI, false); s.lineTo(-H, Y0 - CY);
+  put(new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: DEP, bevelEnabled: false, curveSegments: 20 }), body), 0, CY, -DEP);
+  put(new THREE.Mesh(new THREE.BoxGeometry(H * 2 + 1.6, 1.5, DEP + 1.2), new THREE.MeshLambertMaterial({ color: 0x3a4348 })), 0, Y0 - 0.75, -DEP / 2);
+  // 上の2分前表示灯（2つ）
+  put(new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.42, 0.8), body), 0, CY + H + 0.14, -0.5);
+  var lamp = new THREE.MeshBasicMaterial({ color: 0x5d666b }); [-0.36, 0.36].forEach(function (x) { put(new THREE.Mesh(new THREE.CircleGeometry(0.13, 12), lamp), x, CY + H + 0.14, -0.09); });
+  // 文字盤と針
+  var t = new THREE.CanvasTexture(DIAL.face(512)); t.anisotropy = 4; var fm = new THREE.MeshLambertMaterial({ map: t, emissiveMap: t, transparent: true }); put(new THREE.Mesh(new THREE.CircleGeometry(R, 40), fm), 0, CY, 0.02); NIGHTM.push([fm, 0.85, 0.6], [body, 0.15]);   // 昼も、屋根の影で沈まないように少し明るくする
+  function hand(w, l, tail, col, z) { var q = new THREE.Shape(), k = R / 100; q.moveTo(-w * k, -tail * k); q.lineTo(w * k, -tail * k); q.lineTo(w * k, 0); q.lineTo(w * 0.28 * k, l * k); q.lineTo(-w * 0.28 * k, l * k); q.lineTo(-w * k, 0); var m = new THREE.MeshLambertMaterial({ color: col }); NIGHTM.push([m, 0.85, 0.6]); return put(new THREE.Mesh(new THREE.ShapeGeometry(q), m), 0, CY, z); }
+  var h60 = hand(2.8, 74, 0, 0xffffff, 0.05), h12 = hand(7.5, 78, 9, 0xff9a14, 0.08);
+  var X = CRS.LINE_X, Z = CRS.STAND_Z + 7.2; g.position.set(X, 0, Z); g.rotation.y = Math.atan2(-40, (CRS.STAND_Z / 2) - Z); SHORE_G.add(g);   // 板の正面は +z。(−40, 真ん中) を向ける
+  return { g: g, frame: function (w) { var q = STG.clock(w); if (q != null && q > 1.5) q = null; h12.rotation.z = -DIAL.ang(q); var b = DIAL.ang60(q); h60.visible = b != null; h60.rotation.z = -(b || 0); } };
 })();
 
 ;
@@ -6196,7 +6236,7 @@ var NIGHTV = (function () {
     NT.set(1 - 0.56 * dark, lamp, 1 - 0.32 * dark, 0); glow.visible = lamp > 0.01;
     skyLight.intensity *= 1 - 0.68 * dark;
     if (SUN.y < 0.04 && lamp > 0) { sun.position.set(-30, 60, 55); sun.color.copy(WHITE); sun.intensity = sun.intensity * (1 - lamp) + 0.85 * lamp * (0.35 + 0.65 * dark); }   // 日が沈んだら、艇を照らす光はスタンドの照明
-    NIGHTM.forEach(function (q) { q[0].emissive.copy(q[0].color).multiplyScalar(q[1] * lamp * dark); });
+    NIGHTM.forEach(function (q) { q[0].emissive.copy(q[0].color).multiplyScalar(Math.max(q[2] || 0, q[1] * lamp * dark)); });
   }
   function frame() { if (glow.visible) glow.material.uniforms.uH.value = renderer.domElement.height / (2 * Math.tan(camera.fov * D / 2)); }
   return { set: set, frame: frame };
@@ -6443,18 +6483,8 @@ var STUI = (function () {
     hint = null; key = ''; tEnd = 0; startBar(null); var on = !!world.sg;
     show('stGo', on); ENVUI.show(); MOTUI.table(); ['stClock', 'stHint', 'stRow', 'stTag'].forEach(function (k) { show(k, false); }); document.body.classList.toggle('stg', on); lockUI(lkOf(world.me)); PITUI.arm();
   }
-  function face(t) { // 文字盤：1周12秒。0が真上、針が真上に来たら0秒
-    var R = N / 2, i, a; c.clearRect(0, 0, N, N); c.save(); c.translate(R, R);
-    c.fillStyle = 'rgba(250,251,248,.9)'; c.beginPath(); c.arc(0, 0, R - 4, 0, 7); c.fill();
-    if (DIAL.band(null, 1)) { c.fillStyle = DIAL.band(null, 1); c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, R - 4, -Math.PI / 2, -Math.PI / 3); c.fill(); }   // 0〜1秒
-    c.lineWidth = 8; c.strokeStyle = '#16262e'; c.beginPath(); c.arc(0, 0, R - 4, 0, 7); c.stroke();
-    c.textAlign = 'center'; c.textBaseline = 'middle';
-    for (i = 0; i < 60; i++) { a = i * Math.PI / 30; c.lineWidth = i % 5 ? 2 : 6; c.beginPath(); c.moveTo(Math.sin(a) * (R - 12), -Math.cos(a) * (R - 12)); c.lineTo(Math.sin(a) * (R - (i % 5 ? 22 : 30)), -Math.cos(a) * (R - (i % 5 ? 22 : 30))); c.stroke(); }
-    for (i = 0; i < 12; i++) { if (!DIAL.num(i ? 12 - i : 0)) continue; a = i * Math.PI / 6; c.fillStyle = i ? '#16262e' : '#d3131b'; c.font = '800 ' + (i ? 40 : 56) + 'px sans-serif'; c.fillText(i ? 12 - i : 0, Math.sin(a) * (R - 58), -Math.cos(a) * (R - 58)); }
-    if (DIAL.digital()) { c.fillStyle = '#16262e'; c.font = '800 64px sans-serif'; c.fillText(Math.max(0, -t).toFixed(1), 0, R * 0.34); }
-    { a = t / 12 * 2 * Math.PI; c.rotate(a); c.fillStyle = t < -12 ? 'rgba(211,19,27,.35)' : '#d3131b'; // 12秒前より前は薄く
-      c.beginPath(); c.moveTo(-8, 26); c.lineTo(-4, -(R - 34)); c.lineTo(4, -(R - 34)); c.lineTo(8, 26); c.closePath(); c.fill(); }
-    c.fillStyle = '#16262e'; c.beginPath(); c.arc(0, 0, 14, 0, 7); c.fill(); c.restore();
+  function face(t) { // 文字盤：1周12秒。0が真上、針が真上に来たら0秒。見た目は dial.js（コースに立つ大時計と同じ）。12秒前より前は針を薄く
+    c.clearRect(0, 0, N, N); c.save(); c.translate(N / 2, N / 2); DIAL.draw(c, N / 2 - 2, t, { px: N, a: 0.94, dim: t < -12 }); c.restore();
   }
   function strip() { // 全艇のST（コースの順）
     var es = race.es.slice().sort(function (a, b) { return a.b.co - b.b.co; }), k = es.map(function (e) { return e.at.length + e.dq; }).join(); if (k === key) return; key = k;
@@ -6597,12 +6627,10 @@ var TOPW = (function () {
   function line(c, V) { c.fillStyle = 'rgba(255,255,255,.75)'; c.save(); skew(c); c.fillRect(LX - Math.max(0.12, 0.6 / V.sc), Z0, Math.max(0.24, 1.2 / V.sc), B - Z0); c.restore(); }
 
   // ---------- 岸の大時計・吹き流し ----------
-  function clock(c, V, t) {   // 1周12秒、真上が0秒。扇＝スタート有効（0〜1秒。色は dial.js）
-    var Y = lineB() + 7, X = CRS.lineX(CRS.V.tilt ? Y : 0), r = 3.6; if (!hit(V, X, Y, 8)) return; function an(s) { return -Math.PI / 2 + s / 6 * Math.PI; }
-    c.save(); c.translate(X, Y); c.rotate(-V.rot || 0); X = Y = 0; c.fillStyle = '#10181c'; c.fillRect(X - 6, Y - 5, 12, 10); c.fillStyle = '#05090b'; c.strokeStyle = '#fff'; c.lineWidth = 0.35; c.beginPath(); c.arc(X, Y, r, 0, 7); c.fill(); c.stroke();
-    c.fillStyle = DIAL.band('rgba(34,211,107,.6)', .85); c.beginPath(); c.moveTo(X, Y); c.arc(X, Y, r - 0.35, an(0), an(1)); c.fill();
-    for (var i = 0; i < 12; i++) { var a = an(i), l = i % 3 ? 0.75 : 1.1; c.strokeStyle = i ? 'rgba(230,240,245,.9)' : '#ff6a1f'; c.lineWidth = i ? 0.22 : 0.45; c.beginPath(); c.moveTo(X + Math.cos(a) * (r - 0.3), Y + Math.sin(a) * (r - 0.3)); c.lineTo(X + Math.cos(a) * (r - l), Y + Math.sin(a) * (r - l)); c.stroke(); }
-    var n = an(t == null || t > 1.5 ? 0 : t); c.strokeStyle = '#fff'; c.lineWidth = 0.4; c.beginPath(); c.moveTo(X, Y); c.lineTo(X + Math.cos(n) * (r - 0.7), Y + Math.sin(n) * (r - 0.7)); c.stroke(); c.restore();
+  function clock(c, V, t) {   // 岸の大時計：上が丸い黒い箱と文字盤。見た目は dial.js（小さく映るので、実物の約2.4倍で描く）
+    var Y = lineB() + 7, X = CRS.lineX(CRS.V.tilt ? Y : 0), r = 3.6; if (!hit(V, X, Y, 8)) return;
+    c.save(); c.translate(X, Y); c.rotate(-V.rot || 0); c.fillStyle = '#1b2024'; c.beginPath(); c.arc(0, 0, r + 0.5, Math.PI, 0); c.lineTo(r + 0.5, r + 1.2); c.lineTo(-r - 0.5, r + 1.2); c.fill(); c.fillRect(-1.8, -r - 1.5, 3.6, 1.4);
+    DIAL.draw(c, r, t == null || t > 1.5 ? null : t); c.restore();
   }
   function sock(c, T, e, x, y, k) {   // 風下へなびく。強いほどまっすぐ長い（単位：長さ約0.7〜4.3×k）
     var ws = e ? e.ws : 0, d = wind(e), len = ws ? 1.4 + Math.min(7, ws) * 0.42 : 0.7, fl = ws ? 0.5 / (1 + ws * 0.35) + 0.08 : 0.25, fq = 5 + ws * 1.3;
@@ -6894,13 +6922,7 @@ var TOPH = (function () {
     // 大時計：待機位置に入ってから、起こすまで（2D版：起こしたら消す）。1周12秒、目盛りの数字＝スタートまでの秒数
     function bigClock(w, f) {
       var t = STG.clock(w), on = !(o && o.clock === false) && t != null && !PIT.on(f) && f.sg && f.sg.oko == null && !f.sg.over && t < STG.K.LATE; if (clk.hidden === on) clk.hidden = !on; if (!on) return;
-      var q = fit(clk), x = q.x, r = Math.max(8, Math.min(q.W, q.H) / 2 - 4), s = r / 60, i, a; x.translate(q.W / 2, q.H / 2); function an(v) { return -Math.PI / 2 + v / 6 * Math.PI; }
-      x.fillStyle = 'rgba(8,28,38,.22)'; x.strokeStyle = 'rgba(225,240,246,.85)'; x.lineWidth = 2.2 * s; x.beginPath(); x.arc(0, 0, r - 1, 0, 7); x.fill(); x.stroke(); x.fillStyle = DIAL.band('rgba(74,222,128,.42)', .6); x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, r - 3 * s, an(0), an(1)); x.fill();
-      x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 ' + 11 * s + 'px "Barlow Condensed",sans-serif'; x.lineCap = 'round';
-      for (i = 0; i < 12; i++) { a = an(-i); x.strokeStyle = i ? 'rgba(230,240,245,.85)' : '#ff6a1f'; x.lineWidth = (i ? 2 : 4) * s; x.beginPath(); x.moveTo(Math.cos(a) * (r - 4 * s), Math.sin(a) * (r - 4 * s)); x.lineTo(Math.cos(a) * (r - (i ? 11 : 16) * s), Math.sin(a) * (r - (i ? 11 : 16) * s)); x.stroke(); if (!DIAL.num(i)) continue; x.lineWidth = 2 * s; x.strokeStyle = 'rgba(0,0,0,.45)'; x.strokeText(i, Math.cos(a) * (r - 24 * s), Math.sin(a) * (r - 24 * s)); x.fillStyle = i ? '#f0f8fa' : '#ff8a4a'; x.fillText(i, Math.cos(a) * (r - 24 * s), Math.sin(a) * (r - 24 * s)); }
-      x.save(); x.rotate(an(Math.max(-12, t))); x.beginPath(); x.moveTo(r - 6 * s, 0); x.lineTo(0, 4 * s); x.lineTo(-10 * s, 0); x.lineTo(0, -4 * s); x.closePath(); x.fillStyle = t < -12 ? 'rgba(255,255,255,.35)' : '#fff'; x.fill(); x.strokeStyle = 'rgba(0,0,0,.6)'; x.lineWidth = 1.2 * s; x.stroke(); x.restore(); x.fillStyle = '#ff6a1f'; x.beginPath(); x.arc(0, 0, 4.5 * s, 0, 7); x.fill();
-      if (!DIAL.digital()) return;
-      var tx = t < 0 ? (-t).toFixed(1) : '+' + t.toFixed(1); x.fillStyle = 'rgba(4,14,20,.62)'; x.fillRect(-17 * s, 11 * s, 34 * s, 17 * s); x.fillStyle = '#fff'; x.font = '700 ' + 14 * s + 'px "Barlow Condensed",sans-serif'; x.fillText(tx, 0, 20 * s);
+      var q = fit(clk), x = q.x; x.translate(q.W / 2, q.H / 2); DIAL.draw(x, Math.max(8, Math.min(q.W, q.H) / 2 - 4), t, { px: 512, a: 0.8, dim: t < -12 });
     }
     return {
       el: hud, band: function () { return hud.getBoundingClientRect().bottom; },
@@ -7435,7 +7457,7 @@ function frame(now) {
   SHL.z = -0.26 - lean * 0.6; SHR.z = 0.26 - lean * 0.6;
   camera.rotation.set(-0.09 + VICT.pitch() + AT.hp + wf.p * 0.7, S.psi - Math.PI / 2 + look * 135 * D, (AT.hr) * (1 - Math.abs(look) * 0.6));
   if (window.__ext) { var e = window.__ext; _a.set(e[0], e[1], e[2]); _a.applyMatrix4(boat.matrixWorld); camera.position.copy(_a); _b.set(0, 0.3, 0).applyMatrix4(boat.matrixWorld); camera.lookAt(_b); } // 確認用：外から見る
-  venueDraw(); goalLine();
+  venueDraw(); CLKV.frame(world); goalLine();
   SUNV.frame(dt, R); CROWDV.frame(dt, now / 1000); RAINV.frame(dt, S, look * 135 * D, TOPUI.on());
   if (TOPUI.on()) TOPUI.draw(dt); else renderer.render(scene, camera);
   // 実際に進んでいる方向の印
@@ -7685,7 +7707,7 @@ var R3L = (function () {
     try { if (m.r3 === 'race' || m.r3 === 'drill') opts(m.set); if (m.r3 === 'race') load(m); if (m.r3 === 'replay') replay(m); } catch (x) { send({ r3: 'bad', key: m.key, e: String(x.message || x) }); throw x; }
     requestAnimationFrame(function () { requestAnimationFrame(function () { send({ r3: 'shown', key: m.key }); }); });   // 中身を描き終えた。親はここで準備の幕を外す
   });
-  addEventListener('load', function () { send({ r3: 'ready', v: '12/27 16:04', q: '2011bacf' }); });   // drill.js まで読み終えてから知らせる
+  addEventListener('load', function () { send({ r3: 'ready', v: '12/27 17:59', q: 'e046ae51' }); });   // drill.js まで読み終えてから知らせる
   return { put: put, send: send, stay: function () { return stay; } };
 })();
 
@@ -7726,7 +7748,7 @@ var DRL = (function () {
   function mk(tag, id, up) { var e = document.createElement(tag); e.id = id; (up || document.body).appendChild(e); return el[id] = e; }
   function say(h, sec) { clearTimeout(tSay); el.drSay.hidden = !h; el.drSay.innerHTML = h ? '<small>' + cfg.tc + '</small>　' + h : ''; if (h && sec) tSay = setTimeout(function () { el.drSay.hidden = true; }, sec * 1000); }
   // 大時計が出ている間のひとこと：針が薄い間は待たせ、濃くなったら知らせる
-  function waitSay() { if (!cfg) return; var on = document.body.classList.contains('stg') && !paused && world.sg, t = on ? STG.clock(world) : 0, k = on && t > -40 && t < -12 ? 1 : on && t >= -12 && t < -10 ? 2 : 0; if (k === wk) return; wk = k; el.drWait.hidden = !k; el.drWait.className = k === 2 ? 'go' : ''; el.drWait.innerHTML = k === 1 ? '針が薄い間は、まだ1周前。<b>待て</b>' : '<b>針が濃くなった。</b>最後の1周だ'; }
+  function waitSay() { if (!cfg) return; var on = document.body.classList.contains('stg') && !paused && world.sg, t = on ? STG.clock(world) : 0, k = on && t > -40 && t < -12 ? 1 : on && t >= -12 && t < -10 ? 2 : 0; if (k === wk) return; wk = k; el.drWait.hidden = !k; el.drWait.className = k === 2 ? 'go' : ''; el.drWait.innerHTML = k === 1 ? 'オレンジの針が薄い間は、まだ1周前。<b>待て</b>' : '<b>オレンジの針が濃くなった。</b>最後の1周だ'; }
   // o＝{ t 見出し, h 本文, n 進み具合, clk 大時計も見せるか（出ていれば、いつも見せる）, b [[ことば, 処理, 主ボタンか]…], six 枠を選ぶ並び, spot 指す部品, pos }。出している間は走りを止める
   function card(o) {
     shut(); paused = true; say('');
@@ -7810,12 +7832,12 @@ var DRL = (function () {
     { s: '#thWrap', t: 'レバーの棒', h: 'いま握っている量だ。棒がいっぱいなら全開。' },
     { s: '#looks button', all: 1, t: '振り返り', h: '押している間、左後ろ・右後ろを見る。後ろの艇がどちらから来るかを見るときに使う。' }
   ], STC = [
-    { s: '#stClock', t: '大時計の読み方', h: '秒の表示は無い。<b>針の位置で読む。</b><br>大きい目盛り1つで1秒。数字は、0秒までの残りの秒数だ。<b>10、5と進んで、真上の0でスタート。</b>' },
-    { s: '#stClock', t: '大時計の薄い針', clk: -17, h: '針が<b>薄い</b>間は、<b>まだ1周前</b>だ。このとき針が5を指していても、残りは5秒ではなく、<b>17秒</b>。針が真上を一度通って<b>濃くなったら、最後の1周</b>が始まる。' },
+    { s: '#stClock', t: '大時計の読み方', h: '秒の表示は無い。<b>オレンジの針の位置で読む。</b><br>三角の目盛り1つで1秒。数字は、0秒までの残りの秒数だ。<b>10、5と進んで、真上の0でスタート。</b>' },
+    { s: '#stClock', t: '大時計の薄い針', clk: -17, h: 'オレンジの針が<b>薄い</b>間は、<b>まだ1周前</b>だ。このとき針が5を指していても、残りは5秒ではなく、<b>17秒</b>。針が真上を一度通って<b>濃くなったら、最後の1周</b>が始まる。<br>白く細い針は、1分で1周する針だ。読まなくていい。' },
     { s: '#stClock', t: '大時計の黄色', h: '0秒から1秒の間だ。<b>針が黄色の中にある間に、艇の先がスタートラインを越える。</b>' },
     { s: '#stClock', t: 'フライングと出遅れ', h: '針が真上より前に越えたら<b>フライング（F）</b>、黄色を過ぎたら<b>出遅れ（L）</b>。どちらも、その場で競走から外れる。' },
     { s: '#stHint', t: '起こしの目安', h: '<b>君のスタート能力で読んだ、起こしの時間</b>だ。いまの位置からなら、0秒の何秒前に起こせばいいかを示す。起こす時刻の' + STUI.K.AHEAD + '秒前になると出る。<b>起こす＝レバーを握って加速を始めること。</b>' },
-    { s: '#stHint', t: '目安の使い方', h: '針では、5の数字から大きい目盛りを数えると読みやすい。能力が上がるほど、読みは0秒に近い、きわどいスタートになる。この目安は、<b>一気にいっぱいまで握ったとき</b>の時間だ。ゆっくり握れば、その分だけ遅く着く。最後は針と線を見て合わせろ。' }
+    { s: '#stHint', t: '目安の使い方', h: '針では、5の数字から三角の目盛りを数えると読みやすい。能力が上がるほど、読みは0秒に近い、きわどいスタートになる。この目安は、<b>一気にいっぱいまで握ったとき</b>の時間だ。ゆっくり握れば、その分だけ遅く着く。最後は針と線を見て合わせろ。' }
   ];
   function look() {
     // sceneA だけ弱い風と波を入れる（アイコンの矢印を見せるため。練習ではないので、成績には関係しない）
@@ -7840,7 +7862,7 @@ var DRL = (function () {
     { fr: 1, t: 'スロー（1号艇）', in: '2マークを回ったら、すぐ向き直る。', h: '内の3艇は<b>スロー</b>。2マークを回って早めにコースへ入り、スタートの時を待つ。待つ間も、艇はゆっくり進み続ける。' },
     { fr: 5, t: 'ダッシュ（5号艇）', in: '2マークを過ぎても、奥まで下がってから向き直る。', h: '外の3艇は<b>ダッシュ</b>。2マークの奥まで下がり、長い助走を取る。向き直ってから起こすまでが短いので、忙しい。' }
   ];
-  var DIMT = '針が<b>薄い</b>間は、<b>まだ1周前</b>だ。0秒まで、12秒より長く残っている。このとき針が5を指しても、5秒前ではない。<br>針は真上を一度通ると<b>濃くなる。そこからが最後の1周</b>だ。目安の秒は、濃くなってから数えろ。';
+  var DIMT = 'オレンジの針が<b>薄い</b>間は、<b>まだ1周前</b>だ。0秒まで、12秒より長く残っている。このとき針が5を指しても、5秒前ではない。<br>針は真上を一度通ると<b>濃くなる。そこからが最後の1周</b>だ。目安の秒は、濃くなってから数えろ。';
   // いまの場面（pit.js の stage）。ブイは、回り始める BUOY_AT m 手前から（真横に来てからでは、見て回る備えができない）
   function stageOf(b) { if (!PIT.on(b)) return 'set'; var k = PIT.stage(b); return k === 'out' && b.pt.s > b.pt.P.sB - K.BUOY_AT ? 'buoy' : k; }
   function pit() {
@@ -7911,7 +7933,7 @@ var DRL = (function () {
     function out() { finish(res.n ? res : null); }
     function intro() {
       var x = SS[i];
-      card({ t: x.t, n: i + 1 + '／' + SS.length, h: '<p>' + x.h + '</p>' + (i ? '' : '<p>手順は4つ。<br>1. 待機中は<b>' + OFF() + '</b>。スロットルレバーを放しても、艇はゆっくり進み続ける。<br>2. 針が<b>薄い間は、まだ1周前</b>。起こすな。真上を通って濃くなったら、最後の1周だ。<br>3. 濃い針が<b>目安の秒</b>の目盛りに来たら、スティックを<b>真上へいっぱい</b>。これが起こしだ。<br>4. 水面に出る横線は、<b>全開のままなら0秒ちょうどに着く位置</b>。艇の先が線より前に出たら早い。少し緩めろ。</p><p>ラインを越えるまでハンドルは効かない。レバーだけに集中しろ。</p>') + '<p>' + leftText(i) + '</p>', b: [['授業を終える', out], ['始める', run, 1]] });
+      card({ t: x.t, n: i + 1 + '／' + SS.length, h: '<p>' + x.h + '</p>' + (i ? '' : '<p>手順は4つ。<br>1. 待機中は<b>' + OFF() + '</b>。スロットルレバーを放しても、艇はゆっくり進み続ける。<br>2. オレンジの針が<b>薄い間は、まだ1周前</b>。起こすな。真上を通って濃くなったら、最後の1周だ。<br>3. 濃い針が<b>目安の秒</b>の目盛りに来たら、スティックを<b>真上へいっぱい</b>。これが起こしだ。<br>4. 水面に出る横線は、<b>全開のままなら0秒ちょうどに着く位置</b>。艇の先が線より前に出たら早い。少し緩めろ。</p><p>ラインを越えるまでハンドルは効かない。レバーだけに集中しろ。</p>') + '<p>' + leftText(i) + '</p>', b: [['授業を終える', out], ['始める', run, 1]] });
     }
     function run() {
       ready(SS[i].fr, SS[i].n, true); WLD.skipPit(world); var e = race.es[0], fin = false;
@@ -8062,5 +8084,13 @@ var DRL = (function () {
     GO[m.kind]();
   });
   return { K: K, meter: meter, refTurn: refTurn };
+})();
+
+;
+// ==== js/ver.js
+// 3D版だけで開いたときのバージョン（139回目）。表記は、統合版の表紙と同じ「Ver. 月/日 時:分」。更新のたびに日時を書き換える（報告にも同じものを書く）
+// 統合版（R3L がある）では、表紙のほうに出るので何もしない
+(function () {
+  var VER = '12/27 17:59'; addEventListener('load', function () { if (typeof R3L !== 'undefined') return; ['stGo', 'panel'].forEach(function (id) { var e = document.createElement('div'); e.className = 'ver'; e.textContent = 'Ver. ' + VER; document.getElementById(id).appendChild(e); }); });
 })();
 

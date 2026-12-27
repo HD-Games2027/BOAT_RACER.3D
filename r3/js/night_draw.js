@@ -19,7 +19,7 @@ var NIGHTV = (function () {
     NT.set(1 - 0.56 * dark, lamp, 1 - 0.32 * dark, 0); glow.visible = lamp > 0.01;
     skyLight.intensity *= 1 - 0.68 * dark;
     if (SUN.y < 0.04 && lamp > 0) { sun.position.set(-30, 60, 55); sun.color.copy(WHITE); sun.intensity = sun.intensity * (1 - lamp) + 0.85 * lamp * (0.35 + 0.65 * dark); }   // 日が沈んだら、艇を照らす光はスタンドの照明
-    NIGHTM.forEach(function (q) { q[0].emissive.copy(q[0].color).multiplyScalar(q[1] * lamp * dark); });
+    NIGHTM.forEach(function (q) { q[0].emissive.copy(q[0].color).multiplyScalar(Math.max(q[2] || 0, q[1] * lamp * dark)); });
   }
   function frame() { if (glow.visible) glow.material.uniforms.uH.value = renderer.domElement.height / (2 * Math.tan(camera.fov * D / 2)); }
   return { set: set, frame: frame };

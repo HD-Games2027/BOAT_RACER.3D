@@ -1,6 +1,6 @@
 // ---------- バージョン：表紙に出す日時と、更新のあとに前の版が残らないようにする部品 ----------
 // VER＝表紙と報告に使う日時、VERQ＝ファイルの読み分けに使う印。どちらも組み立てのときに new/stamp.py が入れる（中身が変わったときだけ新しくなる）
-const VER = '12/27 16:04', VERQ = '2011bacf';
+const VER = '12/27 17:59', VERQ = 'e046ae51';
 const VUP = (() => {
   const KEY = 'hagashira.upd', top = window === window.top;
   let nw = null, old3 = null, bar = null, at = 0;
