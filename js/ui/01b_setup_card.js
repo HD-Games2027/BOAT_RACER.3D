@@ -197,13 +197,33 @@ function entNote(fr, q) {
     : q.c < fr ? `${q.c}コースを狙う。内の艇より先に着けなければ入れない。早く着くほど、助走は短くなる。` : `枠番のコースに入る（${fr <= 3 ? 'スロー' : fr === 4 ? q.f === 'kado' ? 'ダッシュのカド' : 'ダッシュ。3コースの艇が引かなければカド' : 'ダッシュ'}）。`;
   return `<b>${s}</b>ピットからは自動で動く。水面で自分で操作したときは、入った場所がコースになる。`;
 }
+// 新人の進入制限（cmin＝このコースより内に入れない。4か6）：4〜6号艇は枠番どおり。1〜3号艇は、4コースより外の間だけ4〜6コースから選べる（ユーザー決定 2026-12-27）
+//  at＝選ばないときのコース、c＝狙うコース、can＝選べるコース。ほかの新人が先に入るコースは選べない
+function entLimit() {
+  const P = R.player, lim = P.cmin || 1; if (lim < 2) return null;
+  const put = m => KY.placeMin(R.boats, b => b === P ? m : b.cmin).indexOf(P) + 1, at = put(lim), can = P.waku < 4 && lim < 6 ? [4, 5, 6].filter(c => c >= lim && put(c) === c) : [];
+  return { lim, at, can, c: can.includes(pEntry.c) ? pEntry.c : at };
+}
+// 3D版へ渡す進入：制限のある間は、選んだコースを「それより内に入れない」制限として渡す
+function entSend() {
+  const L = entLimit(), P = R.player;
+  return { entry: L ? { c: null, f: L.c === 4 && pEntry.f === 'slow' ? 'slow' : 'auto' } : { ...pEntry }, cmin: R.boats.map(b => b === P && L && L.can.includes(L.c) ? L.c : b.cmin || 1) };
+}
+function limNote(fr, L, f) {
+  const t = L.c === 4 ? f === 'slow' ? 'スローの4艇目。4対2' : 'ダッシュ。3コースの艇が引かなければカド' : 'ダッシュ', no = L.can.length ? [4, 5, 6].filter(c => !L.can.includes(c)) : [];
+  const a = L.lim === 6 ? `${L.at}コースに入る（${t}）。` : L.can.length ? `${L.c === L.at ? '' : '内を譲って、'}${L.c}コースに入る（${t}）。` : `${L.at === fr ? '枠番どおり、' : ''}${L.at}コースに入る（${t}）。`;
+  const b = L.lim === 6 ? '新人は、デビューから半年、または初めて1着を取るまで6コースだけ。1着を取ると4コースまで入れる。'
+    : `新人が入れるのは4〜6コースだけ（デビューから1年、またはB1に上がるか、初めて優勝するまで）。${L.can.length ? '1〜3号艇のときは、4〜6コースから選べる。' : fr > 3 ? '4〜6号艇のときは、枠番どおりのコース。' : ''}${no.length ? `${no.join('・')}コースは、ほかの新人が入るので選べない。` : ''}`;
+  return `<b>${a}</b>${b}`;
+}
 function refreshEntry() {
-  // 新人の進入制限があれば、コースは決まっている（at）。選べるのは、4コースのときのスローだけ
-  const fr = R.player.waku, lim = R.player.cmin || 1, at = lim > 1 ? KY.placeMin(R.boats, b => b.cmin).indexOf(R.player) + 1 : 0, ok = (c, f) => at ? !c && (f === 'auto' || f === 'slow' && at === 4) : entCan(fr, c, f);
-  if (pEntry.c && !ok(pEntry.c, 'auto')) pEntry.c = null; const f = ok(pEntry.c, pEntry.f) ? pEntry.f : 'auto', btn = (v, l, on, no) => `<button data-v="${v}" aria-pressed="${on}"${no ? ' disabled' : ''}>${l}</button>`;
-  $('#maeSeg').innerHTML = Array.from({ length: fr }, (_, i) => i + 1).map(c => c === fr ? btn(0, at && at !== fr ? '制限' : '枠なり', !pEntry.c) : btn(c, c, pEntry.c === c, !ok(c, 'auto'))).join('');
+  const fr = R.player.waku, L = entLimit(), ok = (c, f) => L ? f === 'auto' || f === 'slow' && L.c === 4 : entCan(fr, c, f);
+  if (pEntry.c && !(L ? L.can.includes(pEntry.c) : ok(pEntry.c, 'auto'))) pEntry.c = null;
+  const f = ok(pEntry.c, pEntry.f) ? pEntry.f : 'auto', btn = (v, l, on, no) => `<button data-v="${v}" aria-pressed="${on}"${no ? ' disabled' : ''}>${l}</button>`;
+  $('#maeSeg').innerHTML = (L ? L.can.length ? [4, 5, 6].map(c => btn(c, c, c === L.c, !L.can.includes(c))) : [btn(0, `${L.at}コース`, true)]
+    : Array.from({ length: fr }, (_, i) => i + 1).map(c => c === fr ? btn(0, '枠なり', !pEntry.c) : btn(c, c, pEntry.c === c, !ok(c, 'auto')))).join('');
   $('#formSeg').innerHTML = [['auto', 'おまかせ'], ['slow', 'スロー'], ['dash', 'ダッシュ'], ['kado', 'カド']].map(([v, l]) => btn(v, l, f === v, !ok(pEntry.c, v))).join('');
-  $('#entNote').innerHTML = at ? `<b>新人の進入制限で、${at}コースに入る${at === 4 && f === 'slow' ? '（スローの4艇目。4対2）' : ''}。</b>制限は${lim === 6 ? 'デビューから半年、または初めて1着を取るまで' : 'デビューから1年、またはB1に上がるか、初めて優勝するまで'}。` : entNote(fr, entPick(fr, { c: pEntry.c, f }));
+  $('#entNote').innerHTML = L ? limNote(fr, L, f) : entNote(fr, entPick(fr, { c: pEntry.c, f }));
   $('#maeSeg').querySelectorAll('button').forEach(b => { b.onclick = () => { pEntry.c = +b.dataset.v || null; refreshEntry(); }; });
   $('#formSeg').querySelectorAll('button').forEach(b => { b.onclick = () => { pEntry.f = b.dataset.v; refreshEntry(); }; });
 }

@@ -2,7 +2,7 @@
 // ---------- 3D版を画面いっぱいに開く（R3D）：出走表の「レース開始」（結果を結果画面と成績へ渡す）と、養成所の授業 ----------
 // 年間キャリア・チャレンジ・単発の中身は変えない。使うのは、出走表ができた時点のレース R と、2D版の結果画面（showResult → record）だけ
 const R3D = (() => {
-  const SRC = 'r3/index.html?v=6f8139b6', LIMIT = 40000, TAC = { nige: 'sen', sashi: 'sashi', makuri: 'makuri' };
+  const SRC = 'r3/index.html?v=187f358d', LIMIT = 40000, TAC = { nige: 'sen', sashi: 'sashi', makuri: 'makuri' };
   const css = document.createElement('style');
   css.textContent = '.r3trk{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}.r3trk .btn{min-height:44px;padding:8px 6px;font-size:14px}.r3trk p,.r3trk textarea{grid-column:1/-1;margin:0}.r3trk textarea{height:110px;font-size:12px}.r3trk [hidden],.r3trk p:empty{display:none}#r3Box{position:fixed;inset:0;z-index:200;background:#062b3b;color:#fff}#r3Box iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#r3Box div{position:absolute;inset:0;display:grid;place-content:center;gap:14px;text-align:center;font-weight:700;padding:20px}';
   document.head.append(css);
@@ -14,7 +14,7 @@ const R3D = (() => {
   // 2D版の出走表 R → 3D版（world.js）の設定
   function pack(R) {
     const P = R.player, c = R.cond, L = R.boats.map(b => ({ b, st: entTac(b.ab.ftac, b.waku), pr: (b.ab.style ?? 50) / 100 })), rv = L.filter(x => x.b !== P), me = L[P.waku - 1];
-    return { ids: R.boats.map(b => b.waku), nos: R.boats.map(b => b.motorNo), opt: { n: 5, start: true, pit: true, fight: true, entry: { ...pEntry }, cmin: R.boats.map(b => b.cmin || 1), wake: true, hit: true, cap: 90, seed: 1 + (R.seed >>> 0) % 1e6,
+    return { ids: R.boats.map(b => b.waku), nos: R.boats.map(b => b.motorNo), opt: { n: 5, start: true, pit: true, fight: true, ...entSend(), wake: true, hit: true, cap: 90, seed: 1 + (R.seed >>> 0) % 1e6,
       env: { ws: c.dir === 'calm' ? 0 : c.ws, dir: c.ws ? c.dir : 'calm', wave: c.wave, stab: !!c.stab, rain: rainOf(R), ph: (R.seed >>> 0) % 1000 / 10 },
       mot: L.map(({ b }) => ({ no: b.motorNo, burst: b.motor.burst, start: b.motor.start, power: b.motor.power })), ab: L.map(x => ab(x.b)), tune: L.map(({ b }) => ({ tilt: b.tilt, prop: 'bal' })),
       meFr: P.waku, meSt: me.st, mePr: me.pr, st: rv.map(x => x.st), pr: rv.map(x => x.pr) } };
