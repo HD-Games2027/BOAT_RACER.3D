@@ -1,11 +1,12 @@
 // ---------- 9つのレース場（VN）：名前・方位・発走時刻・コースの形。計算だけ（画面に依存しない）----------
 //  face＝スタンドからバックを見る方角 [°]（北0・東90、時計回り）。ホームを1マークへ走る方角＝face＋90（3D版の opt.sun.head）
 //  方位は、西日とスタンドの影の見え方から決めた設定（実在の場の向きではない）
+//  flow＝川の流れ [m/s]（＋＝ホームで1マークへ押す。3D版の opt.flow）。書いていない場は流れなし
 //  shape＝3D版の opt.venue（コースの形）。まだ作っていない場は null＝今までのコース
 const VN = (() => {
   const LIST = [
     { name: '薄暮', yomi: 'はくぼ', type: '狭いプール', face: 75, shape: null },
-    { name: '早瀬', yomi: 'はやせ', type: '川', face: 330, shape: null },
+    { name: '早瀬', yomi: 'はやせ', type: '川', face: 330, shape: null, flow: 0.3 },
     { name: '落陽', yomi: 'らくよう', type: '海', face: 270, shape: null },
     { name: '潮騒', yomi: 'しおさい', type: '河口', face: 0, shape: null },
     { name: '疾風', yomi: 'はやて', type: '山のふもと', face: 225, shape: null },
@@ -27,7 +28,7 @@ const VN = (() => {
   const hm = h => { const m = Math.round(h * 60); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
   const tag = v => { const p = get(v); return p ? p.name + (p.night ? '（ナイター）' : '') : ''; };
   // 1つのレースの場の条件：at＝{ v 場番号, month 月, rno レース番号 }。養成所など場のないレースは null
-  const race = at => { const p = at && get(at.v); if (!p) return null; const h = clock(at.v, at.month, at.rno); return { name: p.name, time: hm(h), venue: p.shape, sun: { head: (p.face + 90) % 360, day: Math.round((at.month - 0.5) * 30.4), hour: h } }; };
+  const race = at => { const p = at && get(at.v); if (!p) return null; const h = clock(at.v, at.month, at.rno); return { name: p.name, time: hm(h), venue: p.shape, flow: p.flow || 0, sun: { head: (p.face + 90) % 360, day: Math.round((at.month - 0.5) * 30.4), hour: h } }; };
   return { LIST, get, of, of0, clock, hm, tag, race };
 })();
 if (typeof module !== 'undefined') module.exports = VN;

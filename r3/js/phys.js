@@ -194,7 +194,7 @@ var PH = (function () {
     var q = Math.hypot(s.u, s.v), k = Math.max(0, 1 - (500 * P.cpA * q / P.m + 0.15) * dt), a = Math.PI * s.cap;
     s.u *= k; s.v *= k; s.r *= Math.max(0, 1 - 1.5 * dt); s.psi += s.r * dt;
     s.p = 3 * (a - s.phi); s.phi += s.p * dt; s.thr = s.delta = s.du = s.ay = s.dv = s.side = s.sv = s.wvVent = s.wvLift = s.dig = 0; s.wvCapNow = 1;   // 残りの半回転は、見た目のためになめらかに
-    var c = Math.cos(s.psi), sn = Math.sin(s.psi); s.x += (s.u * c - s.v * sn) * dt; s.z += (-s.u * sn - s.v * c) * dt; return s;
+    var c = Math.cos(s.psi), sn = Math.sin(s.psi); s.x += (s.u * c - s.v * sn) * dt; s.z += (-s.u * sn - s.v * c) * dt; if (s.cX) s.x += s.cX * dt; return s;   // 川の流れには、転覆した艇も運ばれる
   }
   function step(s, inp, dt) {
     if (s.cap) return capStep(s, dt);
@@ -307,6 +307,7 @@ var PH = (function () {
     // 前 = (c,0,-sn)、左 = (-sn,0,-c)
     s.x += (s.u * c - s.v * sn) * dt;
     s.z += (-s.u * sn - s.v * c) * dt;
+    if (s.cX) s.x += s.cX * dt;   // 川の流れ：艇は水ごと運ばれる（s.u・s.v は水に対する速さ）
     if (s.eT != null) { s.x += _E.K.CU * s.eX * dt; s.z += _E.K.CU * s.eZ * dt; }   // 60回目：風が水面の水を流す（艇は水ごと運ばれる）
     return s;
   }

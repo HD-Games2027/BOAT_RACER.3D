@@ -25,16 +25,22 @@ var WINDI = (function () {
     for (i = 0; i < l.n; i++) { var y = (i - (l.n - 1) / 2) * 9 + (l.n === 1 ? 5 : 3); x.beginPath(); for (u = -20; u <= 20; u++) x[u === -20 ? 'moveTo' : 'lineTo'](u, y + am * Math.sin(u * 0.62)); x.stroke(); }
     if (c.ws && l.n) { x.fillStyle = l.col; x.beginPath(); x.moveTo(0, -18); x.lineTo(5, -11); x.lineTo(-5, -11); x.fill(); } x.restore(); hull();
   }
+  // 川の流れ：水の筋と、流れていく向きの矢印（向きは水が動いていく向き＝風と同じ数え方）
+  function flow(f, a) {
+    disc(); x.save(); clip(); x.rotate(a); x.strokeStyle = 'rgba(143,220,255,.55)'; x.lineWidth = 1.6; [-9, 9].forEach(function (p) { x.beginPath(); for (var u = -18; u <= 18; u++) x[u === -18 ? 'moveTo' : 'lineTo'](p + 1.4 * Math.sin(u * 0.45), u); x.stroke(); });
+    x.fillStyle = Math.abs(f) >= 0.6 ? '#ffd84a' : '#8fdcff'; x.beginPath(); x.moveTo(0, -18); x.lineTo(6.5, -9.5); x.lineTo(2.2, -9.5); x.lineTo(2.2, 16); x.lineTo(-2.2, 16); x.lineTo(-2.2, -9.5); x.lineTo(-6.5, -9.5); x.fill(); x.restore(); hull();
+  }
   function word(c, a) { if (!c.ws) return '無風'; var q = Math.cos(a); return q > 0.707 ? '追い風' : q < -0.707 ? '向かい風' : Math.sin(a) > 0 ? '左横風' : '右横風'; }
   function draw(dt) {
     acc += dt; if (acc < 1 / K.HZ) return; acc = 0;
-    var c = world.opt.env || ENV.cond(0, 'calm', 0), a = c.ws ? angle(c, world.me.S.psi) : 0, d = Math.min(3, window.devicePixelRatio || 1), W = K.R * 4 + 4, H = K.R * 2 + 14;
-    var k = [c.ws, c.wave, c.rain, Math.round(a * 60), d].join(); if (k === key) return; key = k;
+    var c = world.opt.env || ENV.cond(0, 'calm', 0), a = c.ws ? angle(c, world.me.S.psi) : 0, d = Math.min(3, window.devicePixelRatio || 1), f = world.opt.flow || 0, af = f ? angle({ dir: f > 0 ? 'tail' : 'head' }, world.me.S.psi) : 0, W = K.R * 4 + 4 + (f ? K.R * 2 + 4 : 0), H = K.R * 2 + 14;
+    var k = [c.ws, c.wave, c.rain, Math.round(a * 60), d, f, Math.round(af * 60)].join(); if (k === key) return; key = k;
     if (cv.width !== Math.round(W * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
     x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, W, H); x.textAlign = 'center'; x.font = '700 12px sans-serif';
     [[K.R, wind, c.ws ? '風' + c.ws + 'm' : '無風'], [K.R * 3 + 4, wave, '波' + c.wave + 'cm']].forEach(function (q) { x.save(); x.translate(q[0], K.R); q[1](c, a); x.restore(); x.fillStyle = '#fff'; x.fillText(q[2], q[0], K.R * 2 + 12); });
+    if (f) { x.save(); x.translate(K.R * 5 + 8, K.R); flow(f, af); x.restore(); x.fillStyle = '#fff'; x.fillText('流' + Math.abs(f) + 'm', K.R * 5 + 8, K.R * 2 + 12); }
     var r = c.rain ? ENV.RAIN[c.rain].n : ''; if (tx.textContent !== r) tx.textContent = r;
-    box.setAttribute('aria-label', word(c, a) + (c.ws ? ' ' + c.ws + 'm' : '') + '、波 ' + c.wave + 'cm' + (r ? '、' + r : ''));
+    box.setAttribute('aria-label', word(c, a) + (c.ws ? ' ' + c.ws + 'm' : '') + '、波 ' + c.wave + 'cm' + (f ? '、川の流れ ' + (Math.cos(af) > 0.5 ? '前へ' : Math.cos(af) < -0.5 ? '後ろへ' : Math.sin(af) > 0 ? '右へ' : '左へ') + ' 秒速' + Math.abs(f) + 'm' : '') + (r ? '、' + r : ''));
   }
   return { draw: draw, angle: angle, word: word };
 })();

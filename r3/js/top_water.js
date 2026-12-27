@@ -32,14 +32,14 @@ var TOPW = (function () {
   }
   var pat = null, patKey = '';
   // q：画質（2 高・1 中・0 低）
-  function water(c, V, T, e, q) {
+  function water(c, V, T, e, q, fl) {
     var wave = e ? e.wave : 0, ws = e ? e.ws : 0, g = c.createLinearGradient(0, T0, 0, B), h = Math.min(1, wave / 10);
     g.addColorStop(0, '#05344a'); g.addColorStop(0.5, '#0a4862'); g.addColorStop(1, '#0f5670'); c.fillStyle = g; c.fillRect(V.x0 - 2, V.y0 - 2, V.w + 4, V.h + 4);
     if (patKey !== 'w' + wave) { patKey = 'w' + wave; pat = [tile(wave, true, 4711), tile(wave, false, 1234)].map(function (t) { var p = c.createPattern(t, 'repeat'); p.n = t.width; return p; }); }
-    var d = wind(e), a0 = Math.atan2(d[1], d[0]), cx = V.x0 + V.w / 2, cy = V.y0 + V.h / 2, r = Math.hypot(V.w, V.h) / 2 + 4, v1 = ws ? 0.9 + 0.18 * wave : 0.25;
+    var d = wind(e), a0 = Math.atan2(d[1], d[0]), cx = V.x0 + V.w / 2 - (fl || 0) * T, cy = V.y0 + V.h / 2, r = Math.hypot(V.w, V.h) / 2 + 4, v1 = ws ? 0.9 + 0.18 * wave : 0.25;
     if (V.sc > 1.6) for (var i = q > 0 ? 0 : 1; i < 2; i++) {   // 細かいさざ波・風波。全体を見るときは細かすぎて見えないので描かない
       var S = i ? 26 + wave * 2.4 : 9, a = a0 + (i ? 0 : 0.35), ca = Math.cos(a), sa = Math.sin(a), sh = (T * v1 * (i ? 1 : 0.7)) % S;
-      c.save(); c.translate(cx, cy); c.rotate(a); pat[i].setTransform(new DOMMatrix([S / pat[i].n, 0, 0, S / pat[i].n, sh - (cx * ca + cy * sa) % S, (cx * sa - cy * ca) % S]));
+      c.save(); c.translate(V.x0 + V.w / 2, cy); c.rotate(a); pat[i].setTransform(new DOMMatrix([S / pat[i].n, 0, 0, S / pat[i].n, sh - (cx * ca + cy * sa) % S, (cx * sa - cy * ca) % S]));
       c.globalAlpha = (i ? 1 : 0.8) * (ws || wave ? 1 : 0.5); c.fillStyle = pat[i]; c.fillRect(-r, -r, r * 2, r * 2); c.restore();
     }
     if (q > 1 && V.sc > 2.2) glint(c, V, T, h, a0);

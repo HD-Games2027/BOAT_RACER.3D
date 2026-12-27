@@ -14,7 +14,7 @@ var RPV = (function () {
   // ---------- 記録 → 描く用の入れ物 ----------
   function world_() {
     B = D.bs.map(function (q) { return { fr: q.fr, co: q.co, S: {}, W: WK.make(), A: {}, auto: true, rt: null, ab: { stam: q.stam }, sk: q.stam == null ? null : { stam: 0 }, q: q }; });
-    w = { t: 0, go: true, sg: { t0: 0 }, opt: { env: D.env, wake: D.wake }, me: B[0], rivals: B.slice(1), ev: {} };
+    w = { t: 0, go: true, sg: { t0: 0 }, opt: { env: D.env, wake: D.wake, flow: D.flow || 0 }, me: B[0], rivals: B.slice(1), ev: {} };
     r = { w: w, laps: D.laps, t0: 0, es: B.map(function (b) { return { b: b, at: [], fin: null, dq: '', q: 0 }; }), order: [] };
   }
   // 入れ物を時刻 x の姿にする

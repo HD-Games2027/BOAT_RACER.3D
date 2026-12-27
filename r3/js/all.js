@@ -397,7 +397,7 @@ var PH = (function () {
     var q = Math.hypot(s.u, s.v), k = Math.max(0, 1 - (500 * P.cpA * q / P.m + 0.15) * dt), a = Math.PI * s.cap;
     s.u *= k; s.v *= k; s.r *= Math.max(0, 1 - 1.5 * dt); s.psi += s.r * dt;
     s.p = 3 * (a - s.phi); s.phi += s.p * dt; s.thr = s.delta = s.du = s.ay = s.dv = s.side = s.sv = s.wvVent = s.wvLift = s.dig = 0; s.wvCapNow = 1;   // 残りの半回転は、見た目のためになめらかに
-    var c = Math.cos(s.psi), sn = Math.sin(s.psi); s.x += (s.u * c - s.v * sn) * dt; s.z += (-s.u * sn - s.v * c) * dt; return s;
+    var c = Math.cos(s.psi), sn = Math.sin(s.psi); s.x += (s.u * c - s.v * sn) * dt; s.z += (-s.u * sn - s.v * c) * dt; if (s.cX) s.x += s.cX * dt; return s;   // 川の流れには、転覆した艇も運ばれる
   }
   function step(s, inp, dt) {
     if (s.cap) return capStep(s, dt);
@@ -510,6 +510,7 @@ var PH = (function () {
     // 前 = (c,0,-sn)、左 = (-sn,0,-c)
     s.x += (s.u * c - s.v * sn) * dt;
     s.z += (-s.u * sn - s.v * c) * dt;
+    if (s.cX) s.x += s.cX * dt;   // 川の流れ：艇は水ごと運ばれる（s.u・s.v は水に対する速さ）
     if (s.eT != null) { s.x += _E.K.CU * s.eX * dt; s.z += _E.K.CU * s.eZ * dt; }   // 60回目：風が水面の水を流す（艇は水ごと運ばれる）
     return s;
   }
@@ -2465,7 +2466,7 @@ var STG = (function () {
   // 微速から全開にしたときの、1/120秒ごとの進んだ距離 X・速さ U の表（平水・まっすぐ。phys.js で1回だけ計算する）
   //  47回目：S（艇の状態）を渡すと、その艇の機力での表。微速は全艇同じ
   function table(S) {
-    if (S && S.eT != null) return tableE(S);
+    if (S && (S.eT != null || S.cX)) return tableE(S);
     if (S && S.mB && (S.mB !== 1 || S.mN !== 1 || S.tl)) return tableM(S);
     if (tb) return tb;
     var s = _PH.make(), i; for (i = 0; i < 120 * 12; i++) _PH.step(s, { thr: K.IDLE, delta: 0 }, DT);
@@ -2473,7 +2474,7 @@ var STG = (function () {
   }
   function str8(s) { return s.eT == null || !s.eZ ? 0 : Math.max(-0.0873, Math.min(0.0873, 1.6 * (Math.atan2(s.z, 40) - s.psi - Math.atan2(s.v, Math.max(1, s.u))) - 0.35 * s.r)); }   // keep と同じ当て舵
   function full(s) { // 微速の状態 s から全開
-    var X = [], U = [], x0 = s.x, T = { X: X, U: U, idle: s.u, s0: {} }, k; for (k in s) T.s0[k] = s[k];
+    var X = [], U = [], x0 = s.x, T = { X: X, U: U, idle: s.u, gnd: s.u + (s.cX || 0), s0: {} }, k; for (k in s) T.s0[k] = s[k];
     for (var i = 0; i < 120 * 22; i++) { X.push(s.x - x0); U.push(s.u); _PH.step(s, { thr: 1, delta: str8(s) }, DT); }
     return T;
   }
@@ -2484,11 +2485,11 @@ var STG = (function () {
   }
   // 60回目：風・波のある日の表（選手は風を見て起こしを合わせる）。風の息は入れない。横風のときは、コースを保つ当て舵をしながら走る
   function tableE(S) {
-    var key = ['e', (S.mB || 1).toFixed(4), (S.mN || 1).toFixed(4), (S.mW || 1).toFixed(3), S.eX, Math.abs(S.eZ), S.eH, S.eB, S.tl || 0].join('_'); if (tm[key]) return tm[key]; if (++tn > 60) { tm = {}; tn = 1; }
-    var s = _PH.make(), i; if (S.tl) s.tl = S.tl; s.mW = S.mW; s.eX = S.eX; s.eZ = Math.abs(S.eZ); s.eH = S.eH; s.eB = S.eB; s.eT = 0; s.eN = 1;
+    var key = ['e', (S.mB || 1).toFixed(4), (S.mN || 1).toFixed(4), (S.mW || 1).toFixed(3), S.eX, Math.abs(S.eZ), S.eH, S.eB, S.tl || 0, S.cX || 0].join('_'); if (tm[key]) return tm[key]; if (++tn > 60) { tm = {}; tn = 1; }
+    var s = _PH.make(), i; if (S.tl) s.tl = S.tl; if (S.cX) s.cX = S.cX; if (S.mW) s.mW = S.mW; if (S.eT != null) { s.eX = S.eX; s.eZ = Math.abs(S.eZ); s.eH = S.eH; s.eB = S.eB; s.eT = 0; s.eN = 1; }
     for (i = 0; i < 120 * 12; i++) _PH.step(s, { thr: K.IDLE, delta: str8(s) }, DT); s.x = 0; s.mB = S.mB; s.mN = S.mN; return tm[key] = full(s);
   }
-  function eS(S) { return S && S.eT != null ? S : undefined; }   // 風・波がなければ、これまでどおり平均の艇の表を使う所
+  function eS(S) { return S && (S.eT != null || S.cX) ? S : undefined; }   // 風・波がなければ、これまでどおり平均の艇の表を使う所
   function find(a, v) { var lo = 0, hi = a.length - 1; while (lo < hi) { var m = (lo + hi) >> 1; if (a[m] >= v) hi = m; else lo = m + 1; } return lo; } // v 以上になる最初の番号
   function at(a, f) { var i = Math.max(0, Math.min(a.length - 2, Math.floor(f))); return a[i] + (a[i + 1] - a[i]) * (f - i); }
   // 速さ u から全開で d m 進むのにかかる時間 [s]
@@ -2504,7 +2505,7 @@ var STG = (function () {
   function togo(S) { var t = _C.V.tilt; if (!t) return _C.LINE_X - bowX(S); var a = Math.atan(S.hs || 0); return (_C.lineX(S.z) - S.x) / (Math.cos(a) + t * Math.sin(a)) - (_PH.P.hullC + 1.5) * Math.cos(S.psi - a); }                          // 切っ先からラインまで [m]
   function clock(w) { return w.sg && w.sg.t0 != null ? w.t - w.sg.t0 : null; } // 大時計の秒（0秒前は負）。動いていなければ null
   // 今の距離 d・速さ u で流れ続けるとき、起こせば ST が aim になる時刻（大時計の秒）。t＝今の大時計の秒
-  function tapAt(t, d, aim, S) { var ui = table(eS(S)).idle; for (var q = t; q < 0; q += 0.02) if (q + need(ui, d - ui * (q - t), S) >= aim) return q; return 0; }
+  function tapAt(t, d, aim, S) { var T = table(eS(S)), ui = T.idle, ug = T.gnd; for (var q = t; q < 0; q += 0.02) if (q + need(ui, d - ug * (q - t), S) >= aim) return q; return 0; }
   function rnd(seed) { return seed == null ? Math.random() : (rq ? rq('./util.js') : UTL).rnd(seed); }
   function aimOf(pers, seed) { // 正規分布（Box–Muller）
     var a = Math.max(1e-9, rnd(seed)), b = rnd(seed == null ? null : seed + 0.37), z = Math.sqrt(-2 * Math.log(a)) * Math.cos(2 * Math.PI * b);
@@ -2514,11 +2515,11 @@ var STG = (function () {
   // 48回目：能力があれば、2D版と同じ決め方（平均はスタート能力・ばらつきは性格・まれにフライング）
   function aimAb(ab, pers, seed) { function r(k) { return rnd(seed == null ? null : seed * 1.37 + k); } return _SK.aim(ab, pers, r(0.11), r(0.53), r(0.79)); }
   function put(w, b, pers) {
-    var S = b.S, ui = table(eS(S)).idle, run = runOf(b.co, b.sl);
-    S.x = _C.LINE_X - run - ui * Math.max(0, K.LEAD - need(ui, run, eS(S))) - (_PH.P.hullC + 1.5); S.z = _C.lineZ(b.co); S.psi = 0; tilt(b); S.u = ui; S.thr = K.IDLE;
+    var S = b.S, ui = table(eS(S)).idle, ug = table(eS(S)).gnd, run = runOf(b.co, b.sl);
+    S.x = _C.LINE_X - run - ug * Math.max(0, K.LEAD - need(ui, run, eS(S))) - (_PH.P.hullC + 1.5); S.z = _C.lineZ(b.co); S.psi = 0; tilt(b); S.u = ui; S.thr = K.IDLE;
     b.sg = { z0: _C.lineZ(b.co), ovT: null, aim: (b.ab ? aimAb.bind(null, b.ab) : aimOf)(pers, w.opt.seed == null ? null : w.opt.seed * 7.13 + b.fr * 1.71), oko: null, over: false, free: false };
     // 60回目：風の読み違い。風で変わる助走の時間を、選手が割合 WE0−WE1×スタート能力（標準偏差）だけ読み違える。読み違いだけではフライングしない（WEM まで）
-    if (S.eT != null) { var sd = w.opt.seed == null ? null : w.opt.seed * 3.71 + b.fr * 2.93, a1 = Math.max(1e-9, rnd(sd)), z1 = Math.sqrt(-2 * Math.log(a1)) * Math.cos(2 * Math.PI * rnd(sd == null ? null : sd + 0.41)), er = z1 * (K.WE0 - K.WE1 * (b.ab ? b.ab.start : 80) / 100) * Math.abs(need(ui, run, S) - need(table().idle, run)); if (b.sg.aim > K.WEM) b.sg.aim = Math.max(K.WEM, b.sg.aim + er); }
+    if (S.eT != null || S.cX) { var sd = w.opt.seed == null ? null : w.opt.seed * 3.71 + b.fr * 2.93, a1 = Math.max(1e-9, rnd(sd)), z1 = Math.sqrt(-2 * Math.log(a1)) * Math.cos(2 * Math.PI * rnd(sd == null ? null : sd + 0.41)), er = z1 * (K.WE0 - K.WE1 * (b.ab ? b.ab.start : 80) / 100) * Math.abs(need(ui, run, S) - need(table().idle, run)); if (b.sg.aim > K.WEM) b.sg.aim = Math.max(K.WEM, b.sg.aim + er); }
     hold(b);
   }
   // 振りのあるコース：助走の向き S.hs を決め（course.js の headOf）、ラインまでの道のりを変えずに、その線の上へ置き直す（S.z＝ラインを越えるときの z）
@@ -2531,7 +2532,7 @@ var STG = (function () {
   //  足りない秒数だけ全艇を微速で流れる分うしろへ下げ、大時計も同じだけ戻す（起こす位置・助走・STは変わらない）
   function wait(w) {
     var t = clock(w), bs = [w.me].concat(w.rivals), ex = K.SKIP - (Math.min.apply(null, bs.map(function (b) { return tapAt(t, togo(b.S), b.sg.aim, b.S); })) - t);
-    if (ex > 0) { bs.forEach(function (b) { var dx = table(eS(b.S)).idle * ex, t = b.S.hs || 0; if (t) { dx /= Math.sqrt(1 + t * t); b.S.z += t * dx; } b.S.x -= dx; }); w.sg.t0 += ex; }
+    if (ex > 0) { bs.forEach(function (b) { var dx = table(eS(b.S)).gnd * ex, t = b.S.hs || 0; if (t) { dx /= Math.sqrt(1 + t * t); b.S.z += t * dx; } b.S.x -= dx; }); w.sg.t0 += ex; }
   }
   // ラインを越えるまでのレバー。thr＝自分の入力か自動運転が出したレバー
   function lever(w, b, thr) {
@@ -3160,14 +3161,14 @@ var PIT = (function () {
   var memo = {}, memoN = 0;
   // 枠 fr の通り道。p＝約1mおきの点、L＝長さ、sB ブイの回り始め、sC 向こう側の始まり、sA コースに向き直る所（進入が決まる所）、xW 0秒の LEAD 秒前にいる位置
   // 60回目：S（艇の状態）に風・波があれば、待機位置・着く時刻をその日の微速と助走の時間で決める
-  function eS(S) { return S && S.eT != null ? S : undefined; }
+  function eS(S) { return S && (S.eT != null || S.cX) ? S : undefined; }
   // xF：2Mの奥で向き直る x を指定する（96回目：向こう側で並びが変わった艇は、もう通り過ぎた所や、まだ先の所へは行き直さず、向かっていた所で回る）
   // sl：スローか（省くと3コースまでスロー）
   function path(fr, co, S0, xF, sl) {
     if (sl == null) sl = co <= 3;
-    S0 = eS(S0); var key = S0 ? [fr, co, S0.eX, Math.abs(S0.eZ), S0.eH, S0.eB, S0.mB, S0.mN, S0.mW, S0.tl || 0].join('_') : fr + '_' + co; if (xF != null) key += '_x' + xF.toFixed(1); if (sl !== (co <= 3)) key += sl ? '_s' : '_d'; if (_C.V.tilt) key += '_v' + _C.V.tilt + '_' + _C.V.lane; if (memo[key]) return memo[key]; if (S0 && ++memoN > 40) { memo = {}; memoN = 1; }
-    var z0 = K.Z1 + (fr - 1) * K.DZ, R = K.R1 + (fr - 1) * K.DR, zl = _C.lineZ(co), ui = _SG.table(S0).idle, run = _SG.runOf(co, sl), i, n, a;
-    var xW = _C.LINE_X - run - ui * Math.max(0, _SG.K.LEAD - _SG.need(ui, run, S0)) - (_PH.P.hullC + 1.5), bx = _C.BUOY_X, hs = 0, xl = _C.LINE_X;
+    S0 = eS(S0); var key = S0 ? [fr, co, S0.eX, Math.abs(S0.eZ), S0.eH, S0.eB, S0.mB, S0.mN, S0.mW, S0.tl || 0, S0.cX || 0].join('_') : fr + '_' + co; if (xF != null) key += '_x' + xF.toFixed(1); if (sl !== (co <= 3)) key += sl ? '_s' : '_d'; if (_C.V.tilt) key += '_v' + _C.V.tilt + '_' + _C.V.lane; if (memo[key]) return memo[key]; if (S0 && ++memoN > 40) { memo = {}; memoN = 1; }
+    var z0 = K.Z1 + (fr - 1) * K.DZ, R = K.R1 + (fr - 1) * K.DR, zl = _C.lineZ(co), ui = _SG.table(S0).idle, ug = _SG.table(S0).gnd, run = _SG.runOf(co, sl), i, n, a;
+    var xW = _C.LINE_X - run - ug * Math.max(0, _SG.K.LEAD - _SG.need(ui, run, S0)) - (_PH.P.hullC + 1.5), bx = _C.BUOY_X, hs = 0, xl = _C.LINE_X;
     if (_C.V.tilt) { hs = _SG.headFor(co, sl); xl = _C.lineX(zl); xW = xl - (_C.LINE_X - xW) / Math.sqrt(1 + hs * hs); }   // 振りのあるコース：助走は向き hs の線の上（start.js）
     var xA = xF != null ? xF : sl ? K.XS[1] : xW - K.BK, zA = hs ? zl + hs * (xl - xA) : zl, p = [], R2 = (R + zA) / 2;
     function ln(x0, z0, x1, z1) { n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0))); for (i = 0; i < n; i++) p.push([x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n]); }
@@ -3179,7 +3180,7 @@ var PIT = (function () {
     var P = { fr: fr, co: co, sG: S[iC] + bx - _LU.K.GX, p: p, S: S, L: S[S.length - 1], sB: S[iB], sC: S[iC], sA: S[iA], zl: zl, hs: hs, xW: xW, xA: xA, R: R };
     // 目安の速さで A点まで残り何秒か（点ごと）。A点に着いてほしい時刻 tA＝そこから微速で流れて、0秒の LEAD 秒前にちょうど待機位置
     var T = new Array(p.length).fill(0); for (i = iA - 1; i >= 0; i--) T[i] = T[i + 1] + (S[i + 1] - S[i]) / vAt(P, S[i]); P.T = T;
-    P.tA = -_SG.K.LEAD - Math.max(0, xW - xA - 6) / ui; P.late = Math.min(K.LATE, -_SG.need(ui, run, S0) - 0.7); return memo[key] = P; // late：この時刻までに向き直れなければ待機位置へ移す（向かい風で助走の長いダッシュは早める）。 6m＝着いてから微速に落ちるまでに余分に進む分
+    P.tA = -_SG.K.LEAD - Math.max(0, xW - xA - 6) / ug; P.late = Math.min(K.LATE, -_SG.need(ui, run, S0) - 0.7); return memo[key] = P; // late：この時刻までに向き直れなければ待機位置へ移す（向かい風で助走の長いダッシュは早める）。 6m＝着いてから微速に落ちるまでに余分に進む分
   }
   function vAt(P, s) { var f = function (a, b, x) { x = clamp(x, 0, 1); return a + (b - a) * x * x * (3 - 2 * x); }; return s < P.sC ? f(K.V0, K.V1, (s - (P.sB - 55)) / 45) : f(K.V1, K.V2, (s - P.sC) / 20); }
   function idx(P, s) { var lo = 0, hi = P.S.length - 1; while (lo < hi) { var m = (lo + hi + 1) >> 1; if (P.S[m] <= s) lo = m; else hi = m - 1; } return lo; }
@@ -3224,7 +3225,7 @@ var PIT = (function () {
   // スローかダッシュか：決まった所から微速で流れて、スローの起こしの時刻にいる所が150m見透し線より前ならスロー（早く入った艇は、決まった所が150mより後ろでも、流れて前へ出る）
   function slowAt(w, b) {
     var ui = _SG.table(eS(b.S)).idle, run = _SG.runOf(Math.min(b.co, 3), true);
-    return _SG.togo(b.S) - ui * Math.max(0, -_SG.clock(w) - _SG.need(ui, run, eS(b.S))) < 150;
+    return _SG.togo(b.S) - _SG.table(eS(b.S)).gnd * Math.max(0, -_SG.clock(w) - _SG.need(ui, run, eS(b.S))) < 150;
   }
   // 待機位置に入って、あとは start.js（微速 → 起こし → ラインまで直進）
   function zl(b) { return _C.zLine(b.S.x, b.S.z, b.pt.P.hs); }   // いまの線のまま進むと、ラインを越えるときの z
@@ -3232,7 +3233,7 @@ var PIT = (function () {
   // 間に合わなかった：いまの時刻にいるはずの待機位置へ移す
   function late(w, b, out) {
     var P = b.pt.P, u = _SG.table(eS(b.S)).idle, N = _PH.make(), k; for (k in N) b.S[k] = N[k];
-    var a = Math.atan(P.hs); b.S.x = P.xW + u * (_SG.clock(w) + _SG.K.LEAD) * Math.cos(a); b.S.z = P.hs ? P.zl + P.hs * (_C.lineX(P.zl) - b.S.x) : P.zl; b.S.psi = a; b.S.u = u; b.S.thr = _SG.K.IDLE; b.W.pts.length = 0; b.wall.side = 1; b.pt.late = true; fix(b); out.thr = _SG.K.IDLE; out.delta = 0;
+    var a = Math.atan(P.hs); b.S.x = P.xW + _SG.table(eS(b.S)).gnd * (_SG.clock(w) + _SG.K.LEAD) * Math.cos(a); b.S.z = P.hs ? P.zl + P.hs * (_C.lineX(P.zl) - b.S.x) : P.zl; b.S.psi = a; b.S.u = u; b.S.thr = _SG.K.IDLE; b.W.pts.length = 0; b.wall.side = 1; b.pt.late = true; fix(b); out.thr = _SG.K.IDLE; out.delta = 0;
   }
   // 通り道の追い方（57回目：ピットへ戻る艇 retire.js と共用）。look 追う点までの距離、err その点への向きのずれ、steer モーター角 [rad]、lever 速さ v にするレバー
   function look(S) { return K.LOOK + K.LOOKT * Math.max(0, S.u); }
@@ -3770,7 +3771,7 @@ var WLD = (function () {
     
     // 62回目：チルトとペラ。w.tuneOf（画面）か opt.tune（枠番の順の配列 {tilt, prop}）から。どちらもなければ −0.5°・バランス
     var q = (w.tuneOf ? w.tuneOf(b) : w.opt.tune && w.opt.tune[b.fr - 1]) || { tilt: _TN.K.BASE, prop: 'bal' }; b.tn = { tilt: _TN.limit(q.tilt, w.opt.env), prop: q.prop };
-    var S = b.S = _TN.fit(_MO.fit(_PH.make(), _TN.prop(_SK.tune(b.mo, b.ab, t), b.ab, q.prop)), b.tn.tilt); _SK.fit(b, t); _TC.fit(b, t); b.s1 = b.rt = b.tl = b.tlK = null; _EV.apply(S, w.opt.env, w.t); return S;
+    var S = b.S = _TN.fit(_MO.fit(_PH.make(), _TN.prop(_SK.tune(b.mo, b.ab, t), b.ab, q.prop)), b.tn.tilt); _SK.fit(b, t); _TC.fit(b, t); b.s1 = b.rt = b.tl = b.tlK = null; _EV.apply(S, w.opt.env, w.t); if (w.opt.flow) S.cX = w.opt.flow; return S;
   }
   function newBoat(w, i, fr) {
     var b = { i: i, fr: fr, co: fr, mo: null, ab: null, sk: null, S: null, A: null, W: _WK.make(), wall: { side: 1 }, auto: i >= 0, out: { th: 0, r: 0 }, cr: null };
@@ -3877,9 +3878,11 @@ var WLD = (function () {
       else { if (ev.hitT <= 0) { ev.hitN++; ev.hitJ = 0; } ev.hitJ = Math.max(ev.hitJ, J); ev.hitT = 0.8; ev.jRow += J; ev.who = fb; }
     }
   }
+  // 川の流れ：引き波も水ごと運ばれる
+  function drift(w, dx) { [w.me].concat(w.rivals).forEach(function (b) { for (var P = b.W.pts, i = 0; i < P.length; i++) P[i].x += dx; }); }
   function step(w, h) {
     h = h || H; var o = w.opt, ev = w.ev, i;
-    ev.hitT -= h; ev.mkT -= h; gather(w);
+    ev.hitT -= h; ev.mkT -= h; gather(w); if (o.flow && w.go) drift(w, o.flow * h);
     if (o.wake && (w.t - w.wmap.t >= _WM.C.RATE || w.t < w.wmap.t)) _WM.build(w.wmap, w._src, w.t, _PL.K.ON ? w._all : null, NEAR); // 引き波マップは0.1秒ごとに作り直す
     if (!w.go && !w.sg && (w.me.auto || w.inp.thr > 0.01)) start(w); // 自分がスタートしたら相手も走り始める
     if (w.sg && !w.go) { w.t += h; return; } // 待機位置で、大時計が動くのを待っている
@@ -4046,7 +4049,7 @@ if (typeof module !== 'undefined') module.exports = RACE;
 // ===== リプレイの記録（RPR）：1レースの全艇の動きを、0.1秒ごとに残す =====
 // 画面に依存しない単独のモジュール（node でも動く）。走りには手を出さず、読むだけ。乱数も使わない
 // 使い方： race.onTick = RPR.watch(race).tick; レースのあと data() が、再生（replay.js）と振り返り（review.js）の材料になる
-//  data() ＝ { v, dt, n コマ数, t0 最初のコマの大時計の秒, me 自分の枠, laps, env, wake, venue, bs 艇（枠番・コース・ST・ゴール・失格・動き f）, hits, marks, fouls }
+//  data() ＝ { v, dt, n コマ数, t0 最初のコマの大時計の秒, me 自分の枠, laps, env, wake, venue, flow 川の流れ, bs 艇（枠番・コース・ST・ゴール・失格・動き f）, hits, marks, fouls }
 //  時刻はどれも大時計の秒（0＝スタート）。そのまま postMessage で渡せる形（関数を持たない）
 var RPR = (function () {
   var rq = typeof module !== 'undefined' && typeof require !== 'undefined' ? require : null, _R = rq ? rq('./race.js') : RACE;
@@ -4067,7 +4070,7 @@ var RPR = (function () {
     }
     function data() {
       if (!buf[0].length) return null; var z = w.sg.t0, at = function (t) { return t == null ? null : t - z; };
-      return { v: 1, dt: K.DT, n: buf[0].length / NF, t0: t0, me: w.me.fr, laps: r.laps, env: w.opt.env, wake: !!w.opt.wake, venue: w.opt.venue || null,
+      return { v: 1, dt: K.DT, n: buf[0].length / NF, t0: t0, me: w.me.fr, laps: r.laps, env: w.opt.env, wake: !!w.opt.wake, venue: w.opt.venue || null, flow: w.opt.flow || 0,
         bs: r.es.map(function (e, i) { return { fr: e.b.fr, co: e.b.co, st: _R.stOf(r, e), oko: e.b.sg ? e.b.sg.oko : null, at: e.at.map(at), fin: at(e.fin), dq: e.dq, rs: e.rs || '', out: at(e.wd), cap: at(e.capT), stam: e.b.ab ? e.b.ab.stam : null, f: new Float32Array(buf[i]) }; }),
         hits: r.hits.map(function (h) { return { t: at(h.t), a: h.a, b: h.b, J: h.J }; }), marks: r.marks.map(function (h) { return { t: at(h.t), a: h.a }; }), fouls: r.fouls.map(function (f) { return { t: at(f.t), a: f.a, b: f.b, k: f.k, ov: !!f.ov }; }) };
     }
@@ -4882,6 +4885,55 @@ var startBar = (function () {
   add(b, 'float k=1.0-q.y;gl_FragColor=vec4(uC,0.12+0.6*k*k);');
   g.position.set(0, 0, (Z0 + Z1) / 2); g.visible = false; LINE_G.add(g); // LINE_G：venue_draw.js
   return function (x, early) { g.visible = x != null; if (x == null) return; g.position.x = x - CRS.V.tilt * world.me.S.z; U.uC.value.setHex(early ? 0xff3322 : 0xffd21a); };
+})();
+
+;
+// ==== js/flow_draw.js
+// 一人称3D — 川の流れの見え方（FLOWV）：水に浮いた泡と、ブイの下流の筋を、流れの速さで動かす
+// 描くだけ。世界（world.opt.flow＝1マークの向きへの流れ [m/s]）を読むだけで、走りには影響しない。流れのない場では何も描かない
+var FLOWV = (function () {
+  var K = { N: 700, R: 50, L: 0.8, W: 0.2, A: 0.6, BL: 5 };   // 泡の数・艇のまわりの範囲 [m]・泡の長さと幅 [m]・濃さ、ブイの筋の長さ [m]（秒速0.3m のとき）
+  var x = 0, v = -1, MOD = 20000, G = new THREE.Group(); G.visible = false; scene.add(G);
+  // 波は水の上を秒速5mほどで進むので、秒速0.3m の流れは波では見えない。水に浮いた物で見せる。高さは水面・引き波と同じ h（wake_draw.js）
+  var U = waterMat.uniforms, u = { uT: U.uT, uFl: { value: 0 }, uNt: U.uNt, uC: { value: new THREE.Vector2() }, uA: { value: K.A } };
+  function mat(vs, fs) { return new THREE.ShaderMaterial({ uniforms: u, vertexShader: WAKE_SH_H + 'uniform float uFl;' + vs, fragmentShader: 'uniform vec3 uNt; uniform float uA,uT;' + fs, transparent: true, depthWrite: false, side: THREE.DoubleSide }); }
+  // 泡：四角を1枚の形にまとめ、艇のまわり ±R m に繰り返して並べる（描画1回・CPUの計算なし）。向きは流れにほぼ沿う
+  (function () {
+    var p = [], q = [], id = [], i, s = 7; function rnd() { return (s = (s * 16807) % 2147483647) / 2147483647; }
+    for (i = 0; i < K.N; i++) { var a = rnd() * 2 * K.R, b = rnd() * 2 * K.R, k = 0.5 + rnd(), t = rnd(); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (e) { p.push(a, 0, b); q.push(e[0], e[1], k, t); }); id.push(i * 4, i * 4 + 2, i * 4 + 1, i * 4, i * 4 + 3, i * 4 + 2); }
+    var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('q', new THREE.Float32BufferAttribute(q, 4)); g.setIndex(id);
+    var m = new THREE.Mesh(g, mat('attribute vec4 q; uniform vec2 uC; varying vec2 vQ; varying float vF,vS; void main(){vS=q.w*40.0;vec2 p=position.xz+vec2(uFl,0.0);p=uC+mod(p-uC+' + K.R + '.0,' + 2 * K.R + '.0)-' + K.R + '.0;float r=q.w-0.5,c=cos(r),s=sin(r);vec2 o=q.xy*vec2(' + K.L.toFixed(2) + ',' + K.W.toFixed(2) + ')*q.z;p+=vec2(o.x*c-o.y*s,o.x*s+o.y*c);vQ=q.xy;vF=1.0-smoothstep(' + (K.R * 0.45).toFixed(1) + ',' + (K.R * 0.95).toFixed(1) + ',distance(p,uC));gl_Position=projectionMatrix*viewMatrix*vec4(p.x,h(p)+0.03,p.y,1.0);}',
+      'varying vec2 vQ; varying float vF,vS; void main(){float n=0.7*sin(vQ.x*5.0+vS+1.8*sin(vQ.y*2.3+vS*1.7))+0.5*sin(vQ.x*3.1-vQ.y*3.7+vS*2.3);float a=(1.0-smoothstep(0.2,1.0,length(vQ)))*smoothstep(-0.8,0.8,n)*vF*uA;if(a<0.01)discard;gl_FragColor=vec4(vec3(0.90,0.96,0.97)*uNt.z,a);}'));
+    m.frustumCulled = false; m.renderOrder = 1; G.add(m);
+  })();
+  // ブイの下流の筋：左右2本が下流へ薄れていく（渦が流れていくように濃さを揺らす）
+  var tails = null;
+  function build() {
+    if (tails) { G.remove(tails); tails.geometry.dispose(); } var p = [], q = [], id = [], n = 0, V = CRS.V, d = Math.sign(v), L = K.BL * Math.min(2.5, Math.sqrt(Math.abs(v) / 0.3));
+    function one(bx, bz, r) { [-1, 1].forEach(function (sd) { for (var i = 0; i <= 8; i++) { var k = i / 8, X = bx + d * (k * L * (0.5 + r)), Z = bz + sd * (r * 0.95 + k * r * 0.7), w = 0.05 + 0.10 * k; p.push(X, 0, Z - w, X, 0, Z + w); q.push(k, -1, k, 1); if (i) { id.push(n - 2, n - 1, n, n, n - 1, n + 1, n - 2, n, n - 1, n, n + 1, n - 1); } n += 2; } }); }
+    [CRS.M1, CRS.M2].forEach(function (m) { one(m.x, m.z, 0.55); }); one(CRS.BUOY_X, 0, 0.45);
+    buoys.forEach(function (b) { one(b[0], V.tilt ? Math.max(CRS.bankZ(b[0]) + 5, Math.min(CRS.standZ(b[0]) - 4, b[1])) : b[1], 0.35); });
+    var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('q', new THREE.Float32BufferAttribute(q, 2)); g.setIndex(id);
+    tails = new THREE.Mesh(g, mat('attribute vec2 q; varying vec2 vQ; varying float vX; void main(){vQ=q;vX=position.x-uFl;gl_Position=projectionMatrix*viewMatrix*vec4(position.x,h(position.xz)+0.035,position.z,1.0);}',
+      'varying vec2 vQ; varying float vX; void main(){float a=(1.0-vQ.x)*(1.0-vQ.y*vQ.y)*(0.55+0.45*sin(vX*5.0))*0.75;gl_FragColor=vec4(vec3(0.90,0.96,0.97)*uNt.z,a);}'));
+    tails.frustumCulled = false; tails.renderOrder = 1; G.add(tails);
+  }
+  // 毎コマ（main.js）。dt＝絵の経過時間 [s]
+  function frame(dt) {
+    var f = world.opt.flow || 0; if (f !== v) { v = f; G.visible = !!f; document.body.classList.toggle('flow', !!f); if (f) build(); else x = 0; }
+    if (!f) return; x += f * dt; if (Math.abs(x) > MOD) x -= Math.sign(x) * MOD; u.uFl.value = x; u.uC.value.set(camera.position.x, camera.position.z);
+  }
+  // 出走前の画面などに出す言葉
+  function text(f) { return !f ? '' : '・流れ ' + (f > 0 ? '1マークへ' : '2マークへ') + Math.abs(f) + 'm'; }
+  // 真上の画（top_view.js）：水に浮いた泡とブイの下流の筋。c は「1＝1m」の座標、V 見えている範囲、T 絵の時計 [s]
+  function top(c, V, T, f) {
+    if (!f || V.sc < 1.6) return; var S = 14, o = f * T, x0 = Math.floor((V.x0 - o) / S), x1 = Math.ceil((V.x0 + V.w - o) / S), y0 = Math.floor(V.y0 / S), y1 = Math.ceil((V.y0 + V.h) / S), i, j, d = Math.sign(f);
+    function hs(a, b) { var q = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return q - Math.floor(q); }
+    c.strokeStyle = 'rgba(225,244,250,.32)'; c.lineCap = 'round'; c.lineWidth = Math.max(0.16, 1.4 / V.sc); c.beginPath();
+    for (i = x0; i < x1; i++) for (j = y0; j < y1; j++) { var y = (j + hs(j, i)) * S; if (y < TOPW.T || y > TOPW.B) continue; var X = (i + hs(i, j)) * S + o, a = hs(i * 3, j * 5) - 0.5, l = 0.35 + 0.5 * hs(i, j * 7); c.moveTo(X - Math.cos(a) * l, y - Math.sin(a) * l); c.lineTo(X + Math.cos(a) * l, y + Math.sin(a) * l); } c.stroke();
+    [[CRS.M1, 1], [CRS.M2, 1], [{ x: CRS.BUOY_X, z: 0 }, 0.7]].forEach(function (q) { var m = q[0], r = q[1] * Math.max(1, 2.8 / V.sc); if (!TOPW.hit(V, m.x, m.z, 12)) return; [-1, 1].forEach(function (s) { var g = c.createLinearGradient(m.x, 0, m.x + d * 7 * r, 0); g.addColorStop(0, 'rgba(225,244,250,.7)'); g.addColorStop(1, 'rgba(225,244,250,0)'); c.strokeStyle = g; c.beginPath(); for (var k = 0; k <= 7; k += 0.5) c[k ? 'lineTo' : 'moveTo'](m.x + d * k * r, m.z + s * r * (0.95 + 0.09 * k + 0.08 * Math.sin((k * r - Math.abs(o)) * 1.8))); c.stroke(); }); }); c.lineCap = 'butt';
+  }
+  return { K: K, frame: frame, text: text, top: top };
 })();
 
 ;
@@ -6401,7 +6453,7 @@ var ENVUI = (function () {
     var c = world.opt.env, a = !c || !c.ws ? 0.6 : c.dir === 'tail' ? 0 : c.dir === 'head' ? Math.PI : c.dir === 'left' ? Math.PI / 2 : -Math.PI / 2;
     U.uWv.value.set(Math.cos(a), Math.sin(a), c ? c.wave / 100 : 0, c ? Math.max(0, Math.min(1, (c.ws - 4) / 4)) : 0); RAINV.set(c); SUNV.set(c, world.opt.sun);
   }
-  function text() { return ENV.text(world.opt.env); }
+  function text() { return ENV.text(world.opt.env) + FLOWV.text(world.opt.flow); }
   function show() { el('envTx').textContent = text(); pick(); }
   // 出走前の画面：風と波の欄をタップすると開き、その場で選べる。開いている間は、下の機力・選手の表をしまう
   var open = false;
@@ -6453,16 +6505,22 @@ var WINDI = (function () {
     for (i = 0; i < l.n; i++) { var y = (i - (l.n - 1) / 2) * 9 + (l.n === 1 ? 5 : 3); x.beginPath(); for (u = -20; u <= 20; u++) x[u === -20 ? 'moveTo' : 'lineTo'](u, y + am * Math.sin(u * 0.62)); x.stroke(); }
     if (c.ws && l.n) { x.fillStyle = l.col; x.beginPath(); x.moveTo(0, -18); x.lineTo(5, -11); x.lineTo(-5, -11); x.fill(); } x.restore(); hull();
   }
+  // 川の流れ：水の筋と、流れていく向きの矢印（向きは水が動いていく向き＝風と同じ数え方）
+  function flow(f, a) {
+    disc(); x.save(); clip(); x.rotate(a); x.strokeStyle = 'rgba(143,220,255,.55)'; x.lineWidth = 1.6; [-9, 9].forEach(function (p) { x.beginPath(); for (var u = -18; u <= 18; u++) x[u === -18 ? 'moveTo' : 'lineTo'](p + 1.4 * Math.sin(u * 0.45), u); x.stroke(); });
+    x.fillStyle = Math.abs(f) >= 0.6 ? '#ffd84a' : '#8fdcff'; x.beginPath(); x.moveTo(0, -18); x.lineTo(6.5, -9.5); x.lineTo(2.2, -9.5); x.lineTo(2.2, 16); x.lineTo(-2.2, 16); x.lineTo(-2.2, -9.5); x.lineTo(-6.5, -9.5); x.fill(); x.restore(); hull();
+  }
   function word(c, a) { if (!c.ws) return '無風'; var q = Math.cos(a); return q > 0.707 ? '追い風' : q < -0.707 ? '向かい風' : Math.sin(a) > 0 ? '左横風' : '右横風'; }
   function draw(dt) {
     acc += dt; if (acc < 1 / K.HZ) return; acc = 0;
-    var c = world.opt.env || ENV.cond(0, 'calm', 0), a = c.ws ? angle(c, world.me.S.psi) : 0, d = Math.min(3, window.devicePixelRatio || 1), W = K.R * 4 + 4, H = K.R * 2 + 14;
-    var k = [c.ws, c.wave, c.rain, Math.round(a * 60), d].join(); if (k === key) return; key = k;
+    var c = world.opt.env || ENV.cond(0, 'calm', 0), a = c.ws ? angle(c, world.me.S.psi) : 0, d = Math.min(3, window.devicePixelRatio || 1), f = world.opt.flow || 0, af = f ? angle({ dir: f > 0 ? 'tail' : 'head' }, world.me.S.psi) : 0, W = K.R * 4 + 4 + (f ? K.R * 2 + 4 : 0), H = K.R * 2 + 14;
+    var k = [c.ws, c.wave, c.rain, Math.round(a * 60), d, f, Math.round(af * 60)].join(); if (k === key) return; key = k;
     if (cv.width !== Math.round(W * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
     x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, W, H); x.textAlign = 'center'; x.font = '700 12px sans-serif';
     [[K.R, wind, c.ws ? '風' + c.ws + 'm' : '無風'], [K.R * 3 + 4, wave, '波' + c.wave + 'cm']].forEach(function (q) { x.save(); x.translate(q[0], K.R); q[1](c, a); x.restore(); x.fillStyle = '#fff'; x.fillText(q[2], q[0], K.R * 2 + 12); });
+    if (f) { x.save(); x.translate(K.R * 5 + 8, K.R); flow(f, af); x.restore(); x.fillStyle = '#fff'; x.fillText('流' + Math.abs(f) + 'm', K.R * 5 + 8, K.R * 2 + 12); }
     var r = c.rain ? ENV.RAIN[c.rain].n : ''; if (tx.textContent !== r) tx.textContent = r;
-    box.setAttribute('aria-label', word(c, a) + (c.ws ? ' ' + c.ws + 'm' : '') + '、波 ' + c.wave + 'cm' + (r ? '、' + r : ''));
+    box.setAttribute('aria-label', word(c, a) + (c.ws ? ' ' + c.ws + 'm' : '') + '、波 ' + c.wave + 'cm' + (f ? '、川の流れ ' + (Math.cos(af) > 0.5 ? '前へ' : Math.cos(af) < -0.5 ? '後ろへ' : Math.sin(af) > 0 ? '右へ' : '左へ') + ' 秒速' + Math.abs(f) + 'm' : '') + (r ? '、' + r : ''));
   }
   return { draw: draw, angle: angle, word: word };
 })();
@@ -6549,14 +6607,14 @@ var TOPW = (function () {
   }
   var pat = null, patKey = '';
   // q：画質（2 高・1 中・0 低）
-  function water(c, V, T, e, q) {
+  function water(c, V, T, e, q, fl) {
     var wave = e ? e.wave : 0, ws = e ? e.ws : 0, g = c.createLinearGradient(0, T0, 0, B), h = Math.min(1, wave / 10);
     g.addColorStop(0, '#05344a'); g.addColorStop(0.5, '#0a4862'); g.addColorStop(1, '#0f5670'); c.fillStyle = g; c.fillRect(V.x0 - 2, V.y0 - 2, V.w + 4, V.h + 4);
     if (patKey !== 'w' + wave) { patKey = 'w' + wave; pat = [tile(wave, true, 4711), tile(wave, false, 1234)].map(function (t) { var p = c.createPattern(t, 'repeat'); p.n = t.width; return p; }); }
-    var d = wind(e), a0 = Math.atan2(d[1], d[0]), cx = V.x0 + V.w / 2, cy = V.y0 + V.h / 2, r = Math.hypot(V.w, V.h) / 2 + 4, v1 = ws ? 0.9 + 0.18 * wave : 0.25;
+    var d = wind(e), a0 = Math.atan2(d[1], d[0]), cx = V.x0 + V.w / 2 - (fl || 0) * T, cy = V.y0 + V.h / 2, r = Math.hypot(V.w, V.h) / 2 + 4, v1 = ws ? 0.9 + 0.18 * wave : 0.25;
     if (V.sc > 1.6) for (var i = q > 0 ? 0 : 1; i < 2; i++) {   // 細かいさざ波・風波。全体を見るときは細かすぎて見えないので描かない
       var S = i ? 26 + wave * 2.4 : 9, a = a0 + (i ? 0 : 0.35), ca = Math.cos(a), sa = Math.sin(a), sh = (T * v1 * (i ? 1 : 0.7)) % S;
-      c.save(); c.translate(cx, cy); c.rotate(a); pat[i].setTransform(new DOMMatrix([S / pat[i].n, 0, 0, S / pat[i].n, sh - (cx * ca + cy * sa) % S, (cx * sa - cy * ca) % S]));
+      c.save(); c.translate(V.x0 + V.w / 2, cy); c.rotate(a); pat[i].setTransform(new DOMMatrix([S / pat[i].n, 0, 0, S / pat[i].n, sh - (cx * ca + cy * sa) % S, (cx * sa - cy * ca) % S]));
       c.globalAlpha = (i ? 1 : 0.8) * (ws || wave ? 1 : 0.5); c.fillStyle = pat[i]; c.fillRect(-r, -r, r * 2, r * 2); c.restore();
     }
     if (q > 1 && V.sc > 2.2) glint(c, V, T, h, a0);
@@ -6888,7 +6946,7 @@ var TOPV = (function () {
     v.draw = function (w, r, o) {
       o = o || {}; var dt = o.dt == null ? 1 / 60 : o.dt, f = o.focus || w.me, e = w.opt.env, bs = [w.me].concat(w.rivals), d; if (o.auto !== false) watch(dt); v.T += dt; camera(f.S, { dt: dt, band: o.band, up: o.up }); d = dp * v.sc;
       var m = v.V, A = d * m.ca, B = d * m.sa; c.setTransform(A, B, -B, A, dp * m.cx - A * m.px + B * m.py, dp * m.cy - B * m.px - A * m.py);
-      TOPW.water(c, v.V, v.T, e, v.q); lines(w, r, f, dt); TOPK.draw(c, v.V, w, v.q); TOPW.buoys(c, v.V, v.T); TOPW.shore(c, v.V); TOPW.clock(c, v.V, STG.clock(w)); TOPW.socks(c, v.V, v.T, e); guides(w, f);
+      TOPW.water(c, v.V, v.T, e, v.q, w.opt.flow); if (typeof FLOWV !== 'undefined') FLOWV.top(c, v.V, v.T, w.opt.flow); lines(w, r, f, dt); TOPK.draw(c, v.V, w, v.q); TOPW.buoys(c, v.V, v.T); TOPW.shore(c, v.V); TOPW.clock(c, v.V, STG.clock(w)); TOPW.socks(c, v.V, v.T, e); guides(w, f);
       RSC.tick(w).forEach(rescue);
       bs.forEach(function (b) { if (b !== f) boat(b, false); }); boat(f, true, o.sig);
       c.setTransform(dp, 0, 0, dp, 0, 0);
@@ -6973,7 +7031,7 @@ var RPV = (function () {
   // ---------- 記録 → 描く用の入れ物 ----------
   function world_() {
     B = D.bs.map(function (q) { return { fr: q.fr, co: q.co, S: {}, W: WK.make(), A: {}, auto: true, rt: null, ab: { stam: q.stam }, sk: q.stam == null ? null : { stam: 0 }, q: q }; });
-    w = { t: 0, go: true, sg: { t0: 0 }, opt: { env: D.env, wake: D.wake }, me: B[0], rivals: B.slice(1), ev: {} };
+    w = { t: 0, go: true, sg: { t0: 0 }, opt: { env: D.env, wake: D.wake, flow: D.flow || 0 }, me: B[0], rivals: B.slice(1), ev: {} };
     r = { w: w, laps: D.laps, t0: 0, es: B.map(function (b) { return { b: b, at: [], fin: null, dq: '', q: 0 }; }), order: [] };
   }
   // 入れ物を時刻 x の姿にする
@@ -7457,7 +7515,7 @@ function frame(now) {
   SHL.z = -0.26 - lean * 0.6; SHR.z = 0.26 - lean * 0.6;
   camera.rotation.set(-0.09 + VICT.pitch() + AT.hp + wf.p * 0.7, S.psi - Math.PI / 2 + look * 135 * D, (AT.hr) * (1 - Math.abs(look) * 0.6));
   if (window.__ext) { var e = window.__ext; _a.set(e[0], e[1], e[2]); _a.applyMatrix4(boat.matrixWorld); camera.position.copy(_a); _b.set(0, 0.3, 0).applyMatrix4(boat.matrixWorld); camera.lookAt(_b); } // 確認用：外から見る
-  venueDraw(); CLKV.frame(world); goalLine();
+  venueDraw(); FLOWV.frame(dt); CLKV.frame(world); goalLine();
   SUNV.frame(dt, R); CROWDV.frame(dt, now / 1000); RAINV.frame(dt, S, look * 135 * D, TOPUI.on());
   if (TOPUI.on()) TOPUI.draw(dt); else renderer.render(scene, camera);
   // 実際に進んでいる方向の印
@@ -7643,8 +7701,8 @@ var R3L = (function () {
   var css = document.createElement('style');
   css.textContent = '#gear,#panel,#envLine,#envPick,#tnBox,#enBox,#motTb,#res,#resOpen,#tabs button:not([data-t="tOp"]){display:none!important}#r3Info{font-weight:700;margin:8px 0}#r3Go{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;min-height:52px;padding:12px 28px;font:800 18px sans-serif;border:0;border-radius:12px;background:#ffd84a;color:#111}';
   // 右上：コース図と、その下のセミ・自動・真上を同じ幅（--mw）にそろえる。全画面のボタンは列の左、幅の狭い縦画面では風と波の枠の下（使える端末だけ）。名前は短く固定し、入り切りは色で見せる
-  // 左上：順位と周回の下に、風と波のアイコン（3D版の wind_icon.js）。真上の画でも、コース図の幅と並びは同じ
-  css.textContent += ':root{--mw:min(62vw,270px)}#mapWrap,body.topv #mapWrap{display:grid;grid-template-columns:auto var(--mw);grid-template-rows:auto auto;justify-items:end;align-items:start;gap:6px}#mapWrap .br{display:none}#mini{grid-column:2;grid-row:1;width:var(--mw);height:calc(var(--mw)/3)}#mapWrap>#fsBtn{grid-column:1;grid-row:2;min-height:44px}@media(orientation:portrait) and (max-width:480px){#mapWrap>#fsBtn{position:fixed;left:10px;top:calc(118px + env(safe-area-inset-top))}}' +
+  // 左上：順位と周回の下に、風と波のアイコン（3D版の wind_icon.js）。川の流れがある場は円が3つになるので、右上の列を細くする。真上の画でも、コース図の幅と並びは同じ
+  css.textContent += ':root{--mw:min(62vw,270px)}body.flow{--mw:min(62vw,270px,calc(100vw - 178px))}#mapWrap,body.topv #mapWrap{display:grid;grid-template-columns:auto var(--mw);grid-template-rows:auto auto;justify-items:end;align-items:start;gap:6px}#mapWrap .br{display:none}#mini{grid-column:2;grid-row:1;width:var(--mw);height:calc(var(--mw)/3)}#mapWrap>#fsBtn{grid-column:1;grid-row:2;min-height:44px}@media(orientation:portrait) and (max-width:480px){#mapWrap>#fsBtn{position:fixed;left:10px;top:calc(118px + env(safe-area-inset-top))}}' +
     '#r3Row{grid-column:2;grid-row:2;width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#r3Row button{min-width:0;min-height:44px;padding:4px 0;font-size:0}#r3Row button::after{font-size:15px;font-weight:700}#asBtn::after{content:"セミ"}#apBtn::after{content:"自動"}#topBtn::after{content:"真上"}body.topv #topBtn::after{content:"一人称"}' +
     '.tv-hud{padding-right:10px}.tv-r{flex-direction:row!important;width:var(--mw)}.tv-sock,.tv-mini{height:56px!important}.tv-sock{width:46px!important}.tv-mini{width:auto!important;flex:1;min-width:0}body.topv #mapWrap{top:calc(72px + env(safe-area-inset-top))!important}' +
     '@media(max-height:480px){#stRow{top:calc(10px + env(safe-area-inset-top));right:calc(56px + var(--mw))}}';
@@ -7681,7 +7739,7 @@ var R3L = (function () {
   function load(m) {
     if (cur) return; cur = m; var o = m.q.opt; put(m.q);
     wt = CRB.watch(race); sy = STY.watch(race);
-    var p = document.createElement('p'); p.id = 'r3Info'; p.textContent = m.label + '　' + o.meFr + '号艇　' + ENV.text(o.env); document.getElementById('stGo').prepend(p);
+    var p = document.createElement('p'); p.id = 'r3Info'; p.textContent = m.label + '　' + o.meFr + '号艇　' + ENV.text(o.env) + FLOWV.text(o.flow); document.getElementById('stGo').prepend(p);
     requestAnimationFrame(watch);
   }
   function done() { if (sent || !race.over) return; sent = true; var o = CRB.res(race, wt, cur.q.ids), s = STY.score(sy.m); if (s) o.sty = s; var v = cur.q.vic, me = cur.q.opt.meFr, win = !!v && o.order[0] === me && !o.flags[me], D = null, fx = null; try { D = MODE.replay(); fx = D ? RVW.facts(D) : null; } catch (e) { cur.rpe = String(e.message || e); } send({ r3: 'res', rpe: cur.rpe, key: cur.key, o: o, trk: track(), rp: D, fx: fx, more: win }); if (win) victory(v, o); }   // sty＝自分の走りの攻め具合（性格を動かす材料。自動運転を使ったら付けない）
@@ -7707,7 +7765,7 @@ var R3L = (function () {
     try { if (m.r3 === 'race' || m.r3 === 'drill') opts(m.set); if (m.r3 === 'race') load(m); if (m.r3 === 'replay') replay(m); } catch (x) { send({ r3: 'bad', key: m.key, e: String(x.message || x) }); throw x; }
     requestAnimationFrame(function () { requestAnimationFrame(function () { send({ r3: 'shown', key: m.key }); }); });   // 中身を描き終えた。親はここで準備の幕を外す
   });
-  addEventListener('load', function () { send({ r3: 'ready', v: '12/27 18:17', q: 'ba542c76' }); });   // drill.js まで読み終えてから知らせる
+  addEventListener('load', function () { send({ r3: 'ready', v: '12/27 18:45', q: '0e937a33' }); });   // drill.js まで読み終えてから知らせる
   return { put: put, send: send, stay: function () { return stay; } };
 })();
 
@@ -8091,6 +8149,6 @@ var DRL = (function () {
 // 3D版だけで開いたときのバージョン（139回目）。表記は、統合版の表紙と同じ「Ver. 月/日 時:分」。更新のたびに日時を書き換える（報告にも同じものを書く）
 // 統合版（R3L がある）では、表紙のほうに出るので何もしない
 (function () {
-  var VER = '12/27 17:59'; addEventListener('load', function () { if (typeof R3L !== 'undefined') return; ['stGo', 'panel'].forEach(function (id) { var e = document.createElement('div'); e.className = 'ver'; e.textContent = 'Ver. ' + VER; document.getElementById(id).appendChild(e); }); });
+  var VER = '12/27 18:43'; addEventListener('load', function () { if (typeof R3L !== 'undefined') return; ['stGo', 'panel'].forEach(function (id) { var e = document.createElement('div'); e.className = 'ver'; e.textContent = 'Ver. ' + VER; document.getElementById(id).appendChild(e); }); });
 })();
 

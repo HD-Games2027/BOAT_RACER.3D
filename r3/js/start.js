@@ -24,7 +24,7 @@ var STG = (function () {
   // 微速から全開にしたときの、1/120秒ごとの進んだ距離 X・速さ U の表（平水・まっすぐ。phys.js で1回だけ計算する）
   //  47回目：S（艇の状態）を渡すと、その艇の機力での表。微速は全艇同じ
   function table(S) {
-    if (S && S.eT != null) return tableE(S);
+    if (S && (S.eT != null || S.cX)) return tableE(S);
     if (S && S.mB && (S.mB !== 1 || S.mN !== 1 || S.tl)) return tableM(S);
     if (tb) return tb;
     var s = _PH.make(), i; for (i = 0; i < 120 * 12; i++) _PH.step(s, { thr: K.IDLE, delta: 0 }, DT);
@@ -32,7 +32,7 @@ var STG = (function () {
   }
   function str8(s) { return s.eT == null || !s.eZ ? 0 : Math.max(-0.0873, Math.min(0.0873, 1.6 * (Math.atan2(s.z, 40) - s.psi - Math.atan2(s.v, Math.max(1, s.u))) - 0.35 * s.r)); }   // keep と同じ当て舵
   function full(s) { // 微速の状態 s から全開
-    var X = [], U = [], x0 = s.x, T = { X: X, U: U, idle: s.u, s0: {} }, k; for (k in s) T.s0[k] = s[k];
+    var X = [], U = [], x0 = s.x, T = { X: X, U: U, idle: s.u, gnd: s.u + (s.cX || 0), s0: {} }, k; for (k in s) T.s0[k] = s[k];
     for (var i = 0; i < 120 * 22; i++) { X.push(s.x - x0); U.push(s.u); _PH.step(s, { thr: 1, delta: str8(s) }, DT); }
     return T;
   }
@@ -43,11 +43,11 @@ var STG = (function () {
   }
   // 60回目：風・波のある日の表（選手は風を見て起こしを合わせる）。風の息は入れない。横風のときは、コースを保つ当て舵をしながら走る
   function tableE(S) {
-    var key = ['e', (S.mB || 1).toFixed(4), (S.mN || 1).toFixed(4), (S.mW || 1).toFixed(3), S.eX, Math.abs(S.eZ), S.eH, S.eB, S.tl || 0].join('_'); if (tm[key]) return tm[key]; if (++tn > 60) { tm = {}; tn = 1; }
-    var s = _PH.make(), i; if (S.tl) s.tl = S.tl; s.mW = S.mW; s.eX = S.eX; s.eZ = Math.abs(S.eZ); s.eH = S.eH; s.eB = S.eB; s.eT = 0; s.eN = 1;
+    var key = ['e', (S.mB || 1).toFixed(4), (S.mN || 1).toFixed(4), (S.mW || 1).toFixed(3), S.eX, Math.abs(S.eZ), S.eH, S.eB, S.tl || 0, S.cX || 0].join('_'); if (tm[key]) return tm[key]; if (++tn > 60) { tm = {}; tn = 1; }
+    var s = _PH.make(), i; if (S.tl) s.tl = S.tl; if (S.cX) s.cX = S.cX; if (S.mW) s.mW = S.mW; if (S.eT != null) { s.eX = S.eX; s.eZ = Math.abs(S.eZ); s.eH = S.eH; s.eB = S.eB; s.eT = 0; s.eN = 1; }
     for (i = 0; i < 120 * 12; i++) _PH.step(s, { thr: K.IDLE, delta: str8(s) }, DT); s.x = 0; s.mB = S.mB; s.mN = S.mN; return tm[key] = full(s);
   }
-  function eS(S) { return S && S.eT != null ? S : undefined; }   // 風・波がなければ、これまでどおり平均の艇の表を使う所
+  function eS(S) { return S && (S.eT != null || S.cX) ? S : undefined; }   // 風・波がなければ、これまでどおり平均の艇の表を使う所
   function find(a, v) { var lo = 0, hi = a.length - 1; while (lo < hi) { var m = (lo + hi) >> 1; if (a[m] >= v) hi = m; else lo = m + 1; } return lo; } // v 以上になる最初の番号
   function at(a, f) { var i = Math.max(0, Math.min(a.length - 2, Math.floor(f))); return a[i] + (a[i + 1] - a[i]) * (f - i); }
   // 速さ u から全開で d m 進むのにかかる時間 [s]
@@ -63,7 +63,7 @@ var STG = (function () {
   function togo(S) { var t = _C.V.tilt; if (!t) return _C.LINE_X - bowX(S); var a = Math.atan(S.hs || 0); return (_C.lineX(S.z) - S.x) / (Math.cos(a) + t * Math.sin(a)) - (_PH.P.hullC + 1.5) * Math.cos(S.psi - a); }                          // 切っ先からラインまで [m]
   function clock(w) { return w.sg && w.sg.t0 != null ? w.t - w.sg.t0 : null; } // 大時計の秒（0秒前は負）。動いていなければ null
   // 今の距離 d・速さ u で流れ続けるとき、起こせば ST が aim になる時刻（大時計の秒）。t＝今の大時計の秒
-  function tapAt(t, d, aim, S) { var ui = table(eS(S)).idle; for (var q = t; q < 0; q += 0.02) if (q + need(ui, d - ui * (q - t), S) >= aim) return q; return 0; }
+  function tapAt(t, d, aim, S) { var T = table(eS(S)), ui = T.idle, ug = T.gnd; for (var q = t; q < 0; q += 0.02) if (q + need(ui, d - ug * (q - t), S) >= aim) return q; return 0; }
   function rnd(seed) { return seed == null ? Math.random() : (rq ? rq('./util.js') : UTL).rnd(seed); }
   function aimOf(pers, seed) { // 正規分布（Box–Muller）
     var a = Math.max(1e-9, rnd(seed)), b = rnd(seed == null ? null : seed + 0.37), z = Math.sqrt(-2 * Math.log(a)) * Math.cos(2 * Math.PI * b);
@@ -73,11 +73,11 @@ var STG = (function () {
   // 48回目：能力があれば、2D版と同じ決め方（平均はスタート能力・ばらつきは性格・まれにフライング）
   function aimAb(ab, pers, seed) { function r(k) { return rnd(seed == null ? null : seed * 1.37 + k); } return _SK.aim(ab, pers, r(0.11), r(0.53), r(0.79)); }
   function put(w, b, pers) {
-    var S = b.S, ui = table(eS(S)).idle, run = runOf(b.co, b.sl);
-    S.x = _C.LINE_X - run - ui * Math.max(0, K.LEAD - need(ui, run, eS(S))) - (_PH.P.hullC + 1.5); S.z = _C.lineZ(b.co); S.psi = 0; tilt(b); S.u = ui; S.thr = K.IDLE;
+    var S = b.S, ui = table(eS(S)).idle, ug = table(eS(S)).gnd, run = runOf(b.co, b.sl);
+    S.x = _C.LINE_X - run - ug * Math.max(0, K.LEAD - need(ui, run, eS(S))) - (_PH.P.hullC + 1.5); S.z = _C.lineZ(b.co); S.psi = 0; tilt(b); S.u = ui; S.thr = K.IDLE;
     b.sg = { z0: _C.lineZ(b.co), ovT: null, aim: (b.ab ? aimAb.bind(null, b.ab) : aimOf)(pers, w.opt.seed == null ? null : w.opt.seed * 7.13 + b.fr * 1.71), oko: null, over: false, free: false };
     // 60回目：風の読み違い。風で変わる助走の時間を、選手が割合 WE0−WE1×スタート能力（標準偏差）だけ読み違える。読み違いだけではフライングしない（WEM まで）
-    if (S.eT != null) { var sd = w.opt.seed == null ? null : w.opt.seed * 3.71 + b.fr * 2.93, a1 = Math.max(1e-9, rnd(sd)), z1 = Math.sqrt(-2 * Math.log(a1)) * Math.cos(2 * Math.PI * rnd(sd == null ? null : sd + 0.41)), er = z1 * (K.WE0 - K.WE1 * (b.ab ? b.ab.start : 80) / 100) * Math.abs(need(ui, run, S) - need(table().idle, run)); if (b.sg.aim > K.WEM) b.sg.aim = Math.max(K.WEM, b.sg.aim + er); }
+    if (S.eT != null || S.cX) { var sd = w.opt.seed == null ? null : w.opt.seed * 3.71 + b.fr * 2.93, a1 = Math.max(1e-9, rnd(sd)), z1 = Math.sqrt(-2 * Math.log(a1)) * Math.cos(2 * Math.PI * rnd(sd == null ? null : sd + 0.41)), er = z1 * (K.WE0 - K.WE1 * (b.ab ? b.ab.start : 80) / 100) * Math.abs(need(ui, run, S) - need(table().idle, run)); if (b.sg.aim > K.WEM) b.sg.aim = Math.max(K.WEM, b.sg.aim + er); }
     hold(b);
   }
   // 振りのあるコース：助走の向き S.hs を決め（course.js の headOf）、ラインまでの道のりを変えずに、その線の上へ置き直す（S.z＝ラインを越えるときの z）
@@ -90,7 +90,7 @@ var STG = (function () {
   //  足りない秒数だけ全艇を微速で流れる分うしろへ下げ、大時計も同じだけ戻す（起こす位置・助走・STは変わらない）
   function wait(w) {
     var t = clock(w), bs = [w.me].concat(w.rivals), ex = K.SKIP - (Math.min.apply(null, bs.map(function (b) { return tapAt(t, togo(b.S), b.sg.aim, b.S); })) - t);
-    if (ex > 0) { bs.forEach(function (b) { var dx = table(eS(b.S)).idle * ex, t = b.S.hs || 0; if (t) { dx /= Math.sqrt(1 + t * t); b.S.z += t * dx; } b.S.x -= dx; }); w.sg.t0 += ex; }
+    if (ex > 0) { bs.forEach(function (b) { var dx = table(eS(b.S)).gnd * ex, t = b.S.hs || 0; if (t) { dx /= Math.sqrt(1 + t * t); b.S.z += t * dx; } b.S.x -= dx; }); w.sg.t0 += ex; }
   }
   // ラインを越えるまでのレバー。thr＝自分の入力か自動運転が出したレバー
   function lever(w, b, thr) {

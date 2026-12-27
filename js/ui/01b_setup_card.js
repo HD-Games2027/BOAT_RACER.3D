@@ -137,7 +137,7 @@ function buildCard() {
   const v = VN.race(SC.at);
   $('#cond').innerHTML = [
     ...(v ? [['レース場', `${v.name}<small>　${v.time}発走</small>`]] : []),
-    ['天候', c.weather], ['風', c.ws ? `${dirLbl[c.dir]} ${c.ws}m` : '無風'], ['波高', `${c.wave}cm`], ...(c.stab ? [['安定板', '使用']] : []),
+    ['天候', c.weather], ['風', c.ws ? `${dirLbl[c.dir]} ${c.ws}m` : '無風'], ['波高', `${c.wave}cm`], ...(v && v.flow ? [['流れ', `${v.flow > 0 ? '1' : '2'}マークへ ${Math.abs(v.flow)}m`]] : []), ...(c.stab ? [['安定板', '使用']] : []),
   ].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
   // 2026-12-03：能力はあなただけ表示。モーターは型だけ（数値は出さない）。調整で上下したら▲▼
   const madj = b => { const a = ['burst', 'start', 'power'].reduce((t, k) => t + (b.eff[k] - b.motor[k]), 0); return a >= 0.5 ? '<i class="up">▲</i>' : a <= -0.5 ? '<i class="dn">▼</i>' : ''; };

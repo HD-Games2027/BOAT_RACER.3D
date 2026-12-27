@@ -1,7 +1,7 @@
 // ===== リプレイの記録（RPR）：1レースの全艇の動きを、0.1秒ごとに残す =====
 // 画面に依存しない単独のモジュール（node でも動く）。走りには手を出さず、読むだけ。乱数も使わない
 // 使い方： race.onTick = RPR.watch(race).tick; レースのあと data() が、再生（replay.js）と振り返り（review.js）の材料になる
-//  data() ＝ { v, dt, n コマ数, t0 最初のコマの大時計の秒, me 自分の枠, laps, env, wake, venue, bs 艇（枠番・コース・ST・ゴール・失格・動き f）, hits, marks, fouls }
+//  data() ＝ { v, dt, n コマ数, t0 最初のコマの大時計の秒, me 自分の枠, laps, env, wake, venue, flow 川の流れ, bs 艇（枠番・コース・ST・ゴール・失格・動き f）, hits, marks, fouls }
 //  時刻はどれも大時計の秒（0＝スタート）。そのまま postMessage で渡せる形（関数を持たない）
 var RPR = (function () {
   var rq = typeof module !== 'undefined' && typeof require !== 'undefined' ? require : null, _R = rq ? rq('./race.js') : RACE;
@@ -22,7 +22,7 @@ var RPR = (function () {
     }
     function data() {
       if (!buf[0].length) return null; var z = w.sg.t0, at = function (t) { return t == null ? null : t - z; };
-      return { v: 1, dt: K.DT, n: buf[0].length / NF, t0: t0, me: w.me.fr, laps: r.laps, env: w.opt.env, wake: !!w.opt.wake, venue: w.opt.venue || null,
+      return { v: 1, dt: K.DT, n: buf[0].length / NF, t0: t0, me: w.me.fr, laps: r.laps, env: w.opt.env, wake: !!w.opt.wake, venue: w.opt.venue || null, flow: w.opt.flow || 0,
         bs: r.es.map(function (e, i) { return { fr: e.b.fr, co: e.b.co, st: _R.stOf(r, e), oko: e.b.sg ? e.b.sg.oko : null, at: e.at.map(at), fin: at(e.fin), dq: e.dq, rs: e.rs || '', out: at(e.wd), cap: at(e.capT), stam: e.b.ab ? e.b.ab.stam : null, f: new Float32Array(buf[i]) }; }),
         hits: r.hits.map(function (h) { return { t: at(h.t), a: h.a, b: h.b, J: h.J }; }), marks: r.marks.map(function (h) { return { t: at(h.t), a: h.a }; }), fouls: r.fouls.map(function (f) { return { t: at(f.t), a: f.a, b: f.b, k: f.k, ov: !!f.ov }; }) };
     }

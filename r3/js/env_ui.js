@@ -17,7 +17,7 @@ var ENVUI = (function () {
     var c = world.opt.env, a = !c || !c.ws ? 0.6 : c.dir === 'tail' ? 0 : c.dir === 'head' ? Math.PI : c.dir === 'left' ? Math.PI / 2 : -Math.PI / 2;
     U.uWv.value.set(Math.cos(a), Math.sin(a), c ? c.wave / 100 : 0, c ? Math.max(0, Math.min(1, (c.ws - 4) / 4)) : 0); RAINV.set(c); SUNV.set(c, world.opt.sun);
   }
-  function text() { return ENV.text(world.opt.env); }
+  function text() { return ENV.text(world.opt.env) + FLOWV.text(world.opt.flow); }
   function show() { el('envTx').textContent = text(); pick(); }
   // 出走前の画面：風と波の欄をタップすると開き、その場で選べる。開いている間は、下の機力・選手の表をしまう
   var open = false;

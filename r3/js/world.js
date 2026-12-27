@@ -41,7 +41,7 @@ var WLD = (function () {
     
     // 62回目：チルトとペラ。w.tuneOf（画面）か opt.tune（枠番の順の配列 {tilt, prop}）から。どちらもなければ −0.5°・バランス
     var q = (w.tuneOf ? w.tuneOf(b) : w.opt.tune && w.opt.tune[b.fr - 1]) || { tilt: _TN.K.BASE, prop: 'bal' }; b.tn = { tilt: _TN.limit(q.tilt, w.opt.env), prop: q.prop };
-    var S = b.S = _TN.fit(_MO.fit(_PH.make(), _TN.prop(_SK.tune(b.mo, b.ab, t), b.ab, q.prop)), b.tn.tilt); _SK.fit(b, t); _TC.fit(b, t); b.s1 = b.rt = b.tl = b.tlK = null; _EV.apply(S, w.opt.env, w.t); return S;
+    var S = b.S = _TN.fit(_MO.fit(_PH.make(), _TN.prop(_SK.tune(b.mo, b.ab, t), b.ab, q.prop)), b.tn.tilt); _SK.fit(b, t); _TC.fit(b, t); b.s1 = b.rt = b.tl = b.tlK = null; _EV.apply(S, w.opt.env, w.t); if (w.opt.flow) S.cX = w.opt.flow; return S;
   }
   function newBoat(w, i, fr) {
     var b = { i: i, fr: fr, co: fr, mo: null, ab: null, sk: null, S: null, A: null, W: _WK.make(), wall: { side: 1 }, auto: i >= 0, out: { th: 0, r: 0 }, cr: null };
@@ -148,9 +148,11 @@ var WLD = (function () {
       else { if (ev.hitT <= 0) { ev.hitN++; ev.hitJ = 0; } ev.hitJ = Math.max(ev.hitJ, J); ev.hitT = 0.8; ev.jRow += J; ev.who = fb; }
     }
   }
+  // 川の流れ：引き波も水ごと運ばれる
+  function drift(w, dx) { [w.me].concat(w.rivals).forEach(function (b) { for (var P = b.W.pts, i = 0; i < P.length; i++) P[i].x += dx; }); }
   function step(w, h) {
     h = h || H; var o = w.opt, ev = w.ev, i;
-    ev.hitT -= h; ev.mkT -= h; gather(w);
+    ev.hitT -= h; ev.mkT -= h; gather(w); if (o.flow && w.go) drift(w, o.flow * h);
     if (o.wake && (w.t - w.wmap.t >= _WM.C.RATE || w.t < w.wmap.t)) _WM.build(w.wmap, w._src, w.t, _PL.K.ON ? w._all : null, NEAR); // 引き波マップは0.1秒ごとに作り直す
     if (!w.go && !w.sg && (w.me.auto || w.inp.thr > 0.01)) start(w); // 自分がスタートしたら相手も走り始める
     if (w.sg && !w.go) { w.t += h; return; } // 待機位置で、大時計が動くのを待っている
