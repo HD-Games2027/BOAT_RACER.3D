@@ -9,11 +9,14 @@ scene.background = SKY;
 scene.fog = new THREE.Fog(FOG, 120, 650);
 // 水面の色で共通に使う値（雨のとき rain_draw.js が変える）。SEA：かすみの始まり・終わり [m]、日の照り返し 0〜1、雨粒の輪の多さ 0〜1。SEASKY：水面に映る空の色
 var SEA = new THREE.Vector4(scene.fog.near, scene.fog.far, 1, 0), SEASKY = new THREE.Color(0xcfe4f0);
+// スタンドの日陰（126回目。値は sun_draw.js が入れる）：水面の点から太陽の方へ線を引き、スタンドの屋根の前の縁より下を通るなら日陰。STS：太陽の向き（スタンドから見た x・高さ・奥）と、日陰があるか。STP：スタンドの位置 x・z と向きの cos・sin。SHADE_GL は sun_draw.js の shade() と同じ式
+var STS = new THREE.Vector4(0, 1, 0, 0), STP = new THREE.Vector4(0, 0, 1, 0), ROOF = { y: 19.6, z: 75, x: 215 };
+var SHADE_GL = 'uniform vec4 uSts,uStp; float shade(vec3 w){if(uSts.w<0.5)return 0.0;vec2 q=w.xz-uStp.xy;vec2 l=vec2(q.x*uStp.z-q.y*uStp.w,q.x*uStp.w+q.y*uStp.z);float t=(' + ROOF.z.toFixed(1) + '-l.y)/uSts.z;if(t<0.0)return 1.0;float b=0.3+t*0.006,x=l.x+t*uSts.x;return (1.0-smoothstep(' + ROOF.y.toFixed(1) + '-b,' + ROOF.y.toFixed(1) + '+b,w.y+t*uSts.y))*(1.0-smoothstep(' + ROOF.x.toFixed(1) + '-b,' + ROOF.x.toFixed(1) + '+b,abs(x)));}';
 var camera = new THREE.PerspectiveCamera(70, 1, 0.05, 1500);
 camera.rotation.order = 'YXZ';
-var skyLight = new THREE.HemisphereLight(0xdbeeff, 0x2f4a55, 0.85); scene.add(skyLight);
-var sun = new THREE.DirectionalLight(0xfff4e0, 0.9);
-var SUN = new THREE.Vector3(-0.45, 0.62, 0.64).normalize();
+var skyLight = new THREE.HemisphereLight(0xdbeeff, 0x2f4a55, 0.64); scene.add(skyLight);
+var sun = new THREE.DirectionalLight(0xfff0d8, 0.96);
+var SUN = new THREE.Vector3(-0.45, 0.62, 0.64).normalize();   // 太陽の方向（初期値は高さ約38°。場の方位・日付・時刻を渡すと sun_draw.js が計算して入れる）。空の太陽・影・水面の照り返し・物の明るい側は、全部これを使う
 sun.position.copy(SUN).multiplyScalar(100); scene.add(sun);
 
 // ---------- 画質 ----------
@@ -28,14 +31,14 @@ function applyQ(q) {
 
 // ---------- 水面 ----------
 var water, waterMat = new THREE.ShaderMaterial({
-  uniforms: { uT: { value: 0 }, uSun: { value: SUN }, uFog: { value: FOG }, uSky: { value: SEASKY }, uSea: { value: SEA }, uDeep: { value: new THREE.Color(0x1d4d5e) }, uShal: { value: new THREE.Color(0x3b7d86) }, uWv: { value: new THREE.Vector4(1, 0, 0, 0) } },   // uWv：風波の進む向き x・z、波高 [m]、白波の量（60回目。env_ui.js）
+  uniforms: { uT: { value: 0 }, uSun: { value: SUN }, uSunC: { value: sun.color }, uFog: { value: FOG }, uSky: { value: SEASKY }, uSea: { value: SEA }, uSts: { value: STS }, uStp: { value: STP }, uDeep: { value: new THREE.Color(0x1d4d5e) }, uShal: { value: new THREE.Color(0x3b7d86) }, uWv: { value: new THREE.Vector4(1, 0, 0, 0) } },   // uWv：風波の進む向き x・z、波高 [m]、白波の量（60回目。env_ui.js）
   vertexShader: [
     'uniform float uT; varying vec3 vW;',
     'float h(vec2 p){return 0.05*sin(dot(p,vec2(0.21,0.13))+uT*1.3)+0.035*sin(dot(p,vec2(-0.17,0.29))+uT*1.7)+0.02*sin(dot(p,vec2(0.43,-0.37))+uT*2.3);}',
     'void main(){vec4 w=modelMatrix*vec4(position,1.0);w.y+=h(w.xz);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}'
   ].join('\n'),
   fragmentShader: [
-    'uniform float uT; uniform vec3 uSun,uFog,uSky,uDeep,uShal; uniform vec4 uWv,uSea; varying vec3 vW;',
+    'uniform float uT; uniform vec3 uSun,uSunC,uFog,uSky,uDeep,uShal; uniform vec4 uWv,uSea; varying vec3 vW;', SHADE_GL,
     'float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);vec4 k=vec4(0.0,1.0,57.0,58.0)+dot(i,vec2(1.0,57.0));k=fract(sin(k)*43758.5453);return mix(mix(k.x,k.y,f.x),mix(k.z,k.w,f.x),f.y);}',
     'vec2 g(vec2 p,vec2 k,float a,float s){float t=dot(p,k)+uT*s;return a*k*cos(t);}',
     // 雨粒の輪：升目ごとに1つ、ずらした時刻に広がって消える（uSea.w＝輪が出る升目の割合）
@@ -48,9 +51,10 @@ var water, waterMat = new THREE.ShaderMaterial({
     'vec2 c=vec2(dot(p,e)-uT*1.6,dot(p,q));cap=uWv.w*smoothstep(0.74-0.12*uWv.w,0.90,0.65*nz(c*vec2(1.5,0.5))+0.35*nz(c*vec2(4.7,1.9)))*smoothstep(0.35,0.65,nz(c*0.16+7.0))*(1.0-smoothstep(60.0,260.0,dist));}',
     'if(uSea.w>0.001&&dist<30.0){float k=0.9*(1.0-smoothstep(8.0,30.0,dist));d+=k*(drop(p*2.6,0.0)+drop(p*4.1+3.7,1.7));}',
     'vec3 n=normalize(vec3(-d.x,1.0,-d.y));',
-    'float fr=pow(1.0-max(dot(n,v),0.0),4.0);fr=mix(0.04,1.0,fr);',
-    'vec3 base=mix(uDeep,uShal,0.5+0.5*n.x);vec3 col=mix(base,uSky,fr*0.85);',
-    'vec3 r=reflect(-v,n);float sp=pow(max(dot(r,uSun),0.0),120.0)*1.4*uSea.z;col+=vec3(1.0,0.97,0.9)*sp;col=mix(col,vec3(0.93,0.97,0.98),cap*0.8);',
+    'float shd=shade(vW),lit=uSea.z*(1.0-shd);float fr=pow(1.0-max(dot(n,v),0.0),4.0);fr=mix(0.04,1.0,fr);',
+    'vec3 base=mix(uDeep,uShal,0.5+0.5*n.x)*(1.0-0.42*shd);vec3 col=mix(base,uSky*(1.0-0.22*shd),fr*0.85);',
+    // 日の照り返し：波の傾きがちょうど太陽を映す向きになる割合（gl。傾きのばらつきは風波が高いほど大きい＝光の帯が広がる）と、その中で点々と光るきらめき、太陽のまわりの明るい空の映りこみ
+    'vec3 r=reflect(-v,n);float rs=max(dot(r,uSun),0.0),sp=pow(rs,120.0)*0.8;if(lit>0.001){vec3 H=normalize(v+uSun);vec2 e2=H.xz/H.y+d;float s2=0.006+0.0052*uWv.z*90.0,gl=exp(-dot(e2,e2)/(2.0*s2))*(0.35+0.65*fr);sp+=pow(rs,7.0)*0.07;if(gl>0.004){float k=exp2(floor(log2(90.0/max(dist,2.0))))*3.0;vec2 c=floor(p*k);float h1=fract(sin(dot(c,vec2(12.99,78.23)))*43758.55),tw=fract(h1*7.3+uT*(1.5+2.0*h1));vec2 fc=fract(p*k)-0.5;sp+=gl*(0.32+6.0*step(0.80,h1)*(1.0-smoothstep(0.0,0.45,length(fc)))*exp(-tw*7.0));}}col+=uSunC*min(sp,1.6)*lit;col=mix(col,vec3(0.93,0.97,0.98),cap*0.8);',
     'float f=smoothstep(uSea.x,uSea.y,dist);gl_FragColor=vec4(mix(col,uFog,f),1.0);}'
   ].join('\n')
 });

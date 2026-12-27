@@ -22,14 +22,16 @@ var ENV = (function () {
   var RAIN = [{ n: 'なし', mm: 0 }, { n: '小雨', mm: 2 }, { n: '雨', mm: 8 }, { n: '強い雨', mm: 25 }, { n: '激しい雨', mm: 45 }];
   // 雨の抽選：雨の日の割合は2D版の天候と同じ（風5m以上は1/3、ほかは1/4）。雨の日の強さは 小雨50・雨30・強い雨15・激しい雨5%（仮）
   function drawRain(rnd, ws) { if (rnd() >= (ws >= 5 ? 1 / 3 : 1 / 4)) return 0; var r = rnd(); return r < 0.5 ? 1 : r < 0.8 ? 2 : r < 0.95 ? 3 : 4; }
+  // 曇り（126回目）：2D版の天候と同じく、雨でない日は、風5m以上なら曇り、ほかは1/3が曇り。見え方だけに使う（sun_draw.js・rain_draw.js）
+  function drawCloud(rnd, ws) { var r = rnd(); return ws >= 5 || r < 1 / 3 ? 1 : 0; }
   var DIR = { calm: '無風', tail: '追い風', head: '向かい風', left: '左横風', right: '右横風' };
-  function cond(ws, dir, wave, rain) { ws = Math.max(0, ws); if (!ws) dir = 'calm'; wave = Math.max(0, wave); return { ws: dir === 'calm' ? 0 : ws, dir: dir, wave: wave, rain: rain || 0, ph: 0, stab: ws >= K.SWS || wave >= K.SWH }; }
+  function cond(ws, dir, wave, rain) { ws = Math.max(0, ws); if (!ws) dir = 'calm'; wave = Math.max(0, wave); return { ws: dir === 'calm' ? 0 : ws, dir: dir, wave: wave, rain: rain || 0, cloud: 0, ph: 0, stab: ws >= K.SWS || wave >= K.SWH }; }
   // 風速から見込む波高 [cm]（乱数 r 0〜1 で −1〜+2cm）
   function waveOf(ws, r) { return Math.max(0, Math.round(ws * 1.1 + r * 3 - 1)); }
   // 抽選：0〜5mが90%（等確率）、6m 5%・7m 3%・8m 2%。向きは 追い風・向かい風 各1/3、左・右の横風 各1/6
   function draw(rnd) {
     var r = rnd(), ws = r < 0.9 ? Math.floor(r / 0.9 * 6) : r < 0.95 ? 6 : r < 0.98 ? 7 : 8, d = ['tail', 'head', 'head', 'tail', 'left', 'right'][Math.min(5, Math.floor(rnd() * 6))];
-    var c = cond(ws, d, waveOf(ws, rnd())); c.ph = rnd() * 100; c.rain = drawRain(rnd, ws); return c;
+    var c = cond(ws, d, waveOf(ws, rnd())); c.ph = rnd() * 100; c.rain = drawRain(rnd, ws); c.cloud = c.rain ? 0 : drawCloud(rnd, ws); return c;
   }
   function apply(S, c, t) {
     if (!c || !c.ws && !c.wave) return S; var sc = c.stab ? K.SC : 1;
@@ -50,7 +52,7 @@ var ENV = (function () {
     var a = 1.9 * s.x + 1.3 * s.z, b = 0.83 * s.x - 1.7 * s.z; o.mx += K.WM * s.eH * pl * (0.6 * Math.sin(a * 0.5 + 2.1 * t) + 0.4 * Math.sin(b * 0.7 + 3.3 * t));
     return o;
   }
-  function text(c) { return !c ? '無風・波なし' : (c.ws ? DIR[c.dir] + ' ' + c.ws + 'm' : '無風') + (c.ws || c.wave ? '・波 ' + c.wave + 'cm' : '・波なし') + (c.rain ? '・' + RAIN[c.rain].n : '') + (c.stab ? '・安定板' : ''); }
-  return { K: K, DIR: DIR, RAIN: RAIN, drawRain: drawRain, cond: cond, waveOf: waveOf, draw: draw, apply: apply, grip: grip, force: force, text: text };
+  function text(c) { return !c ? '無風・波なし' : (c.ws ? DIR[c.dir] + ' ' + c.ws + 'm' : '無風') + (c.ws || c.wave ? '・波 ' + c.wave + 'cm' : '・波なし') + (c.rain ? '・' + RAIN[c.rain].n : c.cloud ? '・曇り' : '') + (c.stab ? '・安定板' : ''); }
+  return { K: K, DIR: DIR, RAIN: RAIN, drawRain: drawRain, drawCloud: drawCloud, cond: cond, waveOf: waveOf, draw: draw, apply: apply, grip: grip, force: force, text: text };
 })();
 if (typeof module !== 'undefined') module.exports = ENV;

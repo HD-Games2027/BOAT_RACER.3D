@@ -21,14 +21,14 @@ var RAINV = (function () {
   function smooth(d) { return UTL.smooth((d - NEAR) / (FAR - NEAR)); }
   // c＝世界の条件（ENV.cond）。雨なしなら、前とまったく同じ見た目
   function set(c) {
-    lv = c && c.rain || 0; R = ENV.RAIN[lv].mm; var L = 4.1 * Math.pow(R || 1, -0.21), sig = R ? 0.16 * Math.pow(R, 0.74) / 1000 : 0, k = lv ? 0.35 + 0.65 * Math.pow(R / 45, 0.5) : 0;
+    lv = c && c.rain || 0; var cl = !lv && !!(c && c.cloud); R = ENV.RAIN[lv].mm; var L = 4.1 * Math.pow(R || 1, -0.21), sig = R ? 0.16 * Math.pow(R, 0.74) / 1000 : 0, k = lv ? 0.35 + 0.65 * Math.pow(R / 45, 0.5) : cl ? 0.28 : 0;   // 曇りは小雨より少し明るい灰色
     D50 = 3.67 / L; fall = 9.65 - 10.3 * Math.exp(-0.6 * D50); nDrop = R ? 8000 / L * Math.exp(-L) : 0; nVis = R ? 8000 / L * Math.exp(-L * K.DV) : 0;
     wind.x = !c ? 0 : c.dir === 'tail' ? c.ws : c.dir === 'head' ? -c.ws : 0; wind.z = !c ? 0 : c.dir === 'left' ? c.ws : c.dir === 'right' ? -c.ws : 0;
     // かすみ：ふだんの見え方 × exp(−σ·距離) を、始まり・終わりの2つの距離で表す（残りが8割・2割になる所で合わせる）
     var a = 0, b = 0, d; for (d = 5; d < 1200 && !b; d += 1) { var T = (1 - smooth(d)) * Math.exp(-sig * d); if (!a && T < 0.8) a = d; if (T < 0.2) b = d; }
     var w = (b - a) / 0.426, n = a - 0.287 * w; SEA.x = scene.fog.near = lv ? n : NEAR; SEA.y = scene.fog.far = lv ? n + w : FAR;   // smoothstep が 0.2・0.8 になるのは 0.287・0.713
-    SEA.z = lv ? 0 : 1; SEA.w = lv ? Math.min(1, 0.12 + 0.88 * R / 45) : 0;
-    SKY.copy(SKY0).lerp(SK1, k); FOG.copy(FOG0).lerp(FG1, k); scene.fog.color.copy(FOG); SEASKY.copy(SEA0).lerp(FG1, k); sun.intensity = SUN0 * (lv ? 0.35 * (1 - 0.6 * k) : 1); skyLight.intensity = AMB0 * (1 - 0.12 * k);
+    SEA.z = lv || cl ? 0 : 1; SEA.w = lv ? Math.min(1, 0.12 + 0.88 * R / 45) : 0;
+    SKY.copy(SKY0).lerp(SK1, k); FOG.copy(FOG0).lerp(FG1, k); scene.fog.color.copy(FOG); SEASKY.copy(SEA0).lerp(FG1, k); sun.intensity = lv || cl ? 0.315 * (1 - 0.6 * k) : SUN0; skyLight.intensity = lv || cl ? 0.85 * (1 - 0.12 * k) : AMB0;
     if (lv && !fallM) makeFall(); if (fallM) { fallM.visible = !!lv; nFall = Math.min(K.MAX, nDrop * K.BOX[0] * K.BOX[1] * K.BOX[2] * K.SHOW); }
     cv.hidden = !lv; if (!lv) V.length = 0;
   }
