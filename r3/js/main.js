@@ -5,7 +5,7 @@ var last = performance.now(), acc = 0, inThr = 0, trailT = 0;
 var headV = new THREE.Vector3(), velP = new THREE.Vector3();
 function frame(now) {
   var dt = Math.min(0.1, (now - last) / 1000); last = now;
-  if (RLOGV.isOpen()) { requestAnimationFrame(frame); return; } // レースログを開いている間は走りも描画も止める（シミュレーションに力を回す）
+  if (PAUSE.frame() || RLOGV.isOpen()) { requestAnimationFrame(frame); return; } // レースログを開いている間は走りも描画も止める（シミュレーションに力を回す）
   if (RPV.on()) { RPV.frame(dt); requestAnimationFrame(frame); return; }     // 俯瞰リプレイの間も同じ
   // 入力
   stickRelax(dt);

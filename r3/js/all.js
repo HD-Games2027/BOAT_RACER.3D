@@ -5438,7 +5438,7 @@ function stkDown(e, out) {
 stick.addEventListener('pointerdown', function (e) { stkDown(e, false); });
 // スティックの外で触れたとき（ページ全体で先に受ける）：続き、またはすぐ外側ならスティックの操作にする。それ以外は場所だけ記録する
 document.addEventListener('pointerdown', function (e) {
-  if (stick.contains(e.target)) return;
+  if (stick.contains(e.target) || PAUSE.on()) return;   // 一時停止中は、レバーの操作にしない
   var b = stick.getBoundingClientRect(), u = STK.up, again = u && performance.now() - u.t < STK.RE_T * 1000 && Math.hypot(e.clientX - u.x, e.clientY - u.y) < STK.RE_D;
   var btn = e.target.closest && e.target.closest('button,input,select,textarea,a,label,.pan,#rlog'), near = e.clientX > b.left - STK.PAD && e.clientY > b.top - STK.PAD;
   if (world.go && STK.id == null && (again && !(btn && !btn.classList.contains('lb')) || near && !btn)) { stkDown(e, true); e.stopPropagation(); }
@@ -7606,14 +7606,15 @@ var MSND = (function () {
     for (var i = W.rivals.length; i < G.rv.length; i++) to(G.rv[i].g, 0, t);
   }
   // 端末の決まりで、画面に触れるまでは音を出せない。触れたときに用意する
-  var seen = 0, live = false;
+  var seen = 0, live = false, held = false;
   function wake() {
-    if (opt.mute || !opt.vol || document.hidden) return;
+    if (held || opt.mute || !opt.vol || document.hidden) return;
     if (!ctx) { var C = window.AudioContext || window.webkitAudioContext; if (!C) return; try { ctx = new C({ latencyHint: 'interactive' }); } catch (x) { ctx = null; return; } }
     if (ctx.state !== 'running') { var p = ctx.resume(); if (p && p.catch) p.catch(function () {}); }
   }
   ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'].forEach(function (k) { addEventListener(k, wake, { capture: true, passive: true }); });
   function quiet() { if (ctx && G && live) { live = false; G.m.gain.cancelScheduledValues(ctx.currentTime); to(G.m.gain, 0, ctx.currentTime); } }
+  function hold(k) { held = k; if (!ctx) return; if (k) { quiet(); ctx.suspend(); } else wake(); }   // 一時停止（pause.js）：ファンファーレなども、止めた所から続く
   setInterval(function () { if (live && Date.now() - seen > 400) quiet(); }, 200);
   document.addEventListener('visibilitychange', function () { if (!ctx) return; if (document.hidden) { quiet(); ctx.suspend(); } else wake(); });
   (function next() { if (!todo.length) return; if (level()) one(); setTimeout(next, level() ? 30 : 1000); })();   // 音なしの設定なら計算しない
@@ -7631,7 +7632,7 @@ var MSND = (function () {
   function offline(c) { live = false; while (todo.length) one(); ctx = c; build(c); G.m.gain.value = level(); return apply; }
   // ほかの音（victory_snd.js）の出口：音を出せる状態なら、入れ物と音量
   function out() { return ctx && ctx.state === 'running' && level() ? { ctx: ctx, v: level() } : null; }
-  return { K: K, frame: frame, out: out, set: setOpt, get: function () { return { vol: opt.vol, mute: opt.mute }; }, offline: offline };
+  return { K: K, frame: frame, hold: hold, out: out, set: setOpt, get: function () { return { vol: opt.vol, mute: opt.mute }; }, offline: offline };
 })();
 
 ;
@@ -7788,6 +7789,25 @@ var VICT = (function () {
 })();
 
 ;
+// ==== js/pause.js
+// 一人称3D — 一時停止（PAUSE、144回目）：「真上」ボタンのすぐ下。走り・大時計・音を止め、「再開」か同じボタンでそのまま続ける
+// ※ 止めている間は main.js のループが世界を進めない（レースログを開いているときと同じ止め方）。統合版の並び（#r3Row）では、その3つ目「真上」の下に同じ幅で置く（fpv.css）
+var PAUSE = (function () {
+  var bt = document.createElement('button'), bx = document.createElement('div'), on = false;
+  bt.id = 'pzBtn'; bt.type = 'button'; bt.textContent = '一時停止'; bt.setAttribute('aria-label', '一時停止'); bt.hidden = true; document.getElementById('mapWrap').appendChild(bt);
+  bx.id = 'pzBox'; bx.hidden = true; bx.innerHTML = '<div role="dialog" aria-label="一時停止中"><b>一時停止中</b><button type="button">再開</button></div>'; document.body.appendChild(bx);
+  function live() { return !!world.go && !!race && !race.over && !VICT.on() && !RPV.on(); }   // 走り出してから、全艇が終わるまで
+  function set(k) { if (k === on) return; on = k; bx.hidden = !k; bt.textContent = k ? '再開' : '一時停止'; MSND.hold(k); }
+  bt.addEventListener('click', function () { if (live()) set(true); });
+  // 止めている間は、画面全体を覆ってほかの操作を受けない。元のボタンの場所を押しても再開する
+  bx.addEventListener('click', function (e) { var r = bt.getBoundingClientRect(); if (e.target.tagName === 'BUTTON' || e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) set(false); });
+  addEventListener('keydown', function (e) { if ((e.key === 'p' || e.key === 'P' || e.key === 'Escape') && !e.repeat && live() && !(document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))) set(!on); });   // PC：2D版と同じ P・Esc
+  // 毎コマ（main.js のループの初め）。止まっていれば true
+  function frame() { var k = live(); if (bt.hidden === k) bt.hidden = !k; if (on && !k) set(false); return on; }
+  return { frame: frame, on: function () { return on; } };
+})();
+
+;
 // ==== js/main.js
 // 一人称3D 操作確認 — メインループ（入力→世界を進める→描画・HUD）と起動
 // ※ 画面のファイル（scene〜main）はページ全体で変数を共有し、index.html の順に実行する。phys・autopilot・assist・wake は単独のモジュール（node でも読める）
@@ -7796,7 +7816,7 @@ var last = performance.now(), acc = 0, inThr = 0, trailT = 0;
 var headV = new THREE.Vector3(), velP = new THREE.Vector3();
 function frame(now) {
   var dt = Math.min(0.1, (now - last) / 1000); last = now;
-  if (RLOGV.isOpen()) { requestAnimationFrame(frame); return; } // レースログを開いている間は走りも描画も止める（シミュレーションに力を回す）
+  if (PAUSE.frame() || RLOGV.isOpen()) { requestAnimationFrame(frame); return; } // レースログを開いている間は走りも描画も止める（シミュレーションに力を回す）
   if (RPV.on()) { RPV.frame(dt); requestAnimationFrame(frame); return; }     // 俯瞰リプレイの間も同じ
   // 入力
   stickRelax(dt);
@@ -8094,7 +8114,7 @@ var R3L = (function () {
     try { if (m.r3 === 'race' || m.r3 === 'drill') opts(m.set); if (m.r3 === 'race') load(m); if (m.r3 === 'replay') replay(m); } catch (x) { send({ r3: 'bad', key: m.key, e: String(x.message || x) }); throw x; }
     requestAnimationFrame(function () { requestAnimationFrame(function () { send({ r3: 'shown', key: m.key }); }); });   // 中身を描き終えた。親はここで準備の幕を外す
   });
-  addEventListener('load', function () { send({ r3: 'ready', v: '12/27 21:20', q: '0518dc74' }); });   // drill.js まで読み終えてから知らせる
+  addEventListener('load', function () { send({ r3: 'ready', v: '12/27 22:06', q: '0a308fe1' }); });   // drill.js まで読み終えてから知らせる
   return { put: put, send: send, stay: function () { return stay; } };
 })();
 
@@ -8501,6 +8521,6 @@ var VPICK = (function () {
 // 3D版だけで開いたときのバージョン（139回目）。表記は、統合版の表紙と同じ「Ver. 月/日 時:分」。更新のたびに日時を書き換える（報告にも同じものを書く）
 // 統合版（R3L がある）では、表紙のほうに出るので何もしない
 (function () {
-  var VER = '12/27 21:20'; addEventListener('load', function () { if (typeof R3L !== 'undefined') return; ['stGo', 'panel'].forEach(function (id) { var e = document.createElement('div'); e.className = 'ver'; e.textContent = 'Ver. ' + VER; document.getElementById(id).appendChild(e); }); });
+  var VER = '12/27 22:07'; addEventListener('load', function () { if (typeof R3L !== 'undefined') return; ['stGo', 'panel'].forEach(function (id) { var e = document.createElement('div'); e.className = 'ver'; e.textContent = 'Ver. ' + VER; document.getElementById(id).appendChild(e); }); });
 })();
 

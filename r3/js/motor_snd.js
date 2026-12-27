@@ -46,14 +46,15 @@ var MSND = (function () {
     for (var i = W.rivals.length; i < G.rv.length; i++) to(G.rv[i].g, 0, t);
   }
   // 端末の決まりで、画面に触れるまでは音を出せない。触れたときに用意する
-  var seen = 0, live = false;
+  var seen = 0, live = false, held = false;
   function wake() {
-    if (opt.mute || !opt.vol || document.hidden) return;
+    if (held || opt.mute || !opt.vol || document.hidden) return;
     if (!ctx) { var C = window.AudioContext || window.webkitAudioContext; if (!C) return; try { ctx = new C({ latencyHint: 'interactive' }); } catch (x) { ctx = null; return; } }
     if (ctx.state !== 'running') { var p = ctx.resume(); if (p && p.catch) p.catch(function () {}); }
   }
   ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'].forEach(function (k) { addEventListener(k, wake, { capture: true, passive: true }); });
   function quiet() { if (ctx && G && live) { live = false; G.m.gain.cancelScheduledValues(ctx.currentTime); to(G.m.gain, 0, ctx.currentTime); } }
+  function hold(k) { held = k; if (!ctx) return; if (k) { quiet(); ctx.suspend(); } else wake(); }   // 一時停止（pause.js）：ファンファーレなども、止めた所から続く
   setInterval(function () { if (live && Date.now() - seen > 400) quiet(); }, 200);
   document.addEventListener('visibilitychange', function () { if (!ctx) return; if (document.hidden) { quiet(); ctx.suspend(); } else wake(); });
   (function next() { if (!todo.length) return; if (level()) one(); setTimeout(next, level() ? 30 : 1000); })();   // 音なしの設定なら計算しない
@@ -71,5 +72,5 @@ var MSND = (function () {
   function offline(c) { live = false; while (todo.length) one(); ctx = c; build(c); G.m.gain.value = level(); return apply; }
   // ほかの音（victory_snd.js）の出口：音を出せる状態なら、入れ物と音量
   function out() { return ctx && ctx.state === 'running' && level() ? { ctx: ctx, v: level() } : null; }
-  return { K: K, frame: frame, out: out, set: setOpt, get: function () { return { vol: opt.vol, mute: opt.mute }; }, offline: offline };
+  return { K: K, frame: frame, hold: hold, out: out, set: setOpt, get: function () { return { vol: opt.vol, mute: opt.mute }; }, offline: offline };
 })();

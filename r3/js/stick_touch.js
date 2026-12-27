@@ -18,7 +18,7 @@ function stkDown(e, out) {
 stick.addEventListener('pointerdown', function (e) { stkDown(e, false); });
 // スティックの外で触れたとき（ページ全体で先に受ける）：続き、またはすぐ外側ならスティックの操作にする。それ以外は場所だけ記録する
 document.addEventListener('pointerdown', function (e) {
-  if (stick.contains(e.target)) return;
+  if (stick.contains(e.target) || PAUSE.on()) return;   // 一時停止中は、レバーの操作にしない
   var b = stick.getBoundingClientRect(), u = STK.up, again = u && performance.now() - u.t < STK.RE_T * 1000 && Math.hypot(e.clientX - u.x, e.clientY - u.y) < STK.RE_D;
   var btn = e.target.closest && e.target.closest('button,input,select,textarea,a,label,.pan,#rlog'), near = e.clientX > b.left - STK.PAD && e.clientY > b.top - STK.PAD;
   if (world.go && STK.id == null && (again && !(btn && !btn.classList.contains('lb')) || near && !btn)) { stkDown(e, true); e.stopPropagation(); }
