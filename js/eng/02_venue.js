@@ -15,8 +15,12 @@ const VN = (() => {
     { name: '残照', yomi: 'ざんしょう', type: '静かなプール', face: 150, shape: null }
   ];
   const get = v => v == null ? null : LIST[v] || null;
-  // その月の開催 idx の場（12か月で、どの場にも上の格の開催が回る）
-  const of = (idx, month) => (idx + 4 * ((month || 1) - 1)) % 9;
+  // 重賞の場（2026-12-27 の依頼）：月 → その月の重賞の場。並びは格の順（SCHED と同じ）。毎年同じ
+  //  SG・G1・G2 は、同じ格の中では場が重ならない（G1 は9場で1回ずつ）。合わせると年15開催で9場より多いので、1つの場に2つまで・間は5か月以上。G3 は1つの場に1〜2回。重賞は1つの場に年3〜4回。グランプリは残照
+  const CAL = { 1: [1, 0], 2: [4, 7], 3: [5, 6], 4: [2, 1], 5: [7, 4, 0], 6: [3, 8, 5], 7: [1, 2], 8: [6, 7, 3], 9: [5, 0, 8], 10: [4, 1, 2], 11: [3, 7, 6], 12: [8] };
+  const of0 = (idx, month) => (idx + 4 * ((month || 1) - 1)) % 9;   // 前の決め方（この表ができる前に始まった月の開催だけが使う）
+  // その月の開催 idx の場：重賞は表のとおり、一般戦は残りの場
+  const of = (idx, month) => { const c = CAL[month || 1], rest = LIST.map((p, i) => of0(i, month)).filter(v => !c.includes(v)); return idx < c.length ? c[idx] : rest[idx - c.length]; };
   // 発走時刻 [時]：1R〜12Rを等間隔。昼 11:10〜16:30、6〜8月 12:00〜17:45、ナイター 15:20〜20:35（一年中）
   const DAY = [11 + 10 / 60, 16.5], SUMMER = [12, 17.75], NIGHT = [15 + 20 / 60, 20 + 35 / 60];
   const clock = (v, month, rno) => { const k = LIST[v].night ? NIGHT : month >= 6 && month <= 8 ? SUMMER : DAY; return k[0] + (k[1] - k[0]) * (rno - 1) / 11; };
@@ -24,6 +28,6 @@ const VN = (() => {
   const tag = v => { const p = get(v); return p ? p.name + (p.night ? '（ナイター）' : '') : ''; };
   // 1つのレースの場の条件：at＝{ v 場番号, month 月, rno レース番号 }。養成所など場のないレースは null
   const race = at => { const p = at && get(at.v); if (!p) return null; const h = clock(at.v, at.month, at.rno); return { name: p.name, time: hm(h), venue: p.shape, sun: { head: (p.face + 90) % 360, day: Math.round((at.month - 0.5) * 30.4), hour: h } }; };
-  return { LIST, get, of, clock, hm, tag, race };
+  return { LIST, get, of, of0, clock, hm, tag, race };
 })();
 if (typeof module !== 'undefined') module.exports = VN;

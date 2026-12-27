@@ -117,7 +117,7 @@
       else if (mt.grade === 'G3') name = `G3 ${g3n[g3i++]}企業杯`;
       else { const L = NAMES[mt.grade][m] || [mt.grade]; const k = bigUsed[mt.grade] = (bigUsed[mt.grade] ?? -1) + 1; name = L[k] || `${mt.grade} 波頭杯`; }
       const gp = mt.grade === 'SG' && m === 12;
-      return { idx: i, grade: mt.grade, name, days: daysOf(mt.grade), ids: mt.ids, hasPlayer: mt.ids.includes(0), winner: null, playerRes: null, ...(mt.sp1 ? { sp: mt.sp1, leg: mt.leg } : {}), ...(gp ? { gp: true, serName: 'SG 波頭グランプリシリーズ' } : {}) };
+      return { idx: i, ven: VN.of(i, m), grade: mt.grade, name, days: daysOf(mt.grade), ids: mt.ids, hasPlayer: mt.ids.includes(0), winner: null, playerRes: null, ...(mt.sp1 ? { sp: mt.sp1, leg: mt.leg } : {}), ...(gp ? { gp: true, serName: 'SG 波頭グランプリシリーズ' } : {}) };
     });
     C.restIds = [...rest];
     C.restNote = restNote;
