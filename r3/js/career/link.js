@@ -3,6 +3,7 @@
 // 1レースごとにページごと開き直す前提（終わったら親が閉じる）ので、元に戻す処理は持たない
 //  受け取る { r3: 'race', key, label, q, set 操作の設定 }  q＝{ ids 枠の順の選手番号, nos 号機, names, opt WLD の設定（13c_race3d.js の pack が作る）}
 //  受け取る { r3: 'replay', key, D リプレイの記録, marks 助言の場面, at 始める場面 }：俯瞰リプレイだけを開き、閉じたら { r3: 'replayEnd', key } を返す
+//  送る     { r3: 'shown', key } 中身を描き終えた ・ { r3: 'bad', key } 開けなかった
 //  送る     { r3: 'ready' } ・ { r3: 'res', key, o, trk 航跡, rp リプレイの記録, fx 振り返り, more } ・ more（ウイニングランがある）のときは、終わったら { r3: 'bye', key }  o＝CRB.res の形（着順・F/L・決まり手・体力・ST・タイム・不良航法）
 var R3L = (function () {
   if (window.parent === window) return null;   // 単独で開いたときは何もしない（いつもの3D版）
@@ -73,8 +74,11 @@ var R3L = (function () {
   }
   // リプレイでは、岸の大時計と吹き流しを描かない（低い画面で操作の段の後ろに半分隠れる。残り秒と風は左上・右上に出ている）
   ['clock', 'socks'].forEach(function (k) { var f = TOPW[k]; TOPW[k] = function () { if (!RPV.on()) f.apply(TOPW, arguments); }; });
-  function replay(m) { if (cur) return; cur = m; RPV.open(m.D, { marks: m.marks, at: m.at, onClose: function () { send({ r3: 'replayEnd', key: m.key }); } }); }
-  addEventListener('message', function (e) { if (e.source !== window.parent || !e.data) return; if (e.data.r3 === 'race' || e.data.r3 === 'drill') opts(e.data.set); if (e.data.r3 === 'race') load(e.data); if (e.data.r3 === 'replay') replay(e.data); });
+  function replay(m) { if (cur) return; cur = m; if (!m.D || !m.D.n) throw new Error('リプレイの記録がない'); RPV.open(m.D, { marks: m.marks, at: m.at, onClose: function () { send({ r3: 'replayEnd', key: m.key }); } }); }
+  addEventListener('message', function (e) { if (e.source !== window.parent || !e.data) return; var m = e.data;
+    try { if (m.r3 === 'race' || m.r3 === 'drill') opts(m.set); if (m.r3 === 'race') load(m); if (m.r3 === 'replay') replay(m); } catch (x) { send({ r3: 'bad', key: m.key }); throw x; }
+    requestAnimationFrame(function () { requestAnimationFrame(function () { send({ r3: 'shown', key: m.key }); }); });   // 中身を描き終えた。親はここで準備の幕を外す
+  });
   addEventListener('load', function () { send({ r3: 'ready' }); });   // drill.js まで読み終えてから知らせる
   return { put: put, send: send, stay: function () { return stay; } };
 })();

@@ -2,9 +2,9 @@
 // ---------- 3D版を画面いっぱいに開く（R3D）：出走表の「レース開始」（結果を結果画面と成績へ渡す）と、養成所の授業 ----------
 // 年間キャリア・チャレンジ・単発の中身は変えない。使うのは、出走表ができた時点のレース R と、2D版の結果画面（showResult → record）だけ
 const R3D = (() => {
-  const SRC = 'r3/index.html?v=fa41a380', LIMIT = 40000, TAC = { nige: 'sen', sashi: 'sashi', makuri: 'makuri' };
+  const SRC = 'r3/index.html?v=98d88630', LIMIT = 40000, TAC = { nige: 'sen', sashi: 'sashi', makuri: 'makuri' };
   const css = document.createElement('style');
-  css.textContent = '.r3trk{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}.r3trk .btn{min-height:44px;padding:8px 6px;font-size:14px}.r3trk p,.r3trk textarea{grid-column:1/-1;margin:0}.r3trk textarea{height:110px;font-size:12px}.ral{border-top:1px solid #5f3dc433;padding-top:6px;margin-top:6px}.ral.good p{color:#1f6b3a}.ral .btn{min-height:44px;padding:6px 12px;font-size:14px}.r3trk [hidden],.r3trk p:empty{display:none}#r3Box{position:fixed;inset:0;z-index:200;background:#062b3b;color:#fff}#r3Box iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#r3Box div{position:absolute;inset:0;display:grid;place-content:center;gap:14px;text-align:center;font-weight:700;padding:20px}';
+  css.textContent = '.r3trk{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}.r3trk .btn{min-height:44px;padding:8px 6px;font-size:14px}.r3trk p,.r3trk textarea{grid-column:1/-1;margin:0}.r3trk textarea{height:110px;font-size:12px}.ral{border-top:1px solid #5f3dc433;padding-top:6px;margin-top:6px}.ral.good p{color:#1f6b3a}.ral .btn{min-height:44px;padding:6px 12px;font-size:14px}.r3trk [hidden],.r3trk p:empty{display:none}#r3Box{position:fixed;inset:0;z-index:200;background:#062b3b;color:#fff}#r3Box div{background:#062b3b;z-index:1}#r3Box iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#r3Box div{position:absolute;inset:0;display:grid;place-content:center;gap:14px;text-align:center;font-weight:700;padding:20px}';
   document.head.append(css);
   let on = null, no = 0;
   // 選手1人の能力 → 3D版の形
@@ -67,20 +67,26 @@ const R3D = (() => {
       saver.save({ filename: n, data: t.all }).then(() => { hide(); say(`保存先に渡しました：${n}（約${Math.round(new Blob([t.all]).size / 1024)}KB）`); }, e => { const c = e && e.code; if (c === 'declined') say('保存をやめました'); else if (c === 'rate_limited') say('保存の確認がもう出ています。少し待ってから、もう一度押してください'); else alt('ファイルを保存できませんでした。'); });
     };
   }
-  function close() { if (!on) return; clearTimeout(on.tm); on.box.remove(); on = null; document.documentElement.style.overflow = ''; }
+  // 閉じた直後の 0.4秒は、下の結果の画面を押せなくする（前の画面を続けて押した指が「次へ」に届かないように）
+  const rest = () => { const u = $('#resultUI'); u.style.pointerEvents = 'none'; setTimeout(() => { u.style.pointerEvents = ''; }, 400); };
+  function close() { if (!on) return; rest(); clearTimeout(on.tm); on.box.remove(); on = null; document.documentElement.style.overflow = ''; }
+  const NG = { race: 'レースの画面を読み込めませんでした。', replay: 'リプレイを開けませんでした。' }, open_ = () => { const d = on && on.box.querySelector('div'); if (d && on.fr.isConnected) d.remove(); };
   function fail(t) { if (!on) return; const back = on.back; on.fr.remove(); on.box.innerHTML = `<div><p>${t}</p><button class="btn primary">${on.bl}へ戻る</button></div>`; on.box.querySelector('button').onclick = () => { close(); back(); }; }
+  // 準備の幕は、3D画面が中身を入れ終える（shown）まで外さない。外すのが早いと、入れる前の3D画面（スタート前のレース）が見えて、次のレースに進んだように見える
   // msg＝開いたあとに送る内容、end(m)＝結果が返ったとき、back()・bl＝読み込めなかったときの戻り先
   function launch(msg, end, back, bl) {
     if (on) return; const box = document.createElement('div'), fr = document.createElement('iframe');
-    box.id = 'r3Box'; box.innerHTML = '<div>水面へ向かっています…</div>'; fr.title = 'レース'; fr.allow = 'fullscreen; screen-wake-lock'; fr.src = SRC; let re = 0; fr.onload = () => { let ok = 0; try { ok = fr.contentWindow.R3LD; } catch (e) { /* 開けなかった */ } if (!ok && re++ < 3) setTimeout(() => { fr.src = SRC + '-' + re; }, 500 * re); }; box.append(fr); document.body.append(box); document.documentElement.style.overflow = 'hidden';
-    on = { msg, end, back, bl, box, fr, key: ++no, tm: setTimeout(() => fail('レースの画面を読み込めませんでした。'), LIMIT) };
+    box.id = 'r3Box'; box.innerHTML = `<div>${msg.r3 === 'replay' ? 'リプレイを準備しています…' : '水面へ向かっています…'}</div>`; fr.title = 'レース'; fr.allow = 'fullscreen; screen-wake-lock'; fr.src = SRC; let re = 0; fr.onload = () => { let ok = 0; try { ok = fr.contentWindow.R3LD; } catch (e) { /* 開けなかった */ } if (!ok && re++ < 3) setTimeout(() => { fr.src = SRC + '-' + re; }, 500 * re); }; box.append(fr); document.body.append(box); document.documentElement.style.overflow = 'hidden';
+    on = { msg, end, back, bl, box, fr, key: ++no, tm: setTimeout(() => fail(NG[msg.r3] || NG.race), LIMIT) };
   }
   function open() { const R0 = R; if (R0 && !R0.done) launch({ r3: 'race', label: SC.label, q: pack(R0) }, m => finish(R0, m), () => { if (R === R0) show('#scr-card'); }, '出走表'); }
   // 養成所の授業：L＝同期6人の能力（先頭が自分）。end(r)＝結果（途中でやめたら null）
   function drill(kind, tc, L, end, std, h) { const A = L.map(a => ({ ...ab({ ab: a, cls: a.cls, rid: a.id, name: a.name }), ftac: a.ftac, style: a.style })); launch({ r3: 'drill', kind, tc, me: A[0], cls: A.slice(1), std, h }, m => end(m.res), () => end(null), '授業'); }
   addEventListener('message', e => {
     if (!on || e.source !== on.fr.contentWindow || !e.data) return; const m = e.data;
-    if (m.r3 === 'ready') { clearTimeout(on.tm); on.box.querySelector('div').remove(); on.fr.contentWindow.postMessage({ ...on.msg, key: on.key, set: OPT3.get() }, '*'); on.fr.focus(); }
+    if (m.r3 === 'ready') { clearTimeout(on.tm); on.tm = setTimeout(open_, 8000); on.fr.contentWindow.postMessage({ ...on.msg, key: on.key, set: OPT3.get() }, '*'); on.fr.focus(); }
+    else if (m.r3 === 'shown' && m.key === on.key) open_();
+    else if (m.r3 === 'bad' && m.key === on.key) { clearTimeout(on.tm); fail(NG[on.msg.r3] || NG.race); }
     else if (m.r3 === 'ng') { clearTimeout(on.tm); fail('レースの画面を読み込めませんでした。通信を確かめて、もう一度開いてください。'); }
     else if ((m.r3 === 'res' || m.r3 === 'drillEnd' || m.r3 === 'replayEnd') && m.key === on.key) { const f = on.end; if (!m.more) close(); f(m); }
     else if (m.r3 === 'bye' && m.key === on.key) close();   // ウイニングランが終わった。結果の画面は、もう後ろに出ている
