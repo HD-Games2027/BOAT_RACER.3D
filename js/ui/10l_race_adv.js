@@ -43,7 +43,7 @@
   function msReview(C, fx) {
     const M = msR(C); if (!M || !fx) return null;
     const band = msBand(M.ab.style ?? 50), T = band === 'hot' ? 0 : band === 'calm' && !C.ms.par ? 2 : 1, L = a => a.map(f => f + '号艇').join('と');   // 親が師匠のときは「です・ます」にしない（msRaceAdv と同じ）
-    if (fx.auto > 0.5) return { name: M.name, head: '', auto: true, items: [] };
+    if (fx.auto > 0.5) return { head: '', auto: true, items: [] };
     const put = (s, x) => msText(C, s.replace(/\{(\w+)\}/g, (m, k) => x[k] ?? m));
     const items = fx.items.map(i => {
       const seg = i.k === 'turn' || i.k === 'str', V = seg ? RA_HOW[i.cause || 'none'] : RA_ETC[i.k === 'stBad' && i.off ? 'stOff' : i.k], A = V[T];
@@ -51,5 +51,5 @@
       return { t: i.t, label: i.name, good: !!i.good, text: put(A[Math.floor(Math.abs(i.t) * 10) % A.length] + (seg && x.lost ? RA_LOST[T] : ''), x) };
     });
     if (!items.some(i => !i.good)) items.push({ t: null, label: '', good: true, text: put(RA_ETC.clean[T][0], {}) });
-    return { name: M.name, head: put(RA_HEAD[fx.dq || !fx.pl ? 'out' : fx.pl === 1 ? 'win' : fx.pl <= 3 ? 'top' : 'low'][T], { pl: fx.pl }), auto: false, items };
+    return { head: put(RA_HEAD[fx.dq || !fx.pl ? 'out' : fx.pl === 1 ? 'win' : fx.pl <= 3 ? 'top' : 'low'][T], { pl: fx.pl }), auto: false, items };
   }

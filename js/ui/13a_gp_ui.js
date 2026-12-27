@@ -136,7 +136,7 @@
     R = KY.createRace(lineup, raceCond(meet.conds[race.day - 1]), lastTilt);
     R.boats.forEach(b => { b.ast = meet.grad ? null : E.avgSt(C, b.rid); });
     const scName = race.sect === 'ser' ? meet.serName : meet.name, scKind = race.sect === 'gp' && race.kind === '優勝戦' ? 'グランプリ優勝戦' : race.sect === 'ser' && race.kind === '優勝戦' ? 'シリーズ優勝戦' : race.kind;
-    SC = { mod: CR, raceId: race.id, kind: race.kind, sect: race.sect, meet: scName, grade: meet.grade, rno: race.rno, grad: !!meet.grad, msAdv: msA ? { ...msA, name: E.msR(C).name, here: meet.ids.includes(E.msR(C).id) } : null, at: meet.venue == null ? null : { v: meet.venue, month: C.month, rno: race.rno }, label: `${meet.venue == null ? '' : VN.get(meet.venue).name + '　'}${scName.replace(/^(SG|G1|G2|G3|一般) /, '')} ${race.day}日目 ${race.rno}R ${scKind}` };
+    SC = { mod: CR, raceId: race.id, kind: race.kind, sect: race.sect, meet: scName, grade: meet.grade, rno: race.rno, grad: !!meet.grad, msAdv: msA, at: meet.venue == null ? null : { v: meet.venue, month: C.month, rno: race.rno }, label: `${meet.venue == null ? '' : VN.get(meet.venue).name + '　'}${scName.replace(/^(SG|G1|G2|G3|一般) /, '')} ${race.day}日目 ${race.rno}R ${scKind}` };
     E.rtPre(C, race, meet); save(); SC.talk = raceTalk(race, 'pre');
     buildCard(); show('#scr-card');
   }

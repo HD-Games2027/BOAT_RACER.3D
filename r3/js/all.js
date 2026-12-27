@@ -4237,13 +4237,15 @@ if (typeof module !== 'undefined') module.exports = SIM;
   var TAP = 350, NEAR = 40;   // ダブルタップと見る間隔 [ms]・離れ [px]
   var t0 = -1e9, x0 = 0, y0 = 0;
   function at(e, q) { var t = e.target; if (t && t.nodeType === 3) t = t.parentNode; return !!(t && t.closest && t.closest(q)); }
+  // 中でスクロールする欄か（続けてはじくスクロールを止めないため。拡大は css の touch-action で起きない）
+  function scr(t) { for (; t && t.nodeType === 1 && t !== document.body; t = t.parentNode) if (t.scrollHeight > t.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(t).overflowY) || t.scrollWidth > t.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(t).overflowX)) return true; return false; }
   function stop(e) { if (e.cancelable) e.preventDefault(); }
   function on(k, f) { document.addEventListener(k, f, { passive: false }); }
   // 2回目のタップだけ止める（1回目を止めると、ボタンでない欄の「押した」が消える）。ボタンの連打は css の touch-action で拡大しない
   on('touchstart', function (e) {
     var p = e.changedTouches[0], t = e.timeStamp, two = t - t0 < TAP && Math.abs(p.clientX - x0) < NEAR && Math.abs(p.clientY - y0) < NEAR;
     t0 = t; x0 = p.clientX; y0 = p.clientY;
-    if (!at(e, CTRL) && (two || e.target.tagName === 'CANVAS')) stop(e);
+    if (!at(e, CTRL) && (e.target.tagName === 'CANVAS' || two && !scr(e.target))) stop(e);
   });
   ['gesturestart', 'gesturechange'].forEach(function (k) { on(k, stop); });   // iPhone の2本指の拡大
   on('dblclick', function (e) { if (!at(e, EDIT)) stop(e); });

@@ -134,7 +134,7 @@
     const w = ((r.yr && r.yr.w1) || 0) + ((r.per && r.per.w1) || 0), v = ((r.yr && r.yr.v) || 0) + ((r.per && r.per.v) || 0);
     const how = P == null ? null : s === 4 ? (w ? 'w' : 'h') : s === 1 ? (el >= 12 ? 'y' : v ? 'v' : r.cls !== 'B2' ? 'c' : 'y') : null;
     const M = msOn(C) ? msR(C) : null, b = M && msBand(M.ab.style ?? 50), T = !M ? 1 : b === 'hot' ? 0 : b === 'calm' && !C.ms.par ? 2 : 1;
-    return { s, name: M && M.name, here: !(C.cur && C.cur.drawn) || !!(M && C.cur.ids.includes(M.id)), text: M && msText(C, (how ? LIM_HOW[how][T] : '') + LIM_T[s][T]) };   // here＝話せる所にいるか（開催中は電話もできない）
+    return { s, text: M && msText(C, (how ? LIM_HOW[how][T] : '') + LIM_T[s][T]) };
   }
   const limTold = (C, s) => { C.limT = [C.racers[0].dy ?? 1, s]; };
   // ---- 出走表の平均ST（2026-12-27 依頼）：前の月までの6か月に、実際に走ったレースから。F・出遅れ・欠場・卒業記念は数えない。1走もなければ null ----

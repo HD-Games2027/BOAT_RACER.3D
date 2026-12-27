@@ -149,7 +149,7 @@ ${infoBtn}`;
     const el = document.createElement('div'); el.className = 'rvmodal';
     const st = [[6, '6コースだけ', 'デビューから半年、または初めて1着を取るまで'], [4, '4〜6コース', 'デビューから1年、またはB1に上がるか、初めて優勝するまで'], [1, '自由', '枠なりでも前付けでも、自分で選べる']];
     el.innerHTML = `<div><div class="rvt" style="color:#5f3dc4">新人の進入制限</div><h3>${N.s === 6 ? 'いまは6コースだけ' : N.s === 4 ? '4〜6コースに入れる' : '制限がなくなった'}</h3>
-      ${N.text ? `<div class="msbox"><div class="msh">師匠 ${esc(N.name)}${N.here ? '' : 'なら、こう言うはずだ'}</div><p>「${esc(N.text)}」</p></div>` : ''}
+      ${N.text ? `<div class="msbox"><div class="msh">師匠からのアドバイス</div><p>「${esc(N.text)}」</p></div>` : ''}
       <table class="st limst">${st.map(([s, a, b]) => `<tr class="${s === N.s ? 'on' : ''}"><th>${s === N.s ? '▶ ' : ''}${a}</th><td>${b}</td></tr>`).join('')}</table>
       <p class="note" style="margin:8px 0 0">コースは、出走表の「狙うコース」で確かめられる。${N.s === 4 ? '1〜3号艇のときは、そこで選ぶ。' : ''}</p>
       <div class="cta" style="margin:12px 0 0"><button class="btn primary" id="limOk">わかった</button></div></div>`;
