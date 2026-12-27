@@ -133,8 +133,8 @@
     return !C.cur.races.some(r => r.res && r.lineup && r.lineup.includes(0));
   }
   // 訓練の結果の表記：経験値の分と、上がった分
-  // 2026-12-03：経験値は出さない。上がった能力だけ
-  const trFmt = o => { if (!o) return '変化なし'; const u = Object.entries(o).filter(([k, d]) => ABL[k] && typeof d === 'number' && d); return u.length ? u.map(([k, d]) => `${ABL[k]}${d > 0 ? '+' : ''}${d}`).join('・') : '変化なし'; };
+  // 2026-12-03：経験値は出さない。上がった能力だけ。2026-12-27 決定：能力の増減は数値を出さず、矢印だけ（いまの値は出す）
+  const trFmt = o => { if (!o) return '変化なし'; const u = Object.entries(o).filter(([k, d]) => ABL[k] && typeof d === 'number' && d); return u.length ? u.map(([k, d]) => `${ABL[k]}${d > 0 ? '↑' : '↓'}`).join('・') : '変化なし'; };
   // 今月の休み（3週間）の過ごし方：残りの週を一覧で選んで、まとめて決める
   let trainSel = null;
   const TW_S = { start: '訓練所', stam: '体力', prop: 'ペラ', maint: 'モーター', bal: 'バランス' };   // 休みの週のボタン（短い表記）
@@ -196,9 +196,9 @@
     // 能力の変化
     if (meet.ab0 && C.xp) {
       const me = racer(0);
-      h += `<div class="sec"><h2>能力の変化</h2><span>${meet.snapLate ? '節の途中から記録' : '節の前と比べた変化'}</span></div>
-        <div style="overflow-x:auto"><table class="st"><tr><th>能力</th><th style="text-align:right">節の前</th><th style="text-align:right">いま</th></tr>
-        ${E.XP_KEYS.map(k => { const d = me.ab[k] - meet.ab0[k]; return `<tr><td>${ABL[k]}</td><td class="num" style="text-align:right">${meet.ab0[k]}</td><td class="num" style="text-align:right;font-weight:900;${d > 0 ? 'color:#c2410c' : ''}">${me.ab[k]}${d > 0 ? ` (+${d})` : ''}</td></tr>`; }).join('')}
+      h += `<div class="sec"><h2>能力の変化</h2><span>${meet.snapLate ? '節の途中から記録' : '↑は節の前より上がった能力'}</span></div>
+        <div style="overflow-x:auto"><table class="st"><tr><th>能力</th><th style="text-align:right">いま</th></tr>
+        ${E.XP_KEYS.map(k => { const d = me.ab[k] - meet.ab0[k]; return `<tr><td>${ABL[k]}</td><td class="num" style="text-align:right;font-weight:900;${d > 0 ? 'color:#c2410c' : ''}">${me.ab[k]}${d > 0 ? ' ↑' : ''}</td></tr>`; }).join('')}
         </table></div>
         <p class="note" style="margin:6px 0">能力合計 ${E.XP_KEYS.reduce((t, k) => t + me.ab[k], 0)}　技：${KY.learnOf(me.ab).map(k => KY.SKILL_L[k]).join('・') || 'なし'}</p>`;
     }

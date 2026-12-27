@@ -42,7 +42,7 @@
     const KS = { water: '水面', motor: 'モーター', prop: 'ペラ', rest: '休養' }, SEG = ['water', 'motor', 'prop', 'rest'];   // ボタンの表記と並び
     // 2026-12-03：経験値・機力の数値は出さない（上向き／下向き と、上がった能力だけ）
     const udT = d => d > 0 ? '上向き' : d < 0 ? '下向き' : '変わらず';
-    const resTxt = o => (o.kind === 'water' ? `ターンの訓練${o.up ? `（ターン+${o.up}）` : ''}` : o.kind === 'rest' ? '回復' : o.kind === 'motor' ? `機力${udT(o.d)}${o.up ? `（整備+${o.up}）` : ''}` : `ペラ：${E.PR_L[o.dir] || ''}${o.d > 0 ? 'へ寄った' : o.d < 0 ? 'と逆に振れた' : 'は変わらず'}${o.up ? `（ペラ+${o.up}）` : ''}`) + (o.ms ? '　<b style="color:#5f3dc4">師</b>' : '');
+    const resTxt = o => (o.kind === 'water' ? `ターンの訓練${o.up ? `（ターン↑）` : ''}` : o.kind === 'rest' ? '回復' : o.kind === 'motor' ? `機力${udT(o.d)}${o.up ? `（整備↑）` : ''}` : `ペラ：${E.PR_L[o.dir] || ''}${o.d > 0 ? 'へ寄った' : o.d < 0 ? 'と逆に振れた' : 'は変わらず'}${o.up ? `（ペラ↑）` : ''}`) + (o.ms ? '　<b style="color:#5f3dc4">師</b>' : '');
     const pdir = meet.pdir || E.prDirOf(racer(0).ab.ftac), prNow = E.peraOf(meet, 0), M0 = meet.motors[0];
     // ペラ（2026-11-25）：目立つ枠で。方向はレース間の「ペラ調整」で寄せる向き（ペラはモーターに付いた1枚）
     const prBox = () => `<div class="prbox"><div class="prh">モーター・ペラ<small>${M0 ? M0.motorNo + '号機' : ''}</small></div>
@@ -151,13 +151,13 @@
     const mg = E.recordPlayer(C, meet, race, raceRes(Rr)) || {};
     const myGain = mg[0] || 0;
     Rr.xpNote = (C.newSk && C.newSk.length ? `<b style="color:#c2410c">技を覚えた：${C.newSk.map(k => KY.SKILL_L[k]).join('・')}</b>　` : '') + (myGain > 0 ? 'モーター整備：機力が上向いた　' : meet.motors[0] ? 'モーター整備：エース機の水準で頭打ち　' : '');
-    if (race.capDmg && race.capDmg[0]) Rr.xpNote += `<b style="color:var(--bad)">転覆で、モーターの性能が${race.capDmg[0]}%下がった</b>　`;
+    if (race.capDmg && race.capDmg[0]) Rr.xpNote += `<b style="color:var(--bad)">転覆で、モーターの性能が下がった</b>　`;
     // トップスタート（フライング・出遅れを除く6艇で最速のST。同タイムも含む）：スタートの経験値0.5（2026-11-24）
     try {
       const P = Rr.boats.find(b => b.rid === 0), okB = Rr.boats.filter(b => b.st != null && b.st >= 0 && b.st < 1 && b.flag !== 'F' && b.flag !== 'L');
       if (P && okB.includes(P) && okB.every(b => P.st <= b.st + 1e-9)) {
         const xe = E.TOP_ST_EXP, up = E.gainExp(C, 'start', xe);
-        Rr.xpNote = (Rr.xpNote || '') + `　<b>トップスタート${up ? `：スタート+${up}` : ''}</b>`;
+        Rr.xpNote = (Rr.xpNote || '') + `　<b>トップスタート${up ? '：スタート↑' : ''}</b>`;
       }
     } catch (e) {}
     // 性格：この走りの攻め具合（0〜100）へ、測れた割合×1%だけ近づける。小数のまま残し、表示は整数。自動運転・「結果だけ」では動かない

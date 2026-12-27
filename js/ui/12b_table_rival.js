@@ -16,8 +16,8 @@
 
     const lvBox = (() => {   // ⑦d：産休・育休・復帰
       const N = C.year * 12 + C.month - 1, v = me.lvs, R = me.lvRec, P = C.preg;
-      if (v && N >= v.from && N <= v.to) return `<p class="note" style="margin:0 0 8px;padding:8px 10px;border-radius:8px;background:#fff0f6;color:#a61e4d"><b>${E.lvName(me)}中</b>：${E.nTxt(v.to)}まで（あと${v.to - N + 1}か月）。斡旋・訓練なし。復帰はB2級。能力は休んだ長さに応じて下がり（最長18か月で復帰月90%→翌月95%）、3か月目に100%（F休みの月は戻らない）。今回は休み${v.to - v.from + 1}か月→復帰月${(100 - 10 * Math.min(1, (v.to - v.from + 1) / 18)).toFixed(1)}%</p>`;
-      if (R) return `<p class="note" style="margin:0 0 8px;padding:8px 10px;border-radius:8px;background:#fff0f6;color:#a61e4d"><b>復帰${R.st === 0 ? `1か月目：能力${(100 - (R.p ?? 10)).toFixed(1)}%` : `2か月目：能力${(100 - (R.p ?? 10) / 2).toFixed(1)}%`}</b>${R.mo ? `（休み${R.mo}か月）` : ''}　${R.st === 0 ? `来月${(100 - (R.p ?? 10) / 2).toFixed(1)}%・再来月100%` : '来月100%'}に戻る（訓練では戻らない。F休みの月は戻らない）</p>`;
+      if (v && N >= v.from && N <= v.to) return `<p class="note" style="margin:0 0 8px;padding:8px 10px;border-radius:8px;background:#fff0f6;color:#a61e4d"><b>${E.lvName(me)}中</b>：${E.nTxt(v.to)}まで（あと${v.to - N + 1}か月）。斡旋・訓練なし。復帰はB2級。能力は休んだ長さに応じて下がり、3か月目に元へ戻る（F休みの月は戻らない）。今回は休み${v.to - v.from + 1}か月</p>`;
+      if (R) return `<p class="note" style="margin:0 0 8px;padding:8px 10px;border-radius:8px;background:#fff0f6;color:#a61e4d"><b>復帰${R.st === 0 ? '1か月目：能力が下がっている' : '2か月目：能力が少し下がっている'}</b>${R.mo ? `（休み${R.mo}か月）` : ''}　${R.st === 0 ? '来月に半分、再来月に元へ' : '来月に元へ'}戻る（訓練では戻らない。F休みの月は戻らない）</p>`;
       if (P && !P.div && P.dd) return `<p class="note" style="margin:0 0 8px;padding:8px 10px;border-radius:8px;background:#fff0f6;color:#a61e4d"><b>妊娠${N - P.c + 1}か月</b>：${E.nTxt(P.birth)}に誕生の予定${me.sex === 'm' ? '（誕生月から育休）' : ''}</p>`;
       return ''; })();
     let h = skBan + rkBox + lvBox + rvCmpBox() + `<div class="mecard"><div class="mehead">${cB(me.cls)}<b>${esc(me.name)}</b></div>${skRow(me)}
@@ -36,7 +36,7 @@
     // 2026-11-24：1回描いたら消えていた（休みの予定を決めると見えなくなる）→ その月の最初のレースまで出し続ける
     const fYM = C.year * 100 + C.month, ridden = !!(C.cur && C.cur.races.some(r => r.res && r.lineup && r.lineup.includes(0)));
     if (C.fTrain && (!C.fTrain.seen || (C.fTrain.seenYM === fYM && !ridden))) {
-      const F = C.fTrain; if (!F.seen) F.seenYM = fYM; h += `<div class="trainbox"><b>F休み（${F.month}月）の訓練所：スタート ${F.from} → ${F.to}</b><small>4週の訓練所${F.to > F.from ? `でスタート+${F.to - F.from}` : '（スタートは変わらず）'}</small></div>`; F.seen = true; save();
+      const F = C.fTrain; if (!F.seen) F.seenYM = fYM; h += `<div class="trainbox"><b>F休み（${F.month}月）の訓練所：スタート${F.to > F.from ? '↑' : 'は変わらず'}</b><small>4週とも訓練所で過ごした</small></div>`; F.seen = true; save();
     }
     // 今月の休み（開催の間の3週間）：1週ずつ過ごし方を選ぶ。開催（前検）の前に済ませる
     const wl = E.weeksLeft(C);
@@ -147,16 +147,9 @@
   function likeBind() {
     document.querySelectorAll('[data-like]').forEach(b => b.onclick = () => { if (E.loveLike(C, +b.dataset.like)) { save(); hub(); } });
   }
-  // 今月の成績で動いた好感度（全員に同じだけ）
-  function loveMonTxt() {
-    return '';   // 2026-12-03：好感度の増減は出さない
-    const M = C.love && C.love.mon, cmp = C.rvCmp; if (!M || !cmp || M.y !== cmp.y || M.m !== cmp.m) return '';
-    const p = []; if (M.w) p.push(`1着${M.w}回 +${M.w}`); if (M.s6) p.push(`6着${M.s6}回 −${M.s6}`); if (M.vb) p.push(`${M.g}優勝 +${M.vb}`);
-    return p.length ? `<p class="note" style="margin:6px 0 0">好感度（ライバル全員）：${p.join('・')}</p>` : '';
-  }
   function rvCmpBox() {
     const cmp = C.rvCmp; if (!cmp) return '';
-    return `<div class="rvcmp"><div class="ch"><b>ライバル比較　${cmp.y}年目 ${cmp.m}月の節を終えて</b><small>順位＝期の勝率順位（${NR()}人中）・優勝＝今期/通算・賞金＝今年　★＝ライバル</small></div>${rvCmpTable(cmp)}${rvTalkHtml(cmp.talk, 'ライバルのひとこと', true)}${loveMonTxt()}</div>`;
+    return `<div class="rvcmp"><div class="ch"><b>ライバル比較　${cmp.y}年目 ${cmp.m}月の節を終えて</b><small>順位＝期の勝率順位（${NR()}人中）・優勝＝今期/通算・賞金＝今年　★＝ライバル</small></div>${rvCmpTable(cmp)}${rvTalkHtml(cmp.talk, 'ライバルのひとこと', true)}</div>`;
   }
   // 同じ開催になったときの意思表明（その月に1回）
   function rvAlertShow() {

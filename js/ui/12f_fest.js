@@ -11,7 +11,7 @@
     const old = document.querySelector('.rvmodal'); if (old) old.remove();
     const el = document.createElement('div'); el.className = 'rvmodal femodal'; document.body.appendChild(el);
     const put = (h, on) => { el.innerHTML = `<div>${h}</div>`; for (const k in on) el.querySelectorAll(k).forEach(b => b.onclick = () => on[k](b)); };
-    const say = x => { const r = racer(x.id), P = x.ms ? null : E.rvDef(r); return `<div class="rvsay" style="--rc:${P ? P.col : '#5f3dc4'}">「${esc(x.text)}」<small>${cB(r.cls)} ${x.ms ? '師匠 ' : ''}${esc(r.name)}${x.tel ? '（電話）' : ''}${x.d ? `　<b class="${x.d > 0 ? 'feup' : 'fedn'}">好感度${x.d > 0 ? '+' : '−'}${Math.abs(x.d)}</b>` : ''}</small></div>`; };
+    const say = x => { const r = racer(x.id), P = x.ms ? null : E.rvDef(r); return `<div class="rvsay" style="--rc:${P ? P.col : '#5f3dc4'}">「${esc(x.text)}」<small>${cB(r.cls)} ${x.ms ? '師匠 ' : ''}${esc(r.name)}${x.tel ? '（電話）' : ''}${x.d ? `　<b class="${x.d > 0 ? 'feup' : 'fedn'}">好感度${x.d > 0 ? '↑' : '↓'}</b>` : ''}</small></div>`; };
     const where = `<p class="note fewh">${gB(q.grade)} ${esc(q.name.replace(/^(SG|G1|G2|G3|一般) /, ''))}　${esc(q.kind)}</p>`, btn = t => `<div class="cta" style="margin:12px 0 0"><button class="btn primary" id="feOk">${t}</button></div>`;
     const next = () => { el.remove(); meetModal(); }, end = () => { E.festDone(C); save(); next(); };
     if (q.k === 'iv') {

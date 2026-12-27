@@ -6930,11 +6930,11 @@ var R3L = (function () {
 //  受け取る { r3: 'drill', key, kind: 'look'|'pit'|'start'|'turn'|'race', tc 教官の名前, me 自分の能力, cls 同期5人の能力, std 能力を決める前か（全員が標準の能力で走り、点 h を能力に直す）}
 //  送る     { r3: 'drillEnd', key, kind, res }  res＝look { ok }／pit { n 見た・走った回数 }（合否も成績もなし）／start { n, ok, best, h }／turn { n, ok, best, h }／race { place, time, h }
 //  h＝成績に入れた回の点を、回の順に並べたもの（受け取る h に足して返す）：start は種類ごとの並び [[点…]×4]、turn は [点…]、race は [点…]
-//  点は、どの練習も 0〜PT。レース練習は着順で、1着から 6・5・4・3・2・1点、F・L・失格は0点、不良航法は1回につき −1点。成績に入るのは TRY 回目まで（スタートは種類ごと）で、回を重ねるほど上昇率 RATE が下がる（能力への直し方は 12e_school.js）。自動運転を使った回・途中でやめた回は数えない
+//  点は、どの練習も 0〜PT。レース練習は着順で、1着から 6・5・4・3・2・1点、F・L・失格は0点、不良航法は1回につき −1点。成績に入るのは TRY 回目まで（スタートは種類ごと）で、回を重ねるほど伸びが小さくなる（能力への直し方は 12e_school.js）。自動運転を使った回・途中でやめた回は数えない
 var DRL = (function () {
   if (!R3L) return null;
   // 合格の目安（仮）。旋回は、同じ能力の自動運転の艇がその場で走った値（refTurn）と比べる。WIDE＝出口の膨らみ [m]。緑の「戻す」どおりに戻しても8〜19m膨らむので、7から広げた
-  var K = { ST_OK: 0.30, ST_RISK: 0.05, TURN_OK: 1.5, FAR: 5, DEEP: 6, WIDE: 20, SLOW: 6, IN: 60, PT: 6, ST_TOP: 0.10, TRY: 3, RATE: [1, 0.85, 0.7], NEAR: 70, PIT_EARLY: 4, BUOY_AT: 30 };   // 能力の成績に使う点（仮。直し方は 12e_school.js）：スタートは ST_TOP 以内で満点・ST_OK で0点、旋回は手本と同じ時間で満点・TURN_OK 秒遅れで0点（6回の平均）。NEAR＝レース練習で、マークの手前これ以内とターン中は吹き出しを出さない [m]。PIT_EARLY＝目安よりこの秒数を超えて早くコースに入ったら早すぎ
+  var K = { ST_OK: 0.30, ST_RISK: 0.05, TURN_OK: 1.5, FAR: 5, DEEP: 6, WIDE: 20, SLOW: 6, IN: 60, PT: 6, ST_TOP: 0.10, TRY: 3, NEAR: 70, PIT_EARLY: 4, BUOY_AT: 30 };   // 能力の成績に使う点（仮。直し方は 12e_school.js）：スタートは ST_TOP 以内で満点・ST_OK で0点、旋回は手本と同じ時間で満点・TURN_OK 秒遅れで0点（6回の平均）。NEAR＝レース練習で、マークの手前これ以内とターン中は吹き出しを出さない [m]。PIT_EARLY＝目安よりこの秒数を超えて早くコースに入ったら早すぎ
   var used = false, demoOn = false;   // この回に自動運転を使ったか（待機行動の間は数えない）・手本を見せている間か
   var cfg = null, paused = false, tick = null, job = 0, tSay = 0, el = {}, css = document.createElement('style');
   css.textContent = '#resOpen,#res,#stGo,#envLine{display:none!important}' +
@@ -7018,12 +7018,11 @@ var DRL = (function () {
   // 能力の成績に使う点のひとこと（能力を決めたあとの練習では出さない）
   var H = [[]], cur = null;   // H＝成績に入れた回の点（スタートは種類ごと、ほかは H[0]）、cur＝途中でやめるときに返す、終わった回までの結果
   function left(i) { return Math.max(0, K.TRY - H[i || 0].length); }
-  function pc(n) { return Math.round(K.RATE[n] * 100) + '%'; }
   // この回の点 v を成績に入れる。入れなければ false
   function count(v, i) { if (!cfg.std || used || !left(i)) return false; H[i || 0].push(v); return true; }
-  function leftText(i) { return !cfg.std ? '' : left(i) ? '<b>成績に入る：あと' + left(i) + '回</b><small>（次の回の上昇率 ' + pc(H[i || 0].length) + '）</small>' : '<b>自由練習</b>（成績は変わらない。好きなだけ走っていい）'; }
+  function leftText(i) { return !cfg.std ? '' : left(i) ? '<b>成績に入る：あと' + left(i) + '回</b><small>（回を重ねるほど、伸びは小さい）</small>' : '<b>自由練習</b>（成績は変わらない。好きなだけ走っていい）'; }
   // c＝この回が成績に入ったか
-  function ptText(h, c, i) { return !cfg.std ? '' : '<p>' + (used ? '<b class="ng">自動運転を使ったので、成績には入らない。</b>' : c ? h + '<small>（' + H[i || 0].length + '回目・上昇率 ' + pc(H[i || 0].length - 1) + '）</small>' : '自由練習なので、成績は変わらない。') + (c || used ? '<br>' + leftText(i) : '') + '</p>'; }
+  function ptText(h, c, i) { return !cfg.std ? '' : '<p>' + (used ? '<b class="ng">自動運転を使ったので、成績には入らない。</b>' : c ? h + '<small>（' + H[i || 0].length + '回目）</small>' : '自由練習なので、成績は変わらない。') + (c || used ? '<br>' + leftText(i) : '') + '</p>'; }
   function ptOne(name, p, c, i) { return ptText('<b>' + name + 'の成績 ' + p.toFixed(1) + '／' + K.PT + '点</b>', c, i); }
   function s2(x) { return x.toFixed(2); }
 

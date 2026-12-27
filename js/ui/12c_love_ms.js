@@ -51,7 +51,7 @@
       const W = L.wed, ptN = W ? (W.np ? `${esc(W.pt)}さん` : nm(W.id)) : '', me = racer(0), sp = W && W.id != null ? racer(W.id) : null;
       html = `<div class="rvt" style="color:#d6336c">♥ BABY</div><h3>${q.mom === 0 ? '妊娠がわかった' : `${ptN}の妊娠がわかった`}</h3>
         <p class="note" style="margin:0 0 6px">${E.nTxt(q.birth)}に誕生の予定（妊娠3か月）。</p>
-        <p class="note" style="margin:0 0 6px">${q.mom === 0 ? `あなたは今月から産休（${lvTxt(me).replace(/^産休：/, '')}）。斡旋・訓練なし。` : sp && sp.lvs ? `${nm(W.id)}は今月から${lvTxt(sp)}。` : ''}${me.sex === 'm' ? 'あなたは誕生の月から育休（3か月後以降の期末まで）。' : ''}復帰はB2級、能力は休んだ長さに応じて下がる（最長18か月で90%→95%）、3か月目に100%。</p>
+        <p class="note" style="margin:0 0 6px">${q.mom === 0 ? `あなたは今月から産休（${lvTxt(me).replace(/^産休：/, '')}）。斡旋・訓練なし。` : sp && sp.lvs ? `${nm(W.id)}は今月から${lvTxt(sp)}。` : ''}${me.sex === 'm' ? 'あなたは誕生の月から育休（3か月後以降の期末まで）。' : ''}復帰はB2級、能力は休んだ長さに応じて下がり、3か月目に元へ戻る。</p>
         <p class="note" style="margin:0;color:#a61e4d">休みの間、${ptN}の毎月のひとことは経過・育児の報告になる。イイね！をしない月が続くと不機嫌になり、誕生までに5回しないと離婚される。</p>${infoBtn}`;
     } else if (q.k === 'div') {   // ⑦d：離婚
       html = `<div class="rvt" style="color:#c92a2a">✕ DIVORCE</div><h3>${esc(q.pt)}と離婚</h3>${q.np ? `<div class="rvsay" style="--rc:#868e96">「${esc(q.text)}」<small>${esc(q.pt)}</small></div>` : sayH(q.id, q.text)}
