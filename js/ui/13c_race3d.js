@@ -2,7 +2,7 @@
 // ---------- 3D版を画面いっぱいに開く（R3D）：出走表の「レース開始」（結果を結果画面と成績へ渡す）と、養成所の授業 ----------
 // 年間キャリア・チャレンジ・単発の中身は変えない。使うのは、出走表ができた時点のレース R と、2D版の結果画面（showResult → record）だけ
 const R3D = (() => {
-  const SRC = 'r3/index.html?v=f1f7b2cc', LIMIT = 40000, TAC = { nige: 'sen', sashi: 'sashi', makuri: 'makuri' };
+  const SRC = 'r3/index.html?v=97f6a8d2', LIMIT = 40000, TAC = { nige: 'sen', sashi: 'sashi', makuri: 'makuri' };
   const css = document.createElement('style');
   css.textContent = '.r3trk{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}.r3trk .btn{min-height:44px;padding:8px 6px;font-size:14px}.r3trk p,.r3trk textarea{grid-column:1/-1;margin:0}.r3trk textarea{height:110px;font-size:12px}.ral{border-top:1px solid #5f3dc433;padding-top:6px;margin-top:6px}.ral.good p{color:#1f6b3a}.ral .btn{min-height:44px;padding:6px 12px;font-size:14px}.r3trk [hidden],.r3trk p:empty{display:none}#r3Box{position:fixed;inset:0;z-index:200;background:#062b3b;color:#fff}#r3Box div{background:#062b3b;z-index:1}#r3Box iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#r3Box div{position:absolute;inset:0;display:grid;place-content:center;gap:14px;text-align:center;font-weight:700;padding:20px}';
   document.head.append(css);

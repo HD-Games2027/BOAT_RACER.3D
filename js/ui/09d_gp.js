@@ -204,11 +204,11 @@
     const races = [];
     const add = (day, rno, kind, lineup) => races.push({ day, rno, kind, lineup, res: null });
     if (mm.days === 4) {
-      // 予選は1・2日目（各12R・1人3走、枠番は1-2・3-4・5-6枠から1回ずつ）。3日目：一般戦1〜9R＋準優勝戦10〜12R。4日目：一般戦1〜11R＋優勝戦12R
+      // 予選は1・2日目（各12R・1人3走、枠番は1-2・3-4・5-6枠から1回ずつ）。3日目：一般戦1〜9R＋準優勝戦10〜12R。4日目：一般戦1〜9R＋順位決定戦10・11R＋優勝戦12R
       for (const r of build4Yosen(ids)) add(r.day, r.rno, '予選', r.lineup);
       for (let i = 0; i < 9; i++) add(3, i + 1, '一般戦', null);
       [10, 11, 12].forEach(r => add(3, r, '準優勝戦', null));
-      for (let i = 0; i < 11; i++) add(4, i + 1, '一般戦', null);
+      for (let i = 0; i < 11; i++) add(4, i + 1, i < 9 ? '一般戦' : '順位決定戦', null);
       add(4, 12, '優勝戦', null);
     } else {
       // 6日間（G3・G2・G1・SG）：初日12Rはドリーム戦。予選は4日目まで（1日12R・1人6走・同じ枠番は1回まで）。準優の日・優勝戦の日は4日開催と同じ
@@ -235,10 +235,10 @@
       for (const [l, rd] of rest) { addR(day, rno, l, rd); if (++rno > 12) { day++; rno = 1; } }
       meet_dream = new Set(dream);
       if (day < semiDay) { day = semiDay; rno = 1; }
-      // 準優の日：予選が残っていればその後に一般戦（準優に乗れなかった選手）を9Rまで、10〜12Rが準優勝戦。優勝戦の日：一般戦1〜11R
+      // 準優の日：予選が残っていればその後に一般戦（準優に乗れなかった選手）を9Rまで、10〜12Rが準優勝戦。優勝戦の日：一般戦1〜9R＋順位決定戦10・11R＋優勝戦12R
       for (let k = rno; k <= 9; k++) add(semiDay, k, '一般戦', null);
       [10, 11, 12].forEach(r => add(semiDay, r, '準優勝戦', null));
-      for (let i = 0; i < 11; i++) add(mm.days, i + 1, '一般戦', null);
+      for (let i = 0; i < 11; i++) add(mm.days, i + 1, i < 9 ? '一般戦' : '順位決定戦', null);
       add(mm.days, 12, '優勝戦', null);
     }
     fixGaps(races, meet_dream); meet_dream = null;
@@ -254,6 +254,29 @@
     let L = [...byPlace(0), ...byPlace(1)];
     for (let pl = 2; L.length < 6 && pl < 6; pl++) L = L.concat(byPlace(pl));
     return L.slice(0, 6);
+  }
+  // 最終日（準優が3つの開催。2026-12-27 決定）：準優に出た18人は1走だけ。1・2着＝12R優勝戦、3・4着＝11R、5・6着＝10Rの順位決定戦（枠番は着順→予選順位）
+  //  準優でF・L・自分の責任の失格になった選手は順位決定戦に出ず、一般戦に1走。ほかの艇に当てられた失格（rs '外'）は順位決定戦のいちばん外の枠（どちらも2025年の公式成績でたしかめた形）
+  //  空いた席は、準優に出ていない選手から、賞典除外を除いて節間勝率の良い順に補う
+  function fillLast(meet, semis, fin) {
+    const last = k => dayRaces(meet, meet.days, k), jun = last('順位決定戦').filter(r => !r.lineup), gen = last('一般戦').filter(r => !r.lineup);
+    fin.lineup = finalSix(meet, semis);
+    if (jun.length < 2) { packDay(gen, meetRateWorst(meet, fin.lineup)); return; }
+    const st = standings(meet), rk = new Map(st.map((s, i) => [s.id, i])), dq = new Set(st.filter(s => s.out).map(s => s.id)), L = [], out = [];
+    for (const r of semis) for (const id of r.lineup) {
+      if (fin.lineup.includes(id)) continue;
+      const pl = r.res.order.indexOf(id);
+      if (pl >= 0) L.push([pl, id]); else if (r.res.rs && r.res.rs[id] === '外') L.push([9, id]); else out.push(id);
+    }
+    const six = L.sort((a, b) => (a[0] - b[0]) || (rk.get(a[1]) - rk.get(b[1]))).map(x => x[1]), semi = semis.flatMap(r => r.lineup);
+    for (const id of meetRateWorst(meet, semi).reverse()) { if (six.length >= 12) break; if (!dq.has(id)) six.push(id); }
+    jun[0].lineup = six.slice(6, 12); jun[1].lineup = six.slice(0, 6);   // 10R・11R
+    // 1〜9R：残りの選手。1Rは成績のいちばん悪い6人。1走だけなのは、準優で除かれた選手と成績の良い順、ほかは2走（3レース空ける）
+    const rest = meetRateWorst(meet, fin.lineup.concat(six, out)), n1 = 2 * (rest.length + out.length) - gen.length * 6;   // n1＝1走だけの人数
+    if (gen.length < 2 || n1 < out.length || n1 > rest.length + out.length - 6) { packDay(gen, out.concat(rest)); return; }
+    const cnt = {}; rest.forEach((id, i) => { cnt[id] = i < 6 ? 1 : i >= rest.length - (n1 - out.length) ? 1 : 2; }); out.forEach(id => { cnt[id] = 1; });
+    gen[0].lineup = shuffle(rest.slice(0, 6));
+    packSeats(meet, gen.slice(1), cnt);
   }
   // 節間の予選成績（ドリーム戦は 12・10・9・7・6・5点）
   function standings(meet) {
@@ -291,6 +314,7 @@
     if (meet.grad) return fillGrad(meet);
     const semis = meet.races.filter(r => r.kind === '準優勝戦'), fin = meet.races.find(r => r.kind === '優勝戦');
     const fdays = meet.days;
+    if (!fin.lineup) for (const r of meet.races) if (r.day === fdays && (r.rno === 10 || r.rno === 11) && r.kind === '一般戦' && !r.lineup && !r.res) r.kind = '順位決定戦';   // 前からのセーブ：最終日がまだ決まっていない開催は新しい番組に
     if (!semis[0].lineup && yosenDone(meet)) {
       const top = fillSemis(meet, semis);
       {      // 準優の日の一般戦（準優に乗れなかった選手）：最初の1レースは成績のいちばん悪い6人
@@ -300,9 +324,7 @@
       fixSeats(meet, semis.filter(r => r.lineup.length), true);   // 準優：同じ日の予選から3レース空ける（なるべく同じ枠番どうしで入れ替え）
     }
     if (!fin.lineup && semis.every(r => r.res)) {
-      fin.lineup = finalSix(meet, semis);
-      const worst = meetRateWorst(meet, fin.lineup);   // その時点の節間勝率が悪い順（3日目・5日目の一般戦と準優の結果も含む）
-      packDay(meet.races.filter(r => r.day === fdays && r.kind === '一般戦' && !r.lineup), worst);
+      fillLast(meet, semis, fin);
     }
     for (const r of meet.races) if (r.lineup && !r.lineup.length && !r.res) r.res = { order: [], flags: {}, skip: true };
   }

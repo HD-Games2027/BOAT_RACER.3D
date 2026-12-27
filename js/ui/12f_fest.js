@@ -33,7 +33,7 @@
     const T = E.festTel(C); if (!T) return false;
     const old = document.querySelector('.rvmodal'); if (old) old.remove();
     const el = document.createElement('div'); el.className = 'rvmodal';
-    el.innerHTML = `<div><div class="rvt" style="color:#1c7ea6">☎ 帰宅</div><h3>開催から帰ると、電話が鳴った</h3><p class="note" style="margin:0 0 4px">開催中は、電話などの通信機器を持ち込めない。同じ開催にいなかった人からの連絡は、帰ってから届く。</p>
+    el.innerHTML = `<div><div class="rvt" style="color:#1c7ea6">☎ 帰宅</div><h3>開催から帰ると、電話が鳴った</h3>
       ${T.L.map(x => `<div class="rvsay" style="--rc:${x.col}">「${esc(x.text)}」<small>${cB(x.cls)} ${x.ms ? '師匠 ' : ''}${esc(x.nm)}${x.tv ? '（優勝インタビューを見て）' : ''}${x.d ? `　<b class="${x.d > 0 ? 'feup' : 'fedn'}">好感度${x.d > 0 ? '↑' : '↓'}</b>` : ''}</small></div>`).join('')}
       <div class="cta" style="margin:12px 0 0"><button class="btn primary" id="telOk">閉じる</button></div></div>`;
     document.body.appendChild(el);

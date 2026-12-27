@@ -107,7 +107,9 @@
     if (meet.gp) { $('#srBody').innerHTML = gpBody(meet, st); $('#srQuit').hidden = false; $('#srQuit').textContent = 'キャリア表へ'; $('#srQuit').onclick = () => hub(); show('#scr-series'); festShow(); return; }
     const fin = meet.races.find(r => r.kind === '優勝戦'), semis = meet.races.filter(r => r.kind === '準優勝戦'), dream = meet.races.find(r => r.kind === 'ドリーム戦');
     if (fin.lineup && fin.lineup.length) body += `<div class="sec"><h2>優勝戦</h2><span>勝率点：1〜3着+1・4〜6着+2</span></div><div class="lineups">${lineupBox(fin, '優勝戦')}</div>`;
-    if (semis[0].lineup) body += `<div class="sec"><h2>準優勝戦</h2><span>各レース2着までが優勝戦へ</span></div><div class="lineups">${semis.slice().reverse().map(r => lineupBox(r, '準優勝戦')).join('')}</div>`;
+    const jun = meet.races.filter(r => r.kind === '順位決定戦' && r.lineup && r.lineup.length);
+    if (jun.length) body += `<div class="sec"><h2>順位決定戦</h2><span>11R＝準優勝戦の3・4着、10R＝5・6着</span></div><div class="lineups">${jun.slice().reverse().map(r => lineupBox(r, '順位決定戦')).join('')}</div>`;
+    if (semis[0].lineup) body += `<div class="sec"><h2>準優勝戦</h2><span>各レース2着までが優勝戦へ${meet.races.some(r => r.kind === '順位決定戦') ? '、3〜6着は最終日の順位決定戦へ' : ''}</span></div><div class="lineups">${semis.slice().reverse().map(r => lineupBox(r, '準優勝戦')).join('')}</div>`;
     // 前走：あなたが最後に走ったレースの結果（着順順）
     const last = meet.races.filter(r => r.res && !r.res.skip && r.lineup && r.lineup.includes(0)).sort((a, b) => (b.day - a.day) || (b.rno - a.rno))[0];
     if (last) body = `<div class="sec"><h2>前走</h2><span>${last.kind}${last.kind === 'ドリーム戦' ? '（予選得点 12・10・9・7・6・5点）' : ''}</span></div><div class="lineups">${lineupBox(last, last.kind)}</div>${raceTalk(last, 'post')}` + body;
