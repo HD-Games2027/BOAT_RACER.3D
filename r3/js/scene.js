@@ -7,9 +7,11 @@ var scene = new THREE.Scene();
 var SKY = new THREE.Color(0xa9cfe6), FOG = new THREE.Color(0xc4dbe8);
 scene.background = SKY;
 scene.fog = new THREE.Fog(FOG, 120, 650);
+// 水面の色で共通に使う値（雨のとき rain_draw.js が変える）。SEA：かすみの始まり・終わり [m]、日の照り返し 0〜1、雨粒の輪の多さ 0〜1。SEASKY：水面に映る空の色
+var SEA = new THREE.Vector4(scene.fog.near, scene.fog.far, 1, 0), SEASKY = new THREE.Color(0xcfe4f0);
 var camera = new THREE.PerspectiveCamera(70, 1, 0.05, 1500);
 camera.rotation.order = 'YXZ';
-scene.add(new THREE.HemisphereLight(0xdbeeff, 0x2f4a55, 0.85));
+var skyLight = new THREE.HemisphereLight(0xdbeeff, 0x2f4a55, 0.85); scene.add(skyLight);
 var sun = new THREE.DirectionalLight(0xfff4e0, 0.9);
 var SUN = new THREE.Vector3(-0.45, 0.62, 0.64).normalize();
 sun.position.copy(SUN).multiplyScalar(100); scene.add(sun);
@@ -26,27 +28,30 @@ function applyQ(q) {
 
 // ---------- 水面 ----------
 var water, waterMat = new THREE.ShaderMaterial({
-  uniforms: { uT: { value: 0 }, uSun: { value: SUN }, uFog: { value: FOG }, uSky: { value: new THREE.Color(0xcfe4f0) }, uDeep: { value: new THREE.Color(0x1d4d5e) }, uShal: { value: new THREE.Color(0x3b7d86) }, uWv: { value: new THREE.Vector4(1, 0, 0, 0) } },   // uWv：風波の進む向き x・z、波高 [m]、白波の量（60回目。env_ui.js）
+  uniforms: { uT: { value: 0 }, uSun: { value: SUN }, uFog: { value: FOG }, uSky: { value: SEASKY }, uSea: { value: SEA }, uDeep: { value: new THREE.Color(0x1d4d5e) }, uShal: { value: new THREE.Color(0x3b7d86) }, uWv: { value: new THREE.Vector4(1, 0, 0, 0) } },   // uWv：風波の進む向き x・z、波高 [m]、白波の量（60回目。env_ui.js）
   vertexShader: [
     'uniform float uT; varying vec3 vW;',
     'float h(vec2 p){return 0.05*sin(dot(p,vec2(0.21,0.13))+uT*1.3)+0.035*sin(dot(p,vec2(-0.17,0.29))+uT*1.7)+0.02*sin(dot(p,vec2(0.43,-0.37))+uT*2.3);}',
     'void main(){vec4 w=modelMatrix*vec4(position,1.0);w.y+=h(w.xz);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}'
   ].join('\n'),
   fragmentShader: [
-    'uniform float uT; uniform vec3 uSun,uFog,uSky,uDeep,uShal; uniform vec4 uWv; varying vec3 vW;',
+    'uniform float uT; uniform vec3 uSun,uFog,uSky,uDeep,uShal; uniform vec4 uWv,uSea; varying vec3 vW;',
     'float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);vec4 k=vec4(0.0,1.0,57.0,58.0)+dot(i,vec2(1.0,57.0));k=fract(sin(k)*43758.5453);return mix(mix(k.x,k.y,f.x),mix(k.z,k.w,f.x),f.y);}',
     'vec2 g(vec2 p,vec2 k,float a,float s){float t=dot(p,k)+uT*s;return a*k*cos(t);}',
+    // 雨粒の輪：升目ごとに1つ、ずらした時刻に広がって消える（uSea.w＝輪が出る升目の割合）
+    'vec2 drop(vec2 p,float o){vec2 i=floor(p);float h=fract(sin(dot(i,vec2(12.71,31.17))+o)*4375.85),t=uT*1.8+h*7.0,k=fract(sin(h*91.7+floor(t))*437.58);t=fract(t);vec2 q=fract(p)-0.5-0.3*vec2(k-0.5,h-0.5);float r=length(q)+0.001,w=(r-t*0.32)*16.0;return step(k,uSea.w)*q/r*w*exp(-w*w)*(1.0-t);}',
     'void main(){vec2 p=vW.xz;vec2 d=vec2(0.0);',
     'd+=g(p,vec2(0.21,0.13),0.05,1.3);d+=g(p,vec2(-0.17,0.29),0.035,1.7);d+=g(p,vec2(0.43,-0.37),0.02,2.3);',
     'd+=g(p,vec2(1.7,0.9),0.012,3.1);d+=g(p,vec2(-1.1,2.3),0.009,3.9);d+=g(p,vec2(3.1,-2.6),0.006,5.2);d+=g(p,vec2(-4.7,-3.3),0.004,6.1);',
     'vec3 v=normalize(cameraPosition-vW);float dist=length(cameraPosition-vW);vec2 e=uWv.xy;vec2 q=vec2(-e.y,e.x);float cap=0.0;',
     'if(uWv.z>0.001){float A=uWv.z*0.5*(1.0-smoothstep(40.0,220.0,dist))*(0.55+0.9*nz(p*0.23+e*uT*-0.3));d+=g(p,e*4.6+q*0.9,A*0.55,-6.7);d+=g(p,e*3.3-q*1.3,A*0.6,-5.9);d+=g(p,e*6.9+q*2.1,A*0.25,-8.4);',
     'vec2 c=vec2(dot(p,e)-uT*1.6,dot(p,q));cap=uWv.w*smoothstep(0.74-0.12*uWv.w,0.90,0.65*nz(c*vec2(1.5,0.5))+0.35*nz(c*vec2(4.7,1.9)))*smoothstep(0.35,0.65,nz(c*0.16+7.0))*(1.0-smoothstep(60.0,260.0,dist));}',
+    'if(uSea.w>0.001&&dist<30.0){float k=0.9*(1.0-smoothstep(8.0,30.0,dist));d+=k*(drop(p*2.6,0.0)+drop(p*4.1+3.7,1.7));}',
     'vec3 n=normalize(vec3(-d.x,1.0,-d.y));',
     'float fr=pow(1.0-max(dot(n,v),0.0),4.0);fr=mix(0.04,1.0,fr);',
     'vec3 base=mix(uDeep,uShal,0.5+0.5*n.x);vec3 col=mix(base,uSky,fr*0.85);',
-    'vec3 r=reflect(-v,n);float sp=pow(max(dot(r,uSun),0.0),120.0)*1.4;col+=vec3(1.0,0.97,0.9)*sp;col=mix(col,vec3(0.93,0.97,0.98),cap*0.8);',
-    'float f=smoothstep(120.0,650.0,dist);gl_FragColor=vec4(mix(col,uFog,f),1.0);}'
+    'vec3 r=reflect(-v,n);float sp=pow(max(dot(r,uSun),0.0),120.0)*1.4*uSea.z;col+=vec3(1.0,0.97,0.9)*sp;col=mix(col,vec3(0.93,0.97,0.98),cap*0.8);',
+    'float f=smoothstep(uSea.x,uSea.y,dist);gl_FragColor=vec4(mix(col,uFog,f),1.0);}'
   ].join('\n')
 });
 function buildWater(seg) {

@@ -21,7 +21,7 @@ var R3L = (function () {
     var e = document.createElement('div'); e.id = 'r3Env'; g('hud').append(e); })();
   // コース図は、水面のある所だけを切り出して大きく描く（hud.js の drawMini は mini.width×height を画の大きさとして使うので、倍率を掛けた紙に描かせる）
   (function () { var k = Math.min(3, window.devicePixelRatio || 1) * 0.9, W = 300, H = 100; mini.width = W * k; mini.height = H * k; mc.setTransform(k, 0, 0, k, 0, 0); mini = { width: W, height: H }; ENVUI.mini = function () {}; })();
-  function envText() { var c = world.opt.env; document.getElementById('r3Env').innerHTML = !c ? '' : (c.ws ? ENV.DIR[c.dir] + ' ' + c.ws + 'm' : '無風') + ' <br>波 ' + c.wave + 'cm'; }
+  function envText() { var c = world.opt.env, e = document.getElementById('r3Env'); e.style.lineHeight = c && c.rain ? 1.2 : ''; e.innerHTML = !c ? '' : (c.ws ? ENV.DIR[c.dir] + ' ' + c.ws + 'm' : '無風') + ' <br>波 ' + c.wave + 'cm' + (c.rain ? ' <br>' + ENV.RAIN[c.rain].n : ''); }
   [ENVUI, MOTUI, SKLUI, TUNUI].forEach(function (u) { u.draw = function () {}; });
   reset = function () {};
   var tick0 = RACE.tick; RACE.tick = function (r) { tick0(r); if (wt && r === race) { wt.tick(); sy.tick(); } };
@@ -46,7 +46,7 @@ var R3L = (function () {
     CRB.put(world, q); WLD.setCap(world, o.cap);
     q.nos.forEach(function (n, j) { if (j + 1 !== o.meFr) RV_NO[k++] = n; });
     paintBoat(o.meFr, q.nos[o.meFr - 1]); world.me.fr = o.meFr; world.me.auto = false;
-    WLD.reset(world); rvPaint(); MODE.arm(); trail.length = 0; recClear(); sea(o.env); envText();
+    WLD.reset(world); rvPaint(); MODE.arm(); trail.length = 0; recClear(); ENVUI.look(); envText();
   }
   function load(m) {
     if (cur) return; cur = m; var o = m.q.opt; put(m.q);
@@ -54,8 +54,6 @@ var R3L = (function () {
     var p = document.createElement('p'); p.id = 'r3Info'; p.textContent = m.label + '　' + o.meFr + '号艇　' + ENV.text(o.env); document.getElementById('stGo').prepend(p);
     requestAnimationFrame(watch);
   }
-  // 水面の見た目（env_ui.js の look と同じ式。look が公開されたら、そちらを呼ぶ）
-  function sea(c) { if (ENVUI.look) return ENVUI.look(); var a = !c.ws ? 0.6 : { tail: 0, head: Math.PI, left: Math.PI / 2, right: -Math.PI / 2 }[c.dir]; waterMat.uniforms.uWv.value.set(Math.cos(a), Math.sin(a), c.wave / 100, Math.max(0, Math.min(1, (c.ws - 4) / 4))); }
   function done() { if (sent || !race.over) return; sent = true; var o = CRB.res(race, wt, cur.q.ids), s = STY.score(sy.m); if (s) o.sty = s; send({ r3: 'res', key: cur.key, o: o, trk: track() }); }   // sty＝自分の走りの攻め具合（性格を動かす材料。自動運転を使ったら付けない）
   // 航跡（要点と全文）。この画面は結果のあと閉じるので、コピーと保存は親の結果画面で行う。端末に残すとセーブの場所を1MBほど使うので、渡したら消す
   function track() { recKeep(); try { localStorage.removeItem(LAST_KEY); } catch (e) {} try { return lastTrack ? { brief: TRB.brief(lastTrack), all: lastTrack } : null; } catch (e) { return null; } }

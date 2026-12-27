@@ -248,6 +248,9 @@ body.stg #stTag{top:calc(176px + min(64vw,31vh,340px) + env(safe-area-inset-top)
 #stGo #enBox .tn button.on{background:#ffd84a;color:#111}#stGo #enBox .tn button:disabled{opacity:.3}
 #enBox p{margin:5px 0 0;font-size:12px;line-height:1.4}#enBox:empty{display:none}
 @media (orientation:landscape) and (max-height:500px){#stGo #enBox{grid-column:1/3;grid-row:6}#stGo #enBox .tn button{padding:7px 0}}
+/* 122回目：雨。ヘルメットの雨粒は、景色と操作の表示の間に重ねる */
+#rainCv{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}#rainCv[hidden]{display:none}
+#envPick .r{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-weight:700;font-size:14px}#envPick .r select{flex:1;min-height:44px;margin:0;font-size:16px;border-radius:8px}
 </style>
 <style>
 /* 真上から見た画：上に重ねる情報（2D版の theme.css の見た目：すりガラス・角丸）。クラス名は tv- で始め、3D版の画面とぶつからないようにする */
@@ -367,6 +370,8 @@ body.topv #mapWrap { top: calc(64px + env(safe-area-inset-top)); }
   <select id="evM"><option value="draw">レースごとに抽選</option><option value="calm">無風・波なし</option><option value="set">自分で決める</option></select>
   <div id="evBody"><label>風速 <span class="v" id="evWsV"></span></label><input type="range" id="evWs" min="0" max="8" step="1">
   <select id="evDir"><option value="tail">追い風（ホームで1マークへ）</option><option value="head">向かい風</option><option value="left">左横風</option><option value="right">右横風</option></select></div>
+  <label>雨</label><select id="evRain"></select>
+  <small>雨が強いほど、遠くが見えにくくなり、ヘルメットに当たる雨粒が増えます。艇の走りは変わりません。</small>
   <small>抽選：0〜5mが9割、6〜8mはまれ。波は風が強いほど高くなります。追い風はホームが速く、強いと差しが入りやすくなります。向かい風は起こしからの加速が鈍く、バックが速くなります。波が高いほど速さと横の踏ん張りが落ち、パワーのあるモーターほど影響が小さくなります。風7m以上か波8cm以上では、全艇に安定板が付きます（揺れにくい代わりに最高速が下がる）。走っている間は次のレースから変わります。</small>
   <label>自動で走る艇の数（自分のほかに）</label>
   <div id="rvN" style="display:flex;gap:5px;margin:4px 0 8px"></div>
@@ -409,7 +414,7 @@ body.topv #mapWrap { top: calc(64px + env(safe-area-inset-top)); }
 <div id="stHint" hidden></div>
 <div id="stTag" hidden></div>
 <div id="stRow" hidden></div>
-<div id="stGo" class="pan" hidden><button>ピット離れ</button><button id="stSkip">待機位置から始める</button>点線に沿って、ブイと2マークを左に回ってコースへ。スティックに触れている間は手動、放すと自動で進みます。コースに入ったら、握った瞬間が「起こし」。<button id="envLine" type="button" aria-expanded="false"><span id="envTx"></span><small id="envOp">変える ▼</small></button><div id="envPick" hidden><div class="g" id="envDirs"><button type="button" data-d="draw">抽選</button><button type="button" data-d="calm">無風</button><button type="button" data-d="tail">追い風</button><button type="button" data-d="head">向かい風</button><button type="button" data-d="left">左横風</button><button type="button" data-d="right">右横風</button></div><div class="w" id="envWs"><button type="button" data-s="-1" aria-label="風を弱く">−</button><b id="envWsV"></b><button type="button" data-s="1" aria-label="風を強く">＋</button></div></div><div id="enBox"></div><div id="tnBox"></div><div id="motTb" class="mot"></div></div>
+<div id="stGo" class="pan" hidden><button>ピット離れ</button><button id="stSkip">待機位置から始める</button>点線に沿って、ブイと2マークを左に回ってコースへ。スティックに触れている間は手動、放すと自動で進みます。コースに入ったら、握った瞬間が「起こし」。<button id="envLine" type="button" aria-expanded="false"><span id="envTx"></span><small id="envOp">変える ▼</small></button><div id="envPick" hidden><div class="g" id="envDirs"><button type="button" data-d="draw">抽選</button><button type="button" data-d="calm">無風</button><button type="button" data-d="tail">追い風</button><button type="button" data-d="head">向かい風</button><button type="button" data-d="left">左横風</button><button type="button" data-d="right">右横風</button></div><div class="w" id="envWs"><button type="button" data-s="-1" aria-label="風を弱く">−</button><b id="envWsV"></b><button type="button" data-s="1" aria-label="風を強く">＋</button></div><label class="r">雨 <select id="envRain"></select></label></div><div id="enBox"></div><div id="tnBox"></div><div id="motTb" class="mot"></div></div>
 <div id="pitBar" class="pan" hidden><div><b id="pitMsg"></b><small id="pitSub"></small></div><button id="pitSkip">飛ばす</button></div>
 <div id="res" class="pan" hidden>
   <div class="hd"><h3>レース結果</h3><button id="resClose">閉じる</button></div><div id="resRows"></div><p id="resLaps"></p>
@@ -436,7 +441,7 @@ window.R3LD = 1;
   addEventListener('load', function () { late = true; });
   function next() {
     if (i === L.length) { if (late) dispatchEvent(new Event('load')); return; }   // 取り直しで遅れたときは、読み終わりの合図をもう一度出す
-    var s = document.createElement('script'); s.src = L[i][0] + '?v=49d941df' + (n ? '-' + n : ''); s.onerror = again;
+    var s = document.createElement('script'); s.src = L[i][0] + '?v=5b6c81a5' + (n ? '-' + n : ''); s.onerror = again;
     s.onload = function () { if (!window[L[i][1]]) return again(); i++; n = 0; next(); }; document.body.appendChild(s);
   }
   function again() {

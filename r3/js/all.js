@@ -149,14 +149,18 @@ var ENV = (function () {
     SW: 0.5, SC: 0.6, SD: 0.095,         // 安定板：波・横風の影響の倍率、板の抵抗 [N/(m/s)²]（最高速が約2km/h落ちる）
     SWS: 7, SWH: 8                       // 安定板を付ける風速 [m/s]・波高 [cm]（どちらか以上）
   };
+  // 雨（122回目、ユーザーの希望）：強さの段階と1時間の雨量 mm。「強い雨」20〜30mm・「激しい雨」30〜50mm は気象庁の区分、その真ん中あたりの値。見え方だけに使う（rain_draw.js）。艇の走りには効かない
+  var RAIN = [{ n: 'なし', mm: 0 }, { n: '小雨', mm: 2 }, { n: '雨', mm: 8 }, { n: '強い雨', mm: 25 }, { n: '激しい雨', mm: 45 }];
+  // 雨の抽選：雨の日の割合は2D版の天候と同じ（風5m以上は1/3、ほかは1/4）。雨の日の強さは 小雨50・雨30・強い雨15・激しい雨5%（仮）
+  function drawRain(rnd, ws) { if (rnd() >= (ws >= 5 ? 1 / 3 : 1 / 4)) return 0; var r = rnd(); return r < 0.5 ? 1 : r < 0.8 ? 2 : r < 0.95 ? 3 : 4; }
   var DIR = { calm: '無風', tail: '追い風', head: '向かい風', left: '左横風', right: '右横風' };
-  function cond(ws, dir, wave) { ws = Math.max(0, ws); if (!ws) dir = 'calm'; wave = Math.max(0, wave); return { ws: dir === 'calm' ? 0 : ws, dir: dir, wave: wave, ph: 0, stab: ws >= K.SWS || wave >= K.SWH }; }
+  function cond(ws, dir, wave, rain) { ws = Math.max(0, ws); if (!ws) dir = 'calm'; wave = Math.max(0, wave); return { ws: dir === 'calm' ? 0 : ws, dir: dir, wave: wave, rain: rain || 0, ph: 0, stab: ws >= K.SWS || wave >= K.SWH }; }
   // 風速から見込む波高 [cm]（乱数 r 0〜1 で −1〜+2cm）
   function waveOf(ws, r) { return Math.max(0, Math.round(ws * 1.1 + r * 3 - 1)); }
   // 抽選：0〜5mが90%（等確率）、6m 5%・7m 3%・8m 2%。向きは 追い風・向かい風 各1/3、左・右の横風 各1/6
   function draw(rnd) {
     var r = rnd(), ws = r < 0.9 ? Math.floor(r / 0.9 * 6) : r < 0.95 ? 6 : r < 0.98 ? 7 : 8, d = ['tail', 'head', 'head', 'tail', 'left', 'right'][Math.min(5, Math.floor(rnd() * 6))];
-    var c = cond(ws, d, waveOf(ws, rnd())); c.ph = rnd() * 100; return c;
+    var c = cond(ws, d, waveOf(ws, rnd())); c.ph = rnd() * 100; c.rain = drawRain(rnd, ws); return c;
   }
   function apply(S, c, t) {
     if (!c || !c.ws && !c.wave) return S; var sc = c.stab ? K.SC : 1;
@@ -177,8 +181,8 @@ var ENV = (function () {
     var a = 1.9 * s.x + 1.3 * s.z, b = 0.83 * s.x - 1.7 * s.z; o.mx += K.WM * s.eH * pl * (0.6 * Math.sin(a * 0.5 + 2.1 * t) + 0.4 * Math.sin(b * 0.7 + 3.3 * t));
     return o;
   }
-  function text(c) { return !c ? '無風・波なし' : (c.ws ? DIR[c.dir] + ' ' + c.ws + 'm' : '無風') + '・波 ' + c.wave + 'cm' + (c.stab ? '・安定板' : ''); }
-  return { K: K, DIR: DIR, cond: cond, waveOf: waveOf, draw: draw, apply: apply, grip: grip, force: force, text: text };
+  function text(c) { return !c ? '無風・波なし' : (c.ws ? DIR[c.dir] + ' ' + c.ws + 'm' : '無風') + (c.ws || c.wave ? '・波 ' + c.wave + 'cm' : '・波なし') + (c.rain ? '・' + RAIN[c.rain].n : '') + (c.stab ? '・安定板' : ''); }
+  return { K: K, DIR: DIR, RAIN: RAIN, drawRain: drawRain, cond: cond, waveOf: waveOf, draw: draw, apply: apply, grip: grip, force: force, text: text };
 })();
 if (typeof module !== 'undefined') module.exports = ENV;
 
@@ -4056,9 +4060,11 @@ var scene = new THREE.Scene();
 var SKY = new THREE.Color(0xa9cfe6), FOG = new THREE.Color(0xc4dbe8);
 scene.background = SKY;
 scene.fog = new THREE.Fog(FOG, 120, 650);
+// 水面の色で共通に使う値（雨のとき rain_draw.js が変える）。SEA：かすみの始まり・終わり [m]、日の照り返し 0〜1、雨粒の輪の多さ 0〜1。SEASKY：水面に映る空の色
+var SEA = new THREE.Vector4(scene.fog.near, scene.fog.far, 1, 0), SEASKY = new THREE.Color(0xcfe4f0);
 var camera = new THREE.PerspectiveCamera(70, 1, 0.05, 1500);
 camera.rotation.order = 'YXZ';
-scene.add(new THREE.HemisphereLight(0xdbeeff, 0x2f4a55, 0.85));
+var skyLight = new THREE.HemisphereLight(0xdbeeff, 0x2f4a55, 0.85); scene.add(skyLight);
 var sun = new THREE.DirectionalLight(0xfff4e0, 0.9);
 var SUN = new THREE.Vector3(-0.45, 0.62, 0.64).normalize();
 sun.position.copy(SUN).multiplyScalar(100); scene.add(sun);
@@ -4075,27 +4081,30 @@ function applyQ(q) {
 
 // ---------- 水面 ----------
 var water, waterMat = new THREE.ShaderMaterial({
-  uniforms: { uT: { value: 0 }, uSun: { value: SUN }, uFog: { value: FOG }, uSky: { value: new THREE.Color(0xcfe4f0) }, uDeep: { value: new THREE.Color(0x1d4d5e) }, uShal: { value: new THREE.Color(0x3b7d86) }, uWv: { value: new THREE.Vector4(1, 0, 0, 0) } },   // uWv：風波の進む向き x・z、波高 [m]、白波の量（60回目。env_ui.js）
+  uniforms: { uT: { value: 0 }, uSun: { value: SUN }, uFog: { value: FOG }, uSky: { value: SEASKY }, uSea: { value: SEA }, uDeep: { value: new THREE.Color(0x1d4d5e) }, uShal: { value: new THREE.Color(0x3b7d86) }, uWv: { value: new THREE.Vector4(1, 0, 0, 0) } },   // uWv：風波の進む向き x・z、波高 [m]、白波の量（60回目。env_ui.js）
   vertexShader: [
     'uniform float uT; varying vec3 vW;',
     'float h(vec2 p){return 0.05*sin(dot(p,vec2(0.21,0.13))+uT*1.3)+0.035*sin(dot(p,vec2(-0.17,0.29))+uT*1.7)+0.02*sin(dot(p,vec2(0.43,-0.37))+uT*2.3);}',
     'void main(){vec4 w=modelMatrix*vec4(position,1.0);w.y+=h(w.xz);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}'
   ].join('\n'),
   fragmentShader: [
-    'uniform float uT; uniform vec3 uSun,uFog,uSky,uDeep,uShal; uniform vec4 uWv; varying vec3 vW;',
+    'uniform float uT; uniform vec3 uSun,uFog,uSky,uDeep,uShal; uniform vec4 uWv,uSea; varying vec3 vW;',
     'float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);vec4 k=vec4(0.0,1.0,57.0,58.0)+dot(i,vec2(1.0,57.0));k=fract(sin(k)*43758.5453);return mix(mix(k.x,k.y,f.x),mix(k.z,k.w,f.x),f.y);}',
     'vec2 g(vec2 p,vec2 k,float a,float s){float t=dot(p,k)+uT*s;return a*k*cos(t);}',
+    // 雨粒の輪：升目ごとに1つ、ずらした時刻に広がって消える（uSea.w＝輪が出る升目の割合）
+    'vec2 drop(vec2 p,float o){vec2 i=floor(p);float h=fract(sin(dot(i,vec2(12.71,31.17))+o)*4375.85),t=uT*1.8+h*7.0,k=fract(sin(h*91.7+floor(t))*437.58);t=fract(t);vec2 q=fract(p)-0.5-0.3*vec2(k-0.5,h-0.5);float r=length(q)+0.001,w=(r-t*0.32)*16.0;return step(k,uSea.w)*q/r*w*exp(-w*w)*(1.0-t);}',
     'void main(){vec2 p=vW.xz;vec2 d=vec2(0.0);',
     'd+=g(p,vec2(0.21,0.13),0.05,1.3);d+=g(p,vec2(-0.17,0.29),0.035,1.7);d+=g(p,vec2(0.43,-0.37),0.02,2.3);',
     'd+=g(p,vec2(1.7,0.9),0.012,3.1);d+=g(p,vec2(-1.1,2.3),0.009,3.9);d+=g(p,vec2(3.1,-2.6),0.006,5.2);d+=g(p,vec2(-4.7,-3.3),0.004,6.1);',
     'vec3 v=normalize(cameraPosition-vW);float dist=length(cameraPosition-vW);vec2 e=uWv.xy;vec2 q=vec2(-e.y,e.x);float cap=0.0;',
     'if(uWv.z>0.001){float A=uWv.z*0.5*(1.0-smoothstep(40.0,220.0,dist))*(0.55+0.9*nz(p*0.23+e*uT*-0.3));d+=g(p,e*4.6+q*0.9,A*0.55,-6.7);d+=g(p,e*3.3-q*1.3,A*0.6,-5.9);d+=g(p,e*6.9+q*2.1,A*0.25,-8.4);',
     'vec2 c=vec2(dot(p,e)-uT*1.6,dot(p,q));cap=uWv.w*smoothstep(0.74-0.12*uWv.w,0.90,0.65*nz(c*vec2(1.5,0.5))+0.35*nz(c*vec2(4.7,1.9)))*smoothstep(0.35,0.65,nz(c*0.16+7.0))*(1.0-smoothstep(60.0,260.0,dist));}',
+    'if(uSea.w>0.001&&dist<30.0){float k=0.9*(1.0-smoothstep(8.0,30.0,dist));d+=k*(drop(p*2.6,0.0)+drop(p*4.1+3.7,1.7));}',
     'vec3 n=normalize(vec3(-d.x,1.0,-d.y));',
     'float fr=pow(1.0-max(dot(n,v),0.0),4.0);fr=mix(0.04,1.0,fr);',
     'vec3 base=mix(uDeep,uShal,0.5+0.5*n.x);vec3 col=mix(base,uSky,fr*0.85);',
-    'vec3 r=reflect(-v,n);float sp=pow(max(dot(r,uSun),0.0),120.0)*1.4;col+=vec3(1.0,0.97,0.9)*sp;col=mix(col,vec3(0.93,0.97,0.98),cap*0.8);',
-    'float f=smoothstep(120.0,650.0,dist);gl_FragColor=vec4(mix(col,uFog,f),1.0);}'
+    'vec3 r=reflect(-v,n);float sp=pow(max(dot(r,uSun),0.0),120.0)*1.4*uSea.z;col+=vec3(1.0,0.97,0.9)*sp;col=mix(col,vec3(0.93,0.97,0.98),cap*0.8);',
+    'float f=smoothstep(uSea.x,uSea.y,dist);gl_FragColor=vec4(mix(col,uFog,f),1.0);}'
   ].join('\n')
 });
 function buildWater(seg) {
@@ -4428,12 +4437,12 @@ var WAKE_SH_N = [
 var WAKE_GRAD = true, WAKE_H1 = 0.2;   // 0.2m＝実際のレースで、できたての波頭の高いほうから約3%
 var crestMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, side: THREE.DoubleSide,
-  uniforms: { uT: { value: 0 }, uSun: { value: SUN }, uFog: { value: FOG }, uSky: { value: new THREE.Color(0xcfe4f0) }, uDeep: { value: new THREE.Color(0x1d4d5e) }, uShal: { value: new THREE.Color(0x3b7d86) }, uG: { value: WAKE_GRAD ? 1 : 0 } },
+  uniforms: { uT: { value: 0 }, uSea: { value: SEA }, uSun: { value: SUN }, uFog: { value: FOG }, uSky: { value: SEASKY }, uDeep: { value: new THREE.Color(0x1d4d5e) }, uShal: { value: new THREE.Color(0x3b7d86) }, uG: { value: WAKE_GRAD ? 1 : 0 } },
   vertexShader: [WAKE_SH_H,
     'attribute vec3 nrm; attribute float a; attribute float fo; attribute float s; attribute float e;',
     'varying vec3 vW; varying vec3 vN; varying float va; varying float vfo; varying float vs; varying float ve;',
     'void main(){vec4 w=modelMatrix*vec4(position,1.0);w.y+=h(w.xz);vW=w.xyz;vN=nrm;va=a;vfo=fo;vs=s;ve=e;vec4 q=viewMatrix*w;q.xyz*=1.0-min(0.3,0.25/length(q.xyz));gl_Position=projectionMatrix*q;}'].join('\n'),
-  fragmentShader: ['uniform float uT; uniform float uG; uniform vec3 uSun,uFog,uSky,uDeep,uShal;', WAKE_SH_N,
+  fragmentShader: ['uniform float uT; uniform float uG; uniform vec4 uSea; uniform vec3 uSun,uFog,uSky,uDeep,uShal;', WAKE_SH_N,
     'varying vec3 vW; varying vec3 vN; varying float va; varying float vfo; varying float vs; varying float ve;',
     'void main(){vec2 p=vW.xz;vec2 d=amb(p);',
     // ケルビン波の短い山：波頭に沿って斜めに並ぶさざ波（波頭の中ほどで強い）
@@ -4441,21 +4450,21 @@ var crestMat = new THREE.ShaderMaterial({
     'vec3 n=normalize(vec3(vN.x-d.x+rip*0.3,vN.y,vN.z-d.y+rip*0.3));vec3 v=normalize(cameraPosition-vW);float dist=length(cameraPosition-vW);',
     'float fr=pow(1.0-max(dot(n,v),0.0),4.0);fr=mix(0.04,1.0,fr);',
     'vec3 base=mix(uDeep,uShal,0.5+0.5*n.x);vec3 col=mix(base,uSky,fr*0.85);',
-    'vec3 r=reflect(-v,n);float sp=pow(max(dot(r,uSun),0.0),120.0)*1.4;col+=vec3(1.0,0.97,0.9)*sp;',
+    'vec3 r=reflect(-v,n);float sp=pow(max(dot(r,uSun),0.0),120.0)*1.4*uSea.z;col+=vec3(1.0,0.97,0.9)*sp;',
     // 砕ける白：波頭の上ほど・まだらに
     'float nz=vn(vec2(vs*0.9,ve*2.2+uT*0.4))*0.6+vn(vec2(vs*2.7+ve*1.3,ve*5.0))*0.4;float fz=vfo*smoothstep(0.45,0.8,nz+0.3*vfo);col=mix(mix(col,vec3(0.94,0.97,1.0),clamp(fz,0.0,0.85)),mix(col,vec3(1.0),clamp(vfo,0.0,1.0)),uG);',
-    'float f=smoothstep(120.0,650.0,dist);gl_FragColor=vec4(mix(col,uFog,f),va);}'].join('\n')
+    'float f=smoothstep(uSea.x,uSea.y,dist);gl_FragColor=vec4(mix(col,uFog,f),va);}'].join('\n')
 });
 var foamMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, side: THREE.DoubleSide,
-  uniforms: { uT: { value: 0 }, uFog: { value: FOG }, uG: { value: WAKE_GRAD ? 1 : 0 } },
+  uniforms: { uT: { value: 0 }, uSea: { value: SEA }, uFog: { value: FOG }, uG: { value: WAKE_GRAD ? 1 : 0 } },
   vertexShader: [WAKE_SH_H, 'attribute float a; attribute float u;', 'varying vec3 vW; varying float va; varying float vu;',
     'void main(){vec4 w=modelMatrix*vec4(position,1.0);w.y+=h(w.xz);vW=w.xyz;va=a;vu=u;vec4 q=viewMatrix*w;q.xyz*=1.0-min(0.3,0.25/length(q.xyz));gl_Position=projectionMatrix*q;}'].join('\n'),
-  fragmentShader: ['uniform float uT; uniform float uG; uniform vec3 uFog;', WAKE_SH_N, 'varying vec3 vW; varying float va; varying float vu;',
+  fragmentShader: ['uniform float uT; uniform float uG; uniform vec4 uSea; uniform vec3 uFog;', WAKE_SH_N, 'varying vec3 vW; varying float va; varying float vu;',
     'void main(){vec2 p=vW.xz;float m=vn(p*1.3+vec2(uT*0.2,0.0))*0.6+vn(p*3.7-vec2(0.0,uT*0.5))*0.4;',
     'float al=va*smoothstep(0.25,0.75,m+va*0.45)*(1.0-smoothstep(0.6,1.0,abs(vu)))*0.9;',
     'vec3 col=mix(mix(vec3(0.55,0.72,0.75),vec3(0.95,0.98,1.0),smoothstep(0.3,0.8,m)),vec3(1.0),uG);al=mix(al,clamp(va*(1.0-smoothstep(0.3,1.0,abs(vu))),0.0,1.0),uG);',
-    'float f=smoothstep(120.0,650.0,length(cameraPosition-vW));gl_FragColor=vec4(mix(col,uFog,f),al);}'].join('\n')
+    'float f=smoothstep(uSea.x,uSea.y,length(cameraPosition-vW));gl_FragColor=vec4(mix(col,uFog,f),al);}'].join('\n')
 });
 var WN = 126, wakeNC = 9, wakeR = null;
 function makeGrid(nc, mat, attrs) {
@@ -5727,22 +5736,152 @@ var PITUI = (function () {
 })();
 
 ;
+// ==== js/rain_draw.js
+// 一人称3D — 雨の見た目（RAINV、122回目）：落ちてくる雨・遠くのかすみ・空と水面の色・ヘルメットのシールドに当たって流れる雨粒。世界は読むだけで、走りには影響しない
+// ※ 雨の強さの段階と雨量は env.js（ENV.RAIN）。見え方は雨量 R [mm/h] から計算する
+//  ・遠くの見え方：雨が光をさえぎる割合 σ＝0.16·R^0.74 [1/km]（Shipley ら 1974 の実測の式）。強い雨は 1km 先で約2割、激しい雨は約7%しか景色が残らない。ふだんのかすみに掛け合わせる
+//  ・雨粒の大きさと数：マーシャル・パルマーの分布 N＝8000·exp(−Λd) [個/m³/mm]、Λ＝4.1·R^−0.21。真ん中の大きさ 3.67/Λ mm。落ちる速さ 9.65−10.3·exp(−0.6d) [m/s]（アトラスら 1973）
+//  ・シールドの雨粒：向かってくる空気と落ちる速さで当たる数が決まり、重さ・空気に押される力・表面張力で留まる力の差で流れる。止まっていれば下へ、走れば外と上へ流れる
+var RAINV = (function () {
+  var K = {
+    BOX: [9, 6, 9], SHOW: 0.012, MAX: 4200,   // 落ちてくる雨を描く箱（目のまわり）[m]・箱の中の雨粒のうち描く割合（重さのため）・上限の数
+    EXP: 1 / 50,                             // 雨粒が線に見える長さ：目に残る時間 [s]
+    VW: 0.11, LEAN: 0.26,                    // シールドの、画面の横いっぱいに見えている幅 [m]・上向きの傾き [rad]（どちらも仮）
+    DV: 1.5, NV: 260,                        // シールドに描く雨粒：これより大きい粒だけ [mm]・同時に置く数の上限
+    SP: 1.5, CA: 0.35, CD: 0.5, CF: 900, VM: 0.7, // 当たって広がる倍率・表面張力で留まる力の係数（前後の接触角の差）・空気に押される係数・流れにくさ・流れる速さの上限 [m/s]
+    PUP: 0.0012,                             // ひとみの半径 [m]（昼の明るさ）。シールドは目に近くピントが合わないので、粒はこの分だけ大きく、ふちがぼけて見える
+    FILM: 0.14                               // 激しい雨の中を全速で走るとき、シールドの水の膜で景色が白くなる割合（仮）
+  };
+  var SKY0 = SKY.clone(), FOG0 = FOG.clone(), SEA0 = SEASKY.clone(), SK1 = new THREE.Color(0x98a5ac), FG1 = new THREE.Color(0xa3afb5), NEAR = SEA.x, FAR = SEA.y, SUN0 = sun.intensity, AMB0 = skyLight.intensity;
+  var lv = 0, R = 0, nDrop = 0, nVis = 0, nFall = 0, D50 = 0, fall = 0, wind = { x: 0, z: 0 };
+  function smooth(d) { return UTL.smooth((d - NEAR) / (FAR - NEAR)); }
+  // c＝世界の条件（ENV.cond）。雨なしなら、前とまったく同じ見た目
+  function set(c) {
+    lv = c && c.rain || 0; R = ENV.RAIN[lv].mm; var L = 4.1 * Math.pow(R || 1, -0.21), sig = R ? 0.16 * Math.pow(R, 0.74) / 1000 : 0, k = lv ? 0.35 + 0.65 * Math.pow(R / 45, 0.5) : 0;
+    D50 = 3.67 / L; fall = 9.65 - 10.3 * Math.exp(-0.6 * D50); nDrop = R ? 8000 / L * Math.exp(-L) : 0; nVis = R ? 8000 / L * Math.exp(-L * K.DV) : 0;
+    wind.x = !c ? 0 : c.dir === 'tail' ? c.ws : c.dir === 'head' ? -c.ws : 0; wind.z = !c ? 0 : c.dir === 'left' ? c.ws : c.dir === 'right' ? -c.ws : 0;
+    // かすみ：ふだんの見え方 × exp(−σ·距離) を、始まり・終わりの2つの距離で表す（残りが8割・2割になる所で合わせる）
+    var a = 0, b = 0, d; for (d = 5; d < 1200 && !b; d += 1) { var T = (1 - smooth(d)) * Math.exp(-sig * d); if (!a && T < 0.8) a = d; if (T < 0.2) b = d; }
+    var w = (b - a) / 0.426, n = a - 0.287 * w; SEA.x = scene.fog.near = lv ? n : NEAR; SEA.y = scene.fog.far = lv ? n + w : FAR;   // smoothstep が 0.2・0.8 になるのは 0.287・0.713
+    SEA.z = lv ? 0 : 1; SEA.w = lv ? Math.min(1, 0.12 + 0.88 * R / 45) : 0;
+    SKY.copy(SKY0).lerp(SK1, k); FOG.copy(FOG0).lerp(FG1, k); scene.fog.color.copy(FOG); SEASKY.copy(SEA0).lerp(FG1, k); sun.intensity = SUN0 * (lv ? 0.35 * (1 - 0.6 * k) : 1); skyLight.intensity = AMB0 * (1 - 0.12 * k);
+    if (lv && !fallM) makeFall(); if (fallM) { fallM.visible = !!lv; nFall = Math.min(K.MAX, nDrop * K.BOX[0] * K.BOX[1] * K.BOX[2] * K.SHOW); }
+    cv.hidden = !lv; if (!lv) V.length = 0;
+  }
+
+  // ---------- 落ちてくる雨 ----------
+  // 箱の中の点を、目の動きと雨の動きに合わせてずらし、はみ出したら反対側へ回す（計算は GPU。毎コマ送るのはずれだけ）。線の向きは、艇から見た雨の速さ
+  var fallM = null, fu = { uO: { value: new THREE.Vector3() }, uV: { value: new THREE.Vector3() }, uB: { value: new THREE.Vector3(K.BOX[0], K.BOX[1], K.BOX[2]) }, uW: { value: 0 }, uPx: { value: 1 }, uD: { value: 1 }, uC: { value: new THREE.Color(0xe4ecf0) } };
+  function makeFall() {
+    var n = K.MAX, p = new Float32Array(n * 12), q = new Float32Array(n * 8), ix = new Uint16Array(n * 6), g = new THREE.BufferGeometry(), i, j;
+    for (i = 0; i < n; i++) { var x = Math.random(), y = Math.random(), z = Math.random(); for (j = 0; j < 4; j++) { p.set([x, y, z], (i * 4 + j) * 3); q.set([j & 1 ? 1 : -1, j >> 1], (i * 4 + j) * 2); } ix.set([0, 1, 2, 2, 1, 3].map(function (k) { return i * 4 + k; }), i * 6); }
+    g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('c', new THREE.BufferAttribute(q, 2)); g.setIndex(new THREE.BufferAttribute(ix, 1));
+    fallM = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      uniforms: fu, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: ['uniform vec3 uO,uV,uB; uniform float uW,uPx,uD; attribute vec2 c; varying float va; varying vec2 vc;',
+        'void main(){vec3 o=mod(position*uB+uO,uB)-0.5*uB;vec4 a=viewMatrix*vec4(cameraPosition+o,1.0),b=viewMatrix*vec4(cameraPosition+o-uV,1.0);float y=cameraPosition.y+o.y;',
+        'float z=max(0.01,-a.z);vec2 s=a.xy/z-b.xy/max(0.01,-b.z);s=normalize(s+vec2(1e-5,0.0));float w=max(uW,1.6*uD*z/uPx);',   // 細すぎて消えないよう、幅は画面の1.6画素まで。その分うすくする
+        'vec4 e=mix(a,b,c.y);e.xy+=vec2(-s.y,s.x)*c.x*w*0.5;vc=c;va=min(1.0,uW*uPx/z/(1.6*uD));',
+        'va=(0.42+0.4*va)*smoothstep(0.35,0.9,z)*(1.0-smoothstep(0.35*uB.x,0.5*uB.x,length(o.xz)))*step(0.0,y)*step(0.2,-b.z);gl_Position=projectionMatrix*e;}'].join('\n'),
+      fragmentShader: 'uniform vec3 uC; varying float va; varying vec2 vc; void main(){gl_FragColor=vec4(uC,va*(1.0-abs(vc.x)*0.6)*(1.0-0.7*vc.y));}'
+    })); fallM.frustumCulled = false; fallM.renderOrder = 5; scene.add(fallM);
+  }
+  var off = new THREE.Vector3();
+  function wrap(v, b) { return v - Math.floor(v / b) * b; }
+  function falling(dt, vx, vz) {
+    fallM.geometry.setDrawRange(0, 6 * Math.round(nFall * (qNow === 'low' ? 0.5 : 1)));   // 画質が「低」のときは半分
+    off.x = wrap(off.x + wind.x * dt, K.BOX[0]); off.y = wrap(off.y - fall * dt, K.BOX[1]); off.z = wrap(off.z + wind.z * dt, K.BOX[2]); var c = camera.position;
+    fu.uO.value.set(wrap(off.x - c.x, K.BOX[0]), wrap(off.y - c.y, K.BOX[1]), wrap(off.z - c.z, K.BOX[2]));
+    fu.uV.value.set(wind.x - vx, -fall, wind.z - vz).multiplyScalar(K.EXP); fu.uW.value = D50 / 1000; fu.uD.value = renderer.getPixelRatio(); fu.uPx.value = renderer.domElement.height / (2 * Math.tan(camera.fov * D / 2));
+  }
+
+  // ---------- ヘルメットのシールドの雨粒 ----------
+  var cv = document.createElement('canvas'), c2 = cv.getContext('2d'), V = [], acc = 0, spr = null, W = 0, H = 0, film = 0; cv.id = 'rainCv'; cv.hidden = true;
+  (document.getElementById('topCv') || cvs).insertAdjacentElement('afterend', cv);
+  // 1粒の絵：水の玉はレンズになり、景色が上下さかさまに見える（上が水面の暗い色、下が空の明るい色）。目に近いのでふちはぼける
+  function sprite() {
+    var s = document.createElement('canvas'), g = s.getContext('2d'), n = 64, r = 27; s.width = s.height = n; g.translate(n / 2, n / 2);
+    var a = g.createLinearGradient(0, -r, 0, r); a.addColorStop(0, 'rgba(24,46,56,.62)'); a.addColorStop(0.42, 'rgba(70,98,108,.30)'); a.addColorStop(0.62, 'rgba(190,206,212,.30)'); a.addColorStop(1, 'rgba(244,249,251,.80)');
+    g.fillStyle = a; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill();
+    var m = g.createRadialGradient(0, 0, r * 0.62, 0, 0, r); m.addColorStop(0, 'rgba(0,0,0,0)'); m.addColorStop(0.45, 'rgba(0,0,0,.25)'); m.addColorStop(1, 'rgba(0,0,0,1)'); g.globalCompositeOperation = 'destination-out'; g.fillStyle = m; g.fillRect(-n / 2, -n / 2, n, n);
+    g.globalCompositeOperation = 'source-over'; m = g.createRadialGradient(-r * 0.26, -r * 0.36, 0, -r * 0.26, -r * 0.36, r * 0.3); m.addColorStop(0, 'rgba(255,255,255,.45)'); m.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = m; g.fillRect(-n / 2, -n / 2, n, n); return s;
+  }
+  function size() { W = innerWidth; H = innerHeight; var k = Math.min(1.5, window.devicePixelRatio || 1); cv.width = Math.round(W * k); cv.height = Math.round(H * k); c2.setTransform(k, 0, 0, k, 0, 0); }
+  // 当たった粒。近くに粒があれば1つにまとまる。r は貼りついた粒の半径 [m]（かさは r³ に比例）
+  function land(x, y, r, u) {
+    // 速く当たるほど広くはじけ、まわりの粒をまとめる（はじける広さは止まった粒の 1＋u/20 倍・仮）。大きくなった粒は空気に押されて流れ出す
+    for (var i = V.length - 1, w = r * (1 + u / 20); i >= 0; i--) { var o = V[i], q = o.r * 0.8 + w; if ((o.x - x) * (o.x - x) + (o.y - y) * (o.y - y) < q * q) { r = Math.cbrt(r * r * r + o.r * o.r * o.r); V.splice(i, 1); } }
+    r = Math.min(0.0045, r);
+    if (V.length >= K.NV) V.shift(); V.push({ x: x, y: y, r: r, vx: 0, vy: 0, hit: 0.1, tr: 0, run: 0, a: x * 9000 });
+  }
+  // f 前から当たる空気・l 左から当たる空気の速さ [m/s]（頭の向きから見て）
+  function visor(dt, f, l, roll) {
+    if (W !== innerWidth || H !== innerHeight) size(); var px = W / K.VW, hw = K.VW / 2, hh = H / px / 2, flux = Math.max(0, f * Math.cos(K.LEAN) + fall * Math.sin(K.LEAN)), L = 4.1 * Math.pow(R, -0.21), i, j, o;
+    acc = Math.min(20, acc + nVis * flux * 4 * hw * hh * dt); while (acc >= 1) { acc--; land((Math.random() * 2 - 1) * hw, (Math.random() * 2 - 1) * hh, Math.min(5, K.DV - Math.log(1 - Math.random()) / L) / 2000 * K.SP, flux); }
+    var gx = Math.sin(roll), gy = Math.cos(roll);
+    for (i = V.length - 1; i >= 0; i--) {
+      o = V[i]; o.hit -= dt; var m = 2094 * o.r * o.r * o.r, u = Math.max(0, f), ex = o.x / 0.09 * 1.5 * u - l * 0.6, ey = (o.y - 0.02) / 0.09 * 1.5 * u, e = Math.hypot(ex, ey), q = 0.6 * K.CD * 1.57 * o.r * o.r * e;   // 前からの空気は、まん中（少し下）で止まり、外へ行くほど速い
+      var Fx = m * 9.81 * gx + q * ex, Fy = m * 9.81 * gy + q * ey, F = Math.hypot(Fx, Fy), hold = 0.072 * 2 * o.r * K.CA * (Math.hypot(o.vx, o.vy) > 0.01 ? 0.5 : 1), v = F > hold ? Math.min(K.VM, (F - hold) / (K.CF * 0.001 * o.r)) : 0, a = Math.min(1, dt * 14);
+      o.vx += ((F ? Fx / F : 0) * v - o.vx) * a; o.vy += ((F ? Fy / F : 0) * v - o.vy) * a; o.x += o.vx * dt; o.y += o.vy * dt; var s = Math.hypot(o.vx, o.vy) * dt;
+      if (Math.hypot(o.vx, o.vy) < 0.02) o.run *= Math.max(0, 1 - dt * 3);
+      if (s > 0) { // 流れる粒は、通り道の粒を飲みこみ、うしろに小さな粒を残す
+        for (j = V.length - 1; j >= 0; j--) { var z = V[j]; if (z === o || z.r > o.r) continue; var d = o.r + z.r * 0.6; if (Math.abs(z.x - o.x) < d && Math.abs(z.y - o.y) < d) { o.r = Math.min(0.0045, Math.cbrt(o.r * o.r * o.r + z.r * z.r * z.r)); V.splice(j, 1); if (j < i) i--; } }
+        o.tr += s; o.run = Math.min(0.022, o.run + s); if (o.tr > 0.011 && o.r > 0.0011 && V.length < K.NV) { o.tr = 0; var b = o.r * (0.22 + 0.2 * Math.random()); o.r = Math.cbrt(o.r * o.r * o.r - b * b * b); V.unshift({ x: o.x - o.vx * 0.02, y: o.y - o.vy * 0.02, r: b, vx: 0, vy: 0, hit: 0, tr: 0, run: 0, a: 0 }); i++; }
+      }
+      if (Math.abs(o.x) > hw + 0.006 || Math.abs(o.y) > hh + 0.006) V.splice(i, 1);
+    }
+    // 描く
+    if (!spr) spr = sprite(); c2.clearRect(0, 0, W, H);
+    film += (K.FILM * Math.min(1, R * flux / (45 * 22)) - film) * Math.min(1, dt * 2); if (film > 0.004) { c2.fillStyle = 'rgba(205,216,221,' + film.toFixed(3) + ')'; c2.fillRect(0, 0, W, H); }
+    for (i = 0; i < V.length; i++) {
+      o = V[i]; var X = W / 2 + o.x * px, Y = H / 2 + o.y * px, r = (o.r + K.PUP) * px * 1.18, sp = Math.hypot(o.vx, o.vy), st = 1 + Math.min(1.6, sp * 5);
+      if (o.hit > 0) { // 叩きつけられた瞬間：しぶきの細かい粒が輪になって飛び散る
+        var h = 1 - o.hit / 0.1, q = r * (0.9 + 1.5 * h); c2.globalAlpha = 0.75 * (1 - h); c2.fillStyle = '#f0f7fa'; c2.beginPath();
+        for (j = 0; j < 9; j++) { var A = o.a + j * 0.7 + (j % 3) * 0.16, B = q * (1 + (j % 4) * 0.16), C = r * (0.07 + 0.05 * (j % 3)); c2.moveTo(X + Math.cos(A) * B + C, Y + Math.sin(A) * B); c2.arc(X + Math.cos(A) * B, Y + Math.sin(A) * B, C, 0, 7); } c2.fill();
+      }
+      if (o.run > 0.004 && sp > 0.01) { // 流れたあとに残る水のすじ
+        var l2 = o.run * px, dx = o.vx / sp, dy = o.vy / sp, g = c2.createLinearGradient(X, Y, X - dx * l2, Y - dy * l2); g.addColorStop(0, 'rgba(222,234,239,.5)'); g.addColorStop(1, 'rgba(222,234,239,0)');
+        c2.globalAlpha = 0.8; c2.strokeStyle = g; c2.lineWidth = r * 0.9; c2.lineCap = 'round'; c2.beginPath(); c2.moveTo(X, Y); c2.lineTo(X - dx * l2, Y - dy * l2); c2.stroke();
+      }
+      c2.globalAlpha = Math.min(1, 2 * o.r / (o.r + K.PUP));   // 小さい粒ほど、ぼけてうすい
+      if (sp < 0.02) { c2.drawImage(spr, X - r, Y - r, 2 * r, 2 * r); continue; }
+      c2.save(); c2.translate(X, Y); c2.rotate(Math.atan2(o.vy, o.vx)); c2.scale(st, 1 / Math.sqrt(st)); c2.rotate(-Math.atan2(o.vy, o.vx)); c2.drawImage(spr, -r, -r, 2 * r, 2 * r); c2.restore();
+    }
+    c2.globalAlpha = 1;
+  }
+  // 真上から見た画：上から落ちていく雨（まん中へ縮む短い線）と、水面の輪
+  function above() {
+    if (W !== innerWidth || H !== innerHeight) size(); c2.clearRect(0, 0, W, H); var n = Math.round(Math.min(160, nDrop * 0.3 * W * H / 330000)), i, a = Math.hypot(W, H) / 2; c2.lineWidth = 1;
+    c2.strokeStyle = 'rgba(225,238,244,.34)'; c2.beginPath(); for (i = 0; i < n; i++) { var x = Math.random() * W, y = Math.random() * H, k = 0.05 + 0.05 * Math.random(); c2.moveTo(x, y); c2.lineTo(x + (W / 2 - x) * k, y + (H / 2 - y) * k); } c2.stroke();
+    c2.strokeStyle = 'rgba(225,238,244,.26)'; c2.beginPath(); for (i = 0; i < n; i++) { x = Math.random() * W; y = Math.random() * H; k = 1 + 3 * Math.random(); c2.moveTo(x + k, y); c2.arc(x, y, k, 0, 7); } c2.stroke();
+  }
+  // 毎コマ main.js から呼ぶ。S 自分の艇・look 頭の横向き [rad]・top 真上の画か
+  function frame(dt, S, look, top) {
+    if (!lv) return; if (top) { V.length = 0; above(); return; } var vx = UTL.velX(S), vz = UTL.velZ(S), y = S.psi + look, c = Math.cos(y), s = Math.sin(y), ax = vx - wind.x, az = vz - wind.z;
+    falling(dt, vx, vz); visor(dt, ax * c - az * s, -ax * s - az * c, -camera.rotation.z);
+  }
+  return { K: K, set: set, frame: frame, level: function () { return lv; }, count: function () { return V.length; } };
+})();
+
+;
 // ==== js/env_ui.js
 // 一人称3D — 風と波の画面：レースごとの抽選・出走前の表示・ミニマップの矢印・水面の見た目・「水面」の設定（60回目）
 // ※ 条件の決め方と物理は env.js（ENV）。ここは割り当てと表示だけ。state.js のあとに読む
 var ENVUI = (function () {
-  var el = function (id) { return document.getElementById(id); }, KEY = 'fpvEnv', st = { m: 'draw', ws: 3, dir: 'tail' }, U = waterMat.uniforms;
-  try { var j = JSON.parse(localStorage.getItem(KEY) || 'null'); if (j) { if (/^(draw|calm|set)$/.test(j.m)) st.m = j.m; if (j.ws >= 0 && j.ws <= 8) st.ws = j.ws | 0; if (ENV.DIR[j.dir] && j.dir !== 'calm') st.dir = j.dir; } } catch (e) {}
+  var el = function (id) { return document.getElementById(id); }, KEY = 'fpvEnv', st = { m: 'draw', ws: 3, dir: 'tail', rn: -1 }, U = waterMat.uniforms;
+  try { var j = JSON.parse(localStorage.getItem(KEY) || 'null'); if (j) { if (/^(draw|calm|set)$/.test(j.m)) st.m = j.m; if (j.ws >= 0 && j.ws <= 8) st.ws = j.ws | 0; if (ENV.DIR[j.dir] && j.dir !== 'calm') st.dir = j.dir; if (j.rn >= -1 && j.rn < ENV.RAIN.length) st.rn = j.rn | 0; } } catch (e) {}
   function save() { UTL.save(KEY, st); }
   // このレースの条件を決める（やり直すたび。state.js の reset から）
   function draw() {
     var c = null; if (st.m === 'draw') c = ENV.draw(Math.random); else if (st.m === 'set') { c = ENV.cond(st.ws, st.dir, ENV.waveOf(st.ws, 0.5)); c.ph = Math.random() * 100; }
+    var rn = st.rn >= 0 ? st.rn : c && st.m === 'draw' ? c.rain : ENV.drawRain(Math.random, c ? c.ws : 0);   // 雨は風と別に選べる（−1＝抽選）
+    if (rn && !c) c = ENV.cond(0, 'calm', 0); if (c) c.rain = rn;
     world.opt.env = c; look();
   }
   // 水面の見た目：さざ波の向きと高さ・白波
   function look() {
     var c = world.opt.env, a = !c || !c.ws ? 0.6 : c.dir === 'tail' ? 0 : c.dir === 'head' ? Math.PI : c.dir === 'left' ? Math.PI / 2 : -Math.PI / 2;
-    U.uWv.value.set(Math.cos(a), Math.sin(a), c ? c.wave / 100 : 0, c ? Math.max(0, Math.min(1, (c.ws - 4) / 4)) : 0);
+    U.uWv.value.set(Math.cos(a), Math.sin(a), c ? c.wave / 100 : 0, c ? Math.max(0, Math.min(1, (c.ws - 4) / 4)) : 0); RAINV.set(c);
   }
   function text() { return ENV.text(world.opt.env); }
   function show() { el('envTx').textContent = text(); pick(); }
@@ -5751,24 +5890,25 @@ var ENVUI = (function () {
   function pick() {
     var on = st.m === 'set' ? st.dir : st.m; el('envPick').hidden = !open; el('motTb').hidden = open; el('envLine').setAttribute('aria-expanded', open); el('envOp').textContent = open ? '閉じる ▲' : '変える ▼';
     el('envDirs').querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.d === on); });
-    el('envWs').classList.toggle('off', st.m !== 'set'); el('envWsV').textContent = '風速 ' + st.ws + 'm';
+    el('envWs').classList.toggle('off', st.m !== 'set'); el('envWsV').textContent = '風速 ' + st.ws + 'm'; el('envRain').value = st.rn;
   }
   el('envLine').addEventListener('click', function () { open = !open; pick(); });
   el('envDirs').addEventListener('click', function (e) { var d = e.target.dataset.d; if (!d) return; if (d === 'draw' || d === 'calm') st.m = d; else { st.m = 'set'; st.dir = d; if (!st.ws) st.ws = 1; } change(); });
   el('envWs').addEventListener('click', function (e) { var q = +e.target.dataset.s; if (!q) return; st.ws = Math.max(1, Math.min(8, st.ws + q)); st.m = 'set'; change(); });
+  ['envRain', 'evRain'].forEach(function (id) { el(id).innerHTML = '<option value="-1">レースごとに抽選</option>' + ENV.RAIN.map(function (r, i) { return '<option value="' + i + '">' + r.n + '</option>'; }).join(''); el(id).addEventListener('change', function (e) { st.rn = +e.target.value; change(); }); });
   // ミニマップ：風が吹いていく向きの矢印と風速・波高
   function mini(mc, w, h) {
     var c = world.opt.env, x = 26, y = h - 24; if (!c) return; mc.save(); mc.fillStyle = '#fff'; mc.font = '700 20px sans-serif';
     if (c.ws) { mc.save(); mc.translate(x, y); mc.rotate({ tail: 0, head: Math.PI, left: Math.PI / 2, right: -Math.PI / 2 }[c.dir]); mc.scale(1.9, 1.9); mc.fillStyle = c.ws >= 5 ? '#ffd84a' : '#bfe6ff'; mc.beginPath(); mc.moveTo(10, 0); mc.lineTo(1, -6); mc.lineTo(1, -2.2); mc.lineTo(-9, -2.2); mc.lineTo(-9, 2.2); mc.lineTo(1, 2.2); mc.lineTo(1, 6); mc.closePath(); mc.fill(); mc.restore(); }
-    mc.fillText((c.ws ? '風' + c.ws + 'm ' : '無風 ') + '波' + c.wave + 'cm', c.ws ? x + 26 : 8, y + 7); mc.restore();
+    mc.fillText((c.ws ? '風' + c.ws + 'm ' : '無風 ') + '波' + c.wave + 'cm' + (c.rain ? ' ' + ENV.RAIN[c.rain].n : ''), c.ws ? x + 26 : 8, y + 7); mc.restore();
   }
-  function apply() { el('evBody').hidden = st.m !== 'set'; el('evM').value = st.m; el('evWs').value = st.ws; el('evWsV').textContent = st.ws + 'm'; el('evDir').value = st.dir; }
+  function apply() { el('evBody').hidden = st.m !== 'set'; el('evM').value = st.m; el('evWs').value = st.ws; el('evWsV').textContent = st.ws + 'm'; el('evDir').value = st.dir; el('evRain').value = st.rn; }
   function change() { save(); apply(); if (!world.go) { draw(); WLD.setFrame(world, world.me.fr); show(); MOTUI.table(); } }   // 走っている間は次のレースから
   el('evM').addEventListener('change', function (e) { st.m = e.target.value; change(); });
   el('evWs').addEventListener('input', function (e) { st.ws = +e.target.value; change(); });
   el('evDir').addEventListener('change', function (e) { st.dir = e.target.value; change(); });
   apply();
-  return { draw: draw, show: show, mini: mini, text: text };
+  return { draw: draw, look: look, show: show, mini: mini, text: text };
 })();
 
 ;
@@ -6541,6 +6681,7 @@ function frame(now) {
   camera.rotation.set(-0.09 + AT.hp + wf.p * 0.7, S.psi - Math.PI / 2 + look * 135 * D, (AT.hr) * (1 - Math.abs(look) * 0.6));
   if (window.__ext) { var e = window.__ext; _a.set(e[0], e[1], e[2]); _a.applyMatrix4(boat.matrixWorld); camera.position.copy(_a); _b.set(0, 0.3, 0).applyMatrix4(boat.matrixWorld); camera.lookAt(_b); } // 確認用：外から見る
   goalLine();
+  RAINV.frame(dt, S, look * 135 * D, TOPUI.on());
   if (TOPUI.on()) TOPUI.draw(dt); else renderer.render(scene, camera);
   // 実際に進んでいる方向の印
   var vm = document.getElementById('velMark');
@@ -6733,7 +6874,7 @@ var R3L = (function () {
     var e = document.createElement('div'); e.id = 'r3Env'; g('hud').append(e); })();
   // コース図は、水面のある所だけを切り出して大きく描く（hud.js の drawMini は mini.width×height を画の大きさとして使うので、倍率を掛けた紙に描かせる）
   (function () { var k = Math.min(3, window.devicePixelRatio || 1) * 0.9, W = 300, H = 100; mini.width = W * k; mini.height = H * k; mc.setTransform(k, 0, 0, k, 0, 0); mini = { width: W, height: H }; ENVUI.mini = function () {}; })();
-  function envText() { var c = world.opt.env; document.getElementById('r3Env').innerHTML = !c ? '' : (c.ws ? ENV.DIR[c.dir] + ' ' + c.ws + 'm' : '無風') + ' <br>波 ' + c.wave + 'cm'; }
+  function envText() { var c = world.opt.env, e = document.getElementById('r3Env'); e.style.lineHeight = c && c.rain ? 1.2 : ''; e.innerHTML = !c ? '' : (c.ws ? ENV.DIR[c.dir] + ' ' + c.ws + 'm' : '無風') + ' <br>波 ' + c.wave + 'cm' + (c.rain ? ' <br>' + ENV.RAIN[c.rain].n : ''); }
   [ENVUI, MOTUI, SKLUI, TUNUI].forEach(function (u) { u.draw = function () {}; });
   reset = function () {};
   var tick0 = RACE.tick; RACE.tick = function (r) { tick0(r); if (wt && r === race) { wt.tick(); sy.tick(); } };
@@ -6758,7 +6899,7 @@ var R3L = (function () {
     CRB.put(world, q); WLD.setCap(world, o.cap);
     q.nos.forEach(function (n, j) { if (j + 1 !== o.meFr) RV_NO[k++] = n; });
     paintBoat(o.meFr, q.nos[o.meFr - 1]); world.me.fr = o.meFr; world.me.auto = false;
-    WLD.reset(world); rvPaint(); MODE.arm(); trail.length = 0; recClear(); sea(o.env); envText();
+    WLD.reset(world); rvPaint(); MODE.arm(); trail.length = 0; recClear(); ENVUI.look(); envText();
   }
   function load(m) {
     if (cur) return; cur = m; var o = m.q.opt; put(m.q);
@@ -6766,8 +6907,6 @@ var R3L = (function () {
     var p = document.createElement('p'); p.id = 'r3Info'; p.textContent = m.label + '　' + o.meFr + '号艇　' + ENV.text(o.env); document.getElementById('stGo').prepend(p);
     requestAnimationFrame(watch);
   }
-  // 水面の見た目（env_ui.js の look と同じ式。look が公開されたら、そちらを呼ぶ）
-  function sea(c) { if (ENVUI.look) return ENVUI.look(); var a = !c.ws ? 0.6 : { tail: 0, head: Math.PI, left: Math.PI / 2, right: -Math.PI / 2 }[c.dir]; waterMat.uniforms.uWv.value.set(Math.cos(a), Math.sin(a), c.wave / 100, Math.max(0, Math.min(1, (c.ws - 4) / 4))); }
   function done() { if (sent || !race.over) return; sent = true; var o = CRB.res(race, wt, cur.q.ids), s = STY.score(sy.m); if (s) o.sty = s; send({ r3: 'res', key: cur.key, o: o, trk: track() }); }   // sty＝自分の走りの攻め具合（性格を動かす材料。自動運転を使ったら付けない）
   // 航跡（要点と全文）。この画面は結果のあと閉じるので、コピーと保存は親の結果画面で行う。端末に残すとセーブの場所を1MBほど使うので、渡したら消す
   function track() { recKeep(); try { localStorage.removeItem(LAST_KEY); } catch (e) {} try { return lastTrack ? { brief: TRB.brief(lastTrack), all: lastTrack } : null; } catch (e) { return null; } }
