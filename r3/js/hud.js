@@ -27,7 +27,7 @@ function drawMini() {
   trail.forEach(function (p, i) { if (i) mc.lineTo(X(p[0]), Y(p[1])); else mc.moveTo(X(p[0]), Y(p[1])); }); mc.stroke();
   [M1, M2].forEach(function (m) { mc.fillStyle = '#ff7a2a'; mc.beginPath(); mc.arc(X(m.x), Y(m.z), 3.2, 0, 7); mc.fill(); });
   mc.fillStyle = '#fff'; mc.font = '9px sans-serif'; mc.fillText('1M', X(M1.x) - 6, Y(M1.z) - 6); mc.fillText('2M', X(M2.x) - 6, Y(M2.z) - 6);
-  PITUI.mini(mc, X, Y); ENVUI.mini(mc, w, h);
+  PITUI.mini(mc, X, Y);
   world.rivals.forEach(function (o) {
     mc.save(); mc.translate(X(o.S.x), Y(o.S.z)); mc.rotate(-o.S.psi);
     mc.fillStyle = FRAMES[o.fr].main; mc.strokeStyle = o.fr === 2 ? '#fff' : '#111'; mc.lineWidth = 1;

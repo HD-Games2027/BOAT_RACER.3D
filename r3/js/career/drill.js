@@ -102,7 +102,7 @@ var DRL = (function () {
   // ---------- 1. 画面の見方 ----------
   var RUN = [
     { s: '#hPos', t: '順位と周回', h: '左が、6艇の中の<b>いまの順位</b>。右が、<b>3周のうちの何周目か</b>だ。' },
-    { s: '#r3Env', t: '風と波', h: '<b>風の向きと強さ、波の高さ</b>だ。追い風・向かい風は、スタートする直線で見た向き。' },
+    { s: '#envIc', t: '風と波', h: '左が<b>風</b>、右が<b>波</b>だ。絵の上が、<b>自分の艇の前</b>。矢印は進む向きで、艇が曲がると回る。' },
     { s: '#velMark', pad: 26, t: '進行方向の円', h: '<b>いちばん大事な印だ。</b>円の位置が、艇が<b>実際に進んでいる先</b>だ。' },
     { s: '#velMark', pad: 26, t: '円の中の白い艇', h: '白い艇は、<b>艇首の向き</b>。ボートは滑りながら曲がるので、進む先とはずれる。' },
     { s: '#velMark', pad: 26, t: '円の「1M」「2M」', h: '<b>マークのある方向</b>だ。次に向かうマークが黄色になる。' },
@@ -125,6 +125,7 @@ var DRL = (function () {
     { s: '#stHint', t: '目安の使い方', h: '針では、5の数字から大きい目盛りを数えると読みやすい。能力が上がるほど、読みは0秒に近い、きわどいスタートになる。この目安は、<b>一気にいっぱいまで握ったとき</b>の時間だ。ゆっくり握れば、その分だけ遅く着く。最後は針と線を見て合わせろ。' }
   ];
   function look() {
+    // sceneA だけ弱い風と波を入れる（アイコンの矢印を見せるため。練習ではないので、成績には関係しない）
     var i = 0, L = RUN;
     function show() {
       if (i < 0) i = 0; if (i >= L.length) return L === RUN ? sceneB() : end();
@@ -134,7 +135,7 @@ var DRL = (function () {
     }
     function dial(t) { var c = STG.clock; if (t != null) STG.clock = function () { return t; }; STUI.draw(); STG.clock = c; }   // 説明用に、大時計だけを t 秒の姿で描く（なければいまの時刻）
     function hold(f) { paused = true; f(); }
-    function sceneA() { paused = false; ready(3, 0, false); setAuto(true); skipTo(function () { return world.me.S.x > 40; }, 20); setAuto(false); after(120, function () { paused = true; show(); }); }
+    function sceneA() { paused = false; ready(3, 0, false); world.opt.env = ENV.cond(3, 'head', 3); setAuto(true); skipTo(function () { return world.me.S.x > 40; }, 20); setAuto(false); after(120, function () { paused = true; show(); }); }
     function sceneB() { paused = false; L = STC; i = 0; ready(3, 5, true); WLD.skipPit(world); skipTo(function () { return STG.clock(world) > -10; }, 60); after(120, function () { paused = true; show(); }); }
     function end() { card({ t: '画面の説明は以上だ', h: '<p>全部を一度に見る必要はない。<b>直線は前と相手、ターンは進行方向の円、スタートは大時計。</b>まずこの3つだ。</p>', b: [['もう一度', function () { L = RUN; i = 0; sceneA(); }], ['授業を終える', function () { finish({ ok: true }); }, 1]] }); }
     card({ t: '画面の見方', h: '<p>これがレース中の画面だ。止めたまま、一つずつ説明する。</p>', b: [['やめる', function () { finish(null); }], ['始める', sceneA, 1]] });

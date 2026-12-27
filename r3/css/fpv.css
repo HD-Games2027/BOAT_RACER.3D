@@ -11,6 +11,8 @@ button,label{touch-action:manipulation}
 #hud .sp small{font-size:12px;font-weight:400;margin-left:3px;opacity:.8}
 /* 76回目：ふだんは順位と周回だけ。.dev＝開発用の数字も全部、.spd＝速度も */
 #hud:not(.dev){padding:4px 10px;min-width:0}#hud:not(.dev) .row,#hud:not(.dev):not(.spd) .sp{display:none!important}#hud:not(.dev) #hPos{margin-bottom:0;font-size:13px}#hud:not(.dev) #hPos b{font-size:20px}#hud.spd:not(.dev) .sp{font-size:24px;margin:2px 0}
+/* 137回目：風と波のアイコン（wind_icon.js） */
+#envIc{margin:3px 0 1px;line-height:1}#envIc canvas{display:block}#envIc .rn{font-size:12px;font-weight:700;margin-top:3px;text-align:center}#envIc .rn:empty{display:none}
 #hud .row{display:flex;justify-content:space-between;gap:10px;font-variant-numeric:tabular-nums}
 #hud .row span:first-child{opacity:.72}
 #hud .mo{color:#ffe14a;font-weight:700}
