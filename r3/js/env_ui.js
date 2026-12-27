@@ -10,8 +10,10 @@ var ENVUI = (function () {
     // 天気は風と別に選べる。st.rn：−1＝抽選、0＝晴れ、1〜4＝雨の強さ（ENV.RAIN）、5＝曇り
     var ws = c ? c.ws : 0, hit = c && st.m === 'draw', rn = st.rn === CL ? 0 : st.rn >= 0 ? st.rn : hit ? c.rain : ENV.drawRain(Math.random, ws), cl = st.rn >= 0 ? +(st.rn === CL) : rn ? 0 : hit ? c.cloud : ENV.drawCloud(Math.random, ws);
     if ((rn || cl) && !c) c = ENV.cond(0, 'calm', 0); if (c) { c.rain = rn; c.cloud = cl; }
-    world.opt.env = c; world.opt.sun = SN[st.sn][1]; look();   // opt.sun：太陽の向き（sun_draw.js の set）。場の方位・日付・時刻を渡すときは、このあとで入れ直して look() を呼ぶ
+    world.opt.env = c; sun();   // opt.sun：太陽の向き（sun_draw.js の set）。場の方位・日付・時刻を渡すときは、このあとで入れ直して look() を呼ぶ
   }
+  function sun() { world.opt.sun = SN[st.sn][1] || world.opt.day || null; look(); }   // opt.day：選んだ場の「昼」の太陽（venue_pick.js。3D版だけで開いたとき）
+  function setSun(i) { st.sn = i; save(); apply(); pick(); sun(); }
   // 水面の見た目：さざ波の向きと高さ・白波
   function look() {
     var c = world.opt.env, a = !c || !c.ws ? 0.6 : c.dir === 'tail' ? 0 : c.dir === 'head' ? Math.PI : c.dir === 'left' ? Math.PI / 2 : -Math.PI / 2;
@@ -37,5 +39,5 @@ var ENVUI = (function () {
   el('evWs').addEventListener('input', function (e) { st.ws = +e.target.value; change(); });
   el('evDir').addEventListener('change', function (e) { st.dir = e.target.value; change(); });
   apply();
-  return { draw: draw, look: look, show: show, text: text };
+  return { draw: draw, look: look, show: show, text: text, sun: sun, setSun: setSun };
 })();

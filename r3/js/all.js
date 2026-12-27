@@ -4818,6 +4818,7 @@ function waveH(x, z, t) {
 var barrierDraw = (function () {
   var L = 1.5, HW = CRS.WALL_HALF, xs = [], act = [];
   var ropeM = new THREE.MeshLambertMaterial({ color: 0x2b3238 }), orange = new THREE.MeshLambertMaterial({ color: 0xff7a1a });
+  NIGHTM.push([orange, 0.5]);   // 143回目：ナイターでは自分で光る（night_draw.js。昼は光らない）
   CRS.SEGS.forEach(function (g) { // 筒の位置。マーク側の端は1m空ける、開いた端はぴったり端まで
     var a = g.a + (g.openA ? 0 : 1), b = g.b - (g.openB ? 0 : 1), n = Math.floor((b - a) / L), x0 = g.openA ? a + L / 2 : b - (n - 0.5) * L;
     for (var i = 0; i < n; i++) xs.push(x0 + i * L);
@@ -4834,12 +4835,21 @@ var barrierDraw = (function () {
   post(CRS.BUOY_X, 0.12, 0.45, 1.1, orange);                                             // 小回り防止ブイ（2Mの20m内側）
   post(CRS.POLE_X, 0.06, 0.06, 2.2, new THREE.MeshLambertMaterial({ color: 0xffffff }));  // 100m標識ポール
   post(CRS.POLE_X, 0.3, 0.3, 0.4, orange);
+  // 143回目：夜だけ、筒のまわりにぼんやりした光をまとわせる（点の描画1回。昼は描かない）。遠くで点が重なって白く飛ばないよう、小さく映るほど薄くする
+  var hp = []; xs.concat([CRS.BUOY_X, CRS.POLE_X]).forEach(function (x) { hp.push(x, 0.28, 0); });
+  var hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(hp, 3));
+  var halo = new THREE.Points(hg, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uN: { value: 0 }, uH: { value: 1 } },
+    vertexShader: 'uniform float uH; varying float k; void main(){vec4 q=modelViewMatrix*vec4(position,1.0);float s=uH*2.2/max(-q.z,0.1);k=clamp(s/9.0,0.12,1.0);gl_PointSize=clamp(s,4.0,160.0);gl_Position=projectionMatrix*q;}',
+    fragmentShader: 'uniform float uN; varying float k; void main(){float a=1.0-length(gl_PointCoord-0.5)*2.0;if(a<=0.0)discard;gl_FragColor=vec4(vec3(1.0,0.34,0.05)*uN*0.42*k*a*a,1.0);}'
+  })); halo.frustumCulled = false; halo.visible = false; halo.renderOrder = 3; scene.add(halo);
   function boatOn(S) { // 触れている艇の下の筒を沈める
     if (!(S.bar > 0)) return;
     var c = Math.cos(S.psi), a = S.x + c * (P.hullC - 1.5), b = S.x + c * (P.hullC + 1.5), lo = Math.min(a, b) - L / 2, hi = Math.max(a, b) + L / 2;
     for (var k = 0; k < N; k++) if (xs[k] >= lo && xs[k] <= hi) { if (!sink[k]) act.push(k); sink[k] = Math.max(sink[k], Math.min(0.35, S.bar * 0.4)); }
   }
   return function (dt) {
+    var u = halo.material.uniforms; u.uN.value = SKYV.N.z; if ((halo.visible = u.uN.value > 0.01)) u.uH.value = renderer.domElement.height / (2 * Math.tan(camera.fov * D / 2));
     boatOn(world.me.S); world.rivals.forEach(function (o) { boatOn(o.S); });
     if (!act.length) return;
     act = act.filter(function (k) { sink[k] *= Math.exp(-dt * 2.5); if (sink[k] < 0.01) sink[k] = 0; set(k); return sink[k] > 0; });
@@ -6763,8 +6773,10 @@ var ENVUI = (function () {
     // 天気は風と別に選べる。st.rn：−1＝抽選、0＝晴れ、1〜4＝雨の強さ（ENV.RAIN）、5＝曇り
     var ws = c ? c.ws : 0, hit = c && st.m === 'draw', rn = st.rn === CL ? 0 : st.rn >= 0 ? st.rn : hit ? c.rain : ENV.drawRain(Math.random, ws), cl = st.rn >= 0 ? +(st.rn === CL) : rn ? 0 : hit ? c.cloud : ENV.drawCloud(Math.random, ws);
     if ((rn || cl) && !c) c = ENV.cond(0, 'calm', 0); if (c) { c.rain = rn; c.cloud = cl; }
-    world.opt.env = c; world.opt.sun = SN[st.sn][1]; look();   // opt.sun：太陽の向き（sun_draw.js の set）。場の方位・日付・時刻を渡すときは、このあとで入れ直して look() を呼ぶ
+    world.opt.env = c; sun();   // opt.sun：太陽の向き（sun_draw.js の set）。場の方位・日付・時刻を渡すときは、このあとで入れ直して look() を呼ぶ
   }
+  function sun() { world.opt.sun = SN[st.sn][1] || world.opt.day || null; look(); }   // opt.day：選んだ場の「昼」の太陽（venue_pick.js。3D版だけで開いたとき）
+  function setSun(i) { st.sn = i; save(); apply(); pick(); sun(); }
   // 水面の見た目：さざ波の向きと高さ・白波
   function look() {
     var c = world.opt.env, a = !c || !c.ws ? 0.6 : c.dir === 'tail' ? 0 : c.dir === 'head' ? Math.PI : c.dir === 'left' ? Math.PI / 2 : -Math.PI / 2;
@@ -6790,7 +6802,7 @@ var ENVUI = (function () {
   el('evWs').addEventListener('input', function (e) { st.ws = +e.target.value; change(); });
   el('evDir').addEventListener('change', function (e) { st.dir = e.target.value; change(); });
   apply();
-  return { draw: draw, look: look, show: show, text: text };
+  return { draw: draw, look: look, show: show, text: text, sun: sun, setSun: setSun };
 })();
 
 ;
@@ -8082,7 +8094,7 @@ var R3L = (function () {
     try { if (m.r3 === 'race' || m.r3 === 'drill') opts(m.set); if (m.r3 === 'race') load(m); if (m.r3 === 'replay') replay(m); } catch (x) { send({ r3: 'bad', key: m.key, e: String(x.message || x) }); throw x; }
     requestAnimationFrame(function () { requestAnimationFrame(function () { send({ r3: 'shown', key: m.key }); }); });   // 中身を描き終えた。親はここで準備の幕を外す
   });
-  addEventListener('load', function () { send({ r3: 'ready', v: '12/27 20:32', q: 'ce1a5238' }); });   // drill.js まで読み終えてから知らせる
+  addEventListener('load', function () { send({ r3: 'ready', v: '12/27 21:20', q: '0518dc74' }); });   // drill.js まで読み終えてから知らせる
   return { put: put, send: send, stay: function () { return stay; } };
 })();
 
@@ -8462,10 +8474,33 @@ var DRL = (function () {
 })();
 
 ;
+// ==== js/venue_pick.js
+// 一人称3D — 3D版だけで開いたときの「場」の選択（142回目）：9つの場の景色とスタンド、その場の昼の太陽の向き、早瀬の川の流れを、出走前の画面で選んで試し走りできる
+// 統合版（R3L がある）では、場は番組が決めて渡すので、何も作らず何も変えない。並び・方位・流れは統合版の 02_venue.js（VN.LIST）と同じ
+var VPICK = (function () {
+  // [名前, 特徴, スタンドの向く方位 °, 川の流れ m/s（＋＝1マークへ）, 時間帯の番号（env_ui.js の SN。夕凪だけナイター）]
+  var L = [['薄暮', '街なか', 75], ['早瀬', '川・流れあり', 330, 0.3], ['落陽', '海', 270], ['潮騒', '港', 0], ['疾風', '雪山', 225], ['夕凪', 'ナイター', 180, 0, 5], ['蒼天', '原っぱ', 100], ['水鏡', '湖', 45], ['残照', '城下町', 150]];
+  var KEY = 'fpvVenue', DAY = { day: 110, hour: 14 }, cur = -1, sel = null;   // DAY：「昼」を選んでいるときの日（1月1日から数えて）と時刻
+  function put(i) { var q = L[i], o = world.opt; cur = q ? i : -1; o.look = q ? i : null; o.flow = q && q[3] || 0; o.day = q ? { head: (q[2] + 90) % 360, day: DAY.day, hour: DAY.hour } : null; }
+  // 選んだとき：走り出す前なら艇を並べ直して（流れは艇の状態に入る）、すぐ景色に出す
+  function pick(i) {
+    var a = L[cur] && L[cur][4] || 0, b = L[i] && L[i][4] || 0; put(i); UTL.save(KEY, cur); if (a !== b) ENVUI.setSun(b); else ENVUI.sun();
+    if (!world.go) { WLD.setFrame(world, world.me.fr); ENVUI.show(); MOTUI.table(); }
+  }
+  addEventListener('load', function () {
+    if (typeof R3L !== 'undefined') return; document.body.classList.add('vp');
+    var d = document.createElement('label'); d.id = 'vnBox'; d.innerHTML = '場<select aria-label="レース場"><option value="-1">いつもの景色</option>' + L.map(function (q, i) { return '<option value="' + i + '">' + q[0] + '（' + q[1] + '）</option>'; }).join('') + '</select>';
+    document.getElementById('stGo').insertBefore(d, document.getElementById('envLine')); sel = d.querySelector('select'); sel.addEventListener('change', function () { pick(+sel.value); });
+    var j = -1; try { j = JSON.parse(localStorage.getItem(KEY) || '-1'); } catch (e) {} if (L[j]) { put(j); sel.value = j; ENVUI.sun(); if (!world.go) { WLD.setFrame(world, world.me.fr); ENVUI.show(); } }
+  });
+  return { L: L, pick: pick };
+})();
+
+;
 // ==== js/ver.js
 // 3D版だけで開いたときのバージョン（139回目）。表記は、統合版の表紙と同じ「Ver. 月/日 時:分」。更新のたびに日時を書き換える（報告にも同じものを書く）
 // 統合版（R3L がある）では、表紙のほうに出るので何もしない
 (function () {
-  var VER = '12/27 20:32'; addEventListener('load', function () { if (typeof R3L !== 'undefined') return; ['stGo', 'panel'].forEach(function (id) { var e = document.createElement('div'); e.className = 'ver'; e.textContent = 'Ver. ' + VER; document.getElementById(id).appendChild(e); }); });
+  var VER = '12/27 21:20'; addEventListener('load', function () { if (typeof R3L !== 'undefined') return; ['stGo', 'panel'].forEach(function (id) { var e = document.createElement('div'); e.className = 'ver'; e.textContent = 'Ver. ' + VER; document.getElementById(id).appendChild(e); }); });
 })();
 

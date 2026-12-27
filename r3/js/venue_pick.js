@@ -1,0 +1,20 @@
+// 一人称3D — 3D版だけで開いたときの「場」の選択（142回目）：9つの場の景色とスタンド、その場の昼の太陽の向き、早瀬の川の流れを、出走前の画面で選んで試し走りできる
+// 統合版（R3L がある）では、場は番組が決めて渡すので、何も作らず何も変えない。並び・方位・流れは統合版の 02_venue.js（VN.LIST）と同じ
+var VPICK = (function () {
+  // [名前, 特徴, スタンドの向く方位 °, 川の流れ m/s（＋＝1マークへ）, 時間帯の番号（env_ui.js の SN。夕凪だけナイター）]
+  var L = [['薄暮', '街なか', 75], ['早瀬', '川・流れあり', 330, 0.3], ['落陽', '海', 270], ['潮騒', '港', 0], ['疾風', '雪山', 225], ['夕凪', 'ナイター', 180, 0, 5], ['蒼天', '原っぱ', 100], ['水鏡', '湖', 45], ['残照', '城下町', 150]];
+  var KEY = 'fpvVenue', DAY = { day: 110, hour: 14 }, cur = -1, sel = null;   // DAY：「昼」を選んでいるときの日（1月1日から数えて）と時刻
+  function put(i) { var q = L[i], o = world.opt; cur = q ? i : -1; o.look = q ? i : null; o.flow = q && q[3] || 0; o.day = q ? { head: (q[2] + 90) % 360, day: DAY.day, hour: DAY.hour } : null; }
+  // 選んだとき：走り出す前なら艇を並べ直して（流れは艇の状態に入る）、すぐ景色に出す
+  function pick(i) {
+    var a = L[cur] && L[cur][4] || 0, b = L[i] && L[i][4] || 0; put(i); UTL.save(KEY, cur); if (a !== b) ENVUI.setSun(b); else ENVUI.sun();
+    if (!world.go) { WLD.setFrame(world, world.me.fr); ENVUI.show(); MOTUI.table(); }
+  }
+  addEventListener('load', function () {
+    if (typeof R3L !== 'undefined') return; document.body.classList.add('vp');
+    var d = document.createElement('label'); d.id = 'vnBox'; d.innerHTML = '場<select aria-label="レース場"><option value="-1">いつもの景色</option>' + L.map(function (q, i) { return '<option value="' + i + '">' + q[0] + '（' + q[1] + '）</option>'; }).join('') + '</select>';
+    document.getElementById('stGo').insertBefore(d, document.getElementById('envLine')); sel = d.querySelector('select'); sel.addEventListener('change', function () { pick(+sel.value); });
+    var j = -1; try { j = JSON.parse(localStorage.getItem(KEY) || '-1'); } catch (e) {} if (L[j]) { put(j); sel.value = j; ENVUI.sun(); if (!world.go) { WLD.setFrame(world, world.me.fr); ENVUI.show(); } }
+  });
+  return { L: L, pick: pick };
+})();

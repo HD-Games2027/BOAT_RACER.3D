@@ -276,3 +276,6 @@ body.vic>*:not(#cv):not(#rainCv):not(#vicUI){display:none!important}
 @media (orientation:landscape) and (max-height:500px){#vicUI .ban{left:16px;top:50%;transform:translateY(-50%);width:min(340px,44%);padding:10px 14px 12px;animation:none}#vicUI .g{font-size:min(20vh,76px)}}
 #resRep,#vicTry{margin-top:8px}   /* 132回目：結果の画面に足したボタンのすき間 */
 .ver{grid-column:1/-1;margin-top:8px;font-size:12px;line-height:1.2;opacity:.75;text-align:center;font-variant-numeric:tabular-nums}   /* 139回目：バージョン（ver.js） */
+/* 142回目：場の選択（venue_pick.js。3D版だけで開いたとき） */
+#vnBox{display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:700;font-size:14px;white-space:nowrap}#vnBox select{flex:1;min-width:0;min-height:44px;margin:0;font-size:16px;border-radius:8px}
+@media (orientation:landscape) and (max-height:500px){#stGo #vnBox{grid-column:2;grid-row:4;align-self:end;margin-top:0}#stGo:has(#envPick:not([hidden])) #vnBox{display:none}}   /* 横画面：機力の表の下のあいている所 */
