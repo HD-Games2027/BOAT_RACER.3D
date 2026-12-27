@@ -1,5 +1,9 @@
 /* 一人称3D 操作確認：画面のスタイル */
 html,body{margin:0;height:100%;overflow:hidden;background:#0d1b22;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;color:#fff;-webkit-user-select:none;user-select:none;touch-action:none}
+/* 135回目：長押しのメニュー・選択を出さない（js/touch_guard.js）。文字を選ぶ欄だけは選べる */
+*{-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+textarea,input{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+button,label{touch-action:manipulation}
 #cv{position:fixed;inset:0;width:100%;height:100%;display:block}
 .pan{background:rgba(10,24,32,.55);border-radius:10px;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
 #hud{position:fixed;left:10px;top:calc(10px + env(safe-area-inset-top));padding:8px 10px;font-size:12px;line-height:1.55;min-width:128px}
@@ -55,8 +59,6 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d1b22;font-family:-a
 #evTag.wk{background:rgba(90,170,255,.92)}
 #apTag.semi{background:rgba(95,224,138,.92)}
 #apTag{position:fixed;left:50%;transform:translateX(-50%);top:calc(244px + env(safe-area-inset-top));background:rgba(255,216,74,.92);color:#111;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;pointer-events:none;white-space:nowrap}
-#note{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top));font-size:11px;opacity:.7;text-align:center;pointer-events:none;white-space:nowrap}
-@media (max-width:520px){#note{display:none}}
 
 /* レース：切り替えボタン・順位・結果・レースログ */
 [hidden]{display:none!important}
@@ -161,7 +163,6 @@ body.stlock #stickCap{color:#ffd84a;opacity:1;font-weight:700}
 #tgdTag::after{content:'';position:absolute;left:50%;top:100%;margin-left:-5px;border:5px solid transparent;border-top-color:#ffd84a}
 body.tgd #evTag{top:calc(276px + env(safe-area-inset-top))}body.tgd #apTag{top:calc(304px + env(safe-area-inset-top))}
 @media (max-height:480px){#tgd{top:calc(6px + env(safe-area-inset-top))}body.tgd #evTag{top:calc(98px + env(safe-area-inset-top))}body.tgd #apTag{top:calc(126px + env(safe-area-inset-top))}}
-body.tgd #note{display:none}
 
 /* 33回目u：進行方向の印の中のコース図（vel_dir.js） */
 #velMark svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
@@ -256,7 +257,6 @@ body.stg #stTag{top:calc(176px + min(64vw,31vh,340px) + env(safe-area-inset-top)
 #stGo:has(#r3Info) #r3Info{flex:0 0 100%;margin:0;word-break:keep-all;overflow-wrap:anywhere;font-size:13px;line-height:1.35;text-wrap:balance}
 #stGo:has(#r3Info)>button:not(#envLine){min-height:48px;margin:0;padding:4px;line-height:1.25;width:auto;flex:1.25 1 0}#stGo:has(#r3Info) #stSkip{flex-grow:1;font-size:13px;text-wrap:balance}
 }
-@media (orientation:landscape) and (max-height:500px) and (pointer:coarse){#note{display:none}}   /* キーボードの説明は、スマホでは帯の後ろからはみ出すだけ */
 /* 131回目：ウイニングラン（victory.js）。見た目は2D版の #vicUI と同じ。走っている間は、操作と数字の表示をしまう */
 body.vic>*:not(#cv):not(#rainCv):not(#vicUI){display:none!important}
 #vicUI{position:fixed;inset:0;z-index:20;pointer-events:none;animation:vicCut .7s ease-out}#vicUI canvas{position:absolute;inset:0;width:100%;height:100%}

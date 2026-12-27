@@ -1,5 +1,5 @@
 /* 俯瞰リプレイの画面（replay.js） */
-#rpBox{position:fixed;inset:0;z-index:20;background:#05344a;touch-action:manipulation;--g:rgba(9,22,32,.78)}
+#rpBox{position:fixed;inset:0;z-index:20;background:#05344a;touch-action:none;--g:rgba(9,22,32,.78)}
 #rpCv,#rpHud{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #rpBox button{min-height:44px;border:1px solid rgba(255,255,255,.3);border-radius:10px;background:var(--g);color:#fff;font:700 15px/1.2 inherit;font-family:inherit;padding:4px 10px;touch-action:manipulation}
 #rpBox button.on{outline:3px solid #ffd84a;outline-offset:-1px}

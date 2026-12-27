@@ -141,6 +141,22 @@ ${infoBtn}`;
     el.querySelectorAll('[data-mspick]').forEach(b => b.onclick = () => { if (E.msChoose(C, +b.dataset.mspick)) { save(); el.remove(); modalNext(); } });
     return true;
   }
+  // 進入制限の節目（デビュー・4〜6コース・自由）。月の画面と開催表の上に、段階が変わるたびに1回
+  function limShow() {
+    if (!C || C.phase === 'grad' || C.phase === 'review' || C.phase === 'award' || C.phase === 'end' || C.ff || (C.gradRes && C.gradRes.cer === false)) return false;
+    const N = E.limNews(C); if (!N) return false;
+    const old = document.querySelector('.rvmodal'); if (old) old.remove();
+    const el = document.createElement('div'); el.className = 'rvmodal';
+    const st = [[6, '6コースだけ', 'デビューから半年、または初めて1着を取るまで'], [4, '4〜6コース', 'デビューから1年、またはB1に上がるか、初めて優勝するまで'], [1, '自由', '枠なりでも前付けでも、自分で選べる']];
+    el.innerHTML = `<div><div class="rvt" style="color:#5f3dc4">新人の進入制限</div><h3>${N.s === 6 ? 'いまは6コースだけ' : N.s === 4 ? '4〜6コースに入れる' : '制限がなくなった'}</h3>
+      ${N.text ? `<div class="msbox"><div class="msh">師匠 ${esc(N.name)}${N.here ? '' : 'なら、こう言うはずだ'}</div><p>「${esc(N.text)}」</p></div>` : ''}
+      <table class="st limst">${st.map(([s, a, b]) => `<tr class="${s === N.s ? 'on' : ''}"><th>${s === N.s ? '▶ ' : ''}${a}</th><td>${b}</td></tr>`).join('')}</table>
+      <p class="note" style="margin:8px 0 0">コースは、出走表の「狙うコース」で確かめられる。${N.s === 4 ? '1〜3号艇のときは、そこで選ぶ。' : ''}</p>
+      <div class="cta" style="margin:12px 0 0"><button class="btn primary" id="limOk">わかった</button></div></div>`;
+    document.body.appendChild(el);
+    el.querySelector('#limOk').onclick = () => { E.limTold(C, N.s); save(); el.remove(); if (!(C.cur && C.cur.drawn)) modalNext(); };
+    return true;
+  }
   function msShow() {
     if (msPickShow()) return true;
     if (!C || !C.ms || C.phase === 'grad' || C.phase === 'review' || C.phase === 'award' || (C.gradRes && C.gradRes.cer === false)) return false;

@@ -19,12 +19,12 @@ var SUNV = (function () {
   function put(s, deg, d) { s.position.copy(SUN).multiplyScalar(d).add(camera.position); s.scale.setScalar(2 * d * Math.tan(deg / 2 * D)); }
 
   // ---------- 艇の影 ----------
-  // 艇体・選手・モーターの上から見た形を、その高さのぶん太陽と反対へずらして水面に置く（h は形ごとの高さ [m]）
+  // 艇体・モーターの上から見た形を、その高さのぶん太陽と反対へずらして水面に置く（h は形ごとの高さ [m]）。選手の影は出さない（133回目）
   var geo = (function () {
     var p = [], h = [], a = []; function poly(o, y) { for (var i = 1; i < o.length - 1; i++) [o[0], o[i], o[i + 1]].forEach(function (q) { p.push(q[0], 0, q[1]); h.push(y); }); }
     function ring(cx, cz, rx, rz) { var o = [], i; for (i = 0; i < 12; i++) o.push([cx + rx * Math.cos(i * Math.PI / 6), cz + rz * Math.sin(i * Math.PI / 6)]); return o; }
     var H = HULL.HW; poly(H.map(function (q) { return [q[0], -q[1] - 0.05]; }).concat(H.slice().reverse().map(function (q) { return [q[0], q[1] + 0.05]; })), 0.22);
-    poly(ring(-0.62, 0, 0.5, 0.33), 0.62); poly(ring(-0.45, 0, 0.17, 0.17), 1.0); poly(ring(-1.62, 0, 0.24, 0.17), 0.55);
+    poly(ring(-1.62, 0, 0.24, 0.17), 0.55);
     var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('ht', new THREE.BufferAttribute(new Float32Array(h), 1)); return g;
   })();
   // 重なった所が二重にこくならないよう、型抜き（ステンシル）で1度だけ塗る

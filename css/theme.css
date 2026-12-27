@@ -311,4 +311,10 @@ table.st.rvct .nw { white-space: nowrap; }
 .rmcmp td { font-family: var(--font-num); font-size: 15px; font-weight: 600; } .rmcmp td.nm { font-family: inherit; font-size: 13px; position: sticky; left: 0; background: var(--paper); }
 .rmlink { font: inherit; font-weight: 800; color: #1a5fb4; background: none; border: 0; padding: 8px 6px 8px 0; text-decoration: underline; cursor: pointer; }
 .rmev > div { display: grid; grid-template-columns: 2.6em 1fr; gap: 6px; padding: 8px 6px; border-bottom: 1px solid var(--rule); } .rmev > .v { background: #fff6d6; } .rmev small { display: block; font-size: 12px; color: #52636f; } .rmev .num { font-weight: 700; }
+/* ダブルタップの拡大と、長押しの文字選択を起こさない。文字を入れる欄と、コピー用の枠だけは選べるまま。2本指の拡大は残す */
+* { touch-action: manipulation; }
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+input[type=range] { touch-action: auto; }
+.limst { width: 100%; margin: 8px 0 0; } table.limst th { text-align: left; white-space: nowrap; } table.limst td { font-size: 12px; white-space: normal; text-align: left; } .limst tr.on { background: #f6f3ff; } .limst tr.on th { color: #5f3dc4; }
 .r3trk{display:none!important}   /* 航跡の書き出しは開発用 */

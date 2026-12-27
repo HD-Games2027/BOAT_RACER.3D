@@ -71,6 +71,8 @@ var R3L = (function () {
     if (ff) for (var t0 = performance.now(); !race.over && performance.now() - t0 < FF_MS;) { WLD.step(world, WLD.H); RACE.tick(race); }
     requestAnimationFrame(watch);
   }
+  // リプレイでは、岸の大時計と吹き流しを描かない（低い画面で操作の段の後ろに半分隠れる。残り秒と風は左上・右上に出ている）
+  ['clock', 'socks'].forEach(function (k) { var f = TOPW[k]; TOPW[k] = function () { if (!RPV.on()) f.apply(TOPW, arguments); }; });
   function replay(m) { if (cur) return; cur = m; RPV.open(m.D, { marks: m.marks, at: m.at, onClose: function () { send({ r3: 'replayEnd', key: m.key }); } }); }
   addEventListener('message', function (e) { if (e.source !== window.parent || !e.data) return; if (e.data.r3 === 'race' || e.data.r3 === 'drill') opts(e.data.set); if (e.data.r3 === 'race') load(e.data); if (e.data.r3 === 'replay') replay(e.data); });
   addEventListener('load', function () { send({ r3: 'ready' }); });   // drill.js まで読み終えてから知らせる

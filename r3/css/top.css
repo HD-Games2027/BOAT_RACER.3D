@@ -10,7 +10,7 @@
 /* 3D版の画面の中で使うとき（top_ui.js） */
 #topCv, #topHud { position: fixed; inset: 0; width: 100%; height: 100%; display: none; pointer-events: none; }
 body.topv #topCv, body.topv #topHud { display: block; }
-body.topv #looks > button, body.topv #note, body.topv #mini, body.topv #velMark, body.topv #near, body.topv #tgd, body.topv #tgdTag, body.topv #cv { display: none !important; }
+body.topv #looks > button, body.topv #mini, body.topv #velMark, body.topv #near, body.topv #tgd, body.topv #tgdTag, body.topv #cv { display: none !important; }
 body.topv #mapWrap { top: calc(64px + env(safe-area-inset-top)); }
 #topBtn { background: rgba(10,24,32,.78); color: #fff; border: 1px solid rgba(255,255,255,.35); border-radius: 8px; font: inherit; font-size: 13px; padding: 8px 12px; }
 @media (orientation: landscape) and (max-height: 500px) { body.topv #mapWrap { top: calc(90px + env(safe-area-inset-top)); } }

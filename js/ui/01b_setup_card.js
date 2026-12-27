@@ -128,6 +128,7 @@ const tiltStr = t => (t > 0 ? '+' : t < 0 ? '−' : '') + Math.abs(t).toFixed(1)
 
 const clsTag = c => c ? `<span class="cb c${c}" style="margin-right:4px">${c === 'SUB' ? '補充' : c}</span>` : '';
 const rvTag = b => (b && b.rv ? `<span class="rvb" style="background:${b.rv.c}">ライバル</span>` : '') + (b && b.ms ? `<span class="rvb" style="background:#5f3dc4">${b.ms === 'old' ? '元師匠' : '師匠'}</span>` : '');
+const stCell = b => b.ast == null ? '—' : b.ast.toFixed(2);   // 過去6か月の平均ST（E.avgSt）。記録がなければ「—」
 function buildCard() {
   const c = R.cond;
   $('#raceSub').textContent = `${SC.label}　あなたは${R.player.waku}号艇`;
@@ -142,11 +143,11 @@ function buildCard() {
   const madj = b => { const a = ['burst', 'start', 'power'].reduce((t, k) => t + (b.eff[k] - b.motor[k]), 0); return a >= 0.5 ? '<i class="up">▲</i>' : a <= -0.5 ? '<i class="dn">▼</i>' : ''; };
   const mcellT = b => `<span class="mot">${motTxt(b.eff)}${madj(b)}</span>`;
   const abv = (b, k) => b.isPlayer ? (b.ab[k] ?? '—') : '—';
-  let h = `<tr><th>枠</th><th style="text-align:left">選手</th><th>スタート</th><th>体力</th><th>ターン</th><th>ペラ</th><th>整備</th><th>性格</th><th>得意</th><th>No.</th><th>モーター</th><th>チルト</th></tr>`;
+  let h = `<tr><th>枠</th><th style="text-align:left">選手</th><th>スタート</th><th>体力</th><th>ターン</th><th>ペラ</th><th>整備</th><th>性格</th><th>得意</th><th>平均ST</th><th>No.</th><th>モーター</th><th>チルト</th></tr>`;
   for (const b of R.boats) {
     h += `<tr class="${b.isPlayer ? 'me' : b.rv ? 'rv' : ''}"><td>${chip(b.waku)}</td><td class="nm">${clsTag(b.cls)}${esc(b.name)}${rvTag(b)}${b.ab.tech ? `<span class="badge ${b.ab.tech}">${{ v: 'V', w: 'ウイリー' }[b.ab.tech]}</span>` : ''}</td>
       <td class="n">${abv(b, 'start')}</td><td class="n">${abv(b, 'stam')}</td><td class="n">${abv(b, 'turn')}</td><td class="n">${abv(b, 'prop')}</td><td class="n">${abv(b, 'maint')}</td>
-      <td>${styleLbl(b.ab.style)}</td><td>${favCell(b)}</td><td class="n">${b.motorNo}</td>
+      <td>${styleLbl(b.ab.style)}</td><td>${favCell(b)}</td><td class="n">${stCell(b)}</td><td class="n">${b.motorNo}</td>
       <td style="white-space:nowrap">${mcellT(b)}</td>
       <td class="n" id="tiltCell${b.waku}">${tiltStr(b.tilt)}</td></tr>`;
   }
@@ -157,7 +158,7 @@ function buildCard() {
     <div class="bc-h">${chip(b.waku)}<span class="nm">${clsTag(b.cls)}${esc(b.name)}${rvTag(b)}${b.ab.tech ? `<span class="badge ${b.ab.tech}">${{ v: 'V', w: 'ウイリー' }[b.ab.tech]}</span>` : ''}</span><span class="tl"><small>チルト</small><span id="tiltCard${b.waku}">${tiltStr(b.tilt)}</span></span></div>
     <div class="bc-g">
       ${b.isPlayer ? `<div><span>スタート</span><b>${b.ab.start}</b></div><div><span>体力</span><b>${b.ab.stam ?? '—'}</b></div><div><span>ターン</span><b>${b.ab.turn}</b></div><div><span>ペラ</span><b>${b.ab.prop}</b></div>
-      <div><span>整備</span><b>${b.ab.maint ?? '—'}</b></div>` : ''}<div><span>性格</span><b class="t">${styleLbl(b.ab.style)}</b></div><div><span>得意戦法</span><b class="t">${favCell(b)}</b></div>
+      <div><span>整備</span><b>${b.ab.maint ?? '—'}</b></div>` : ''}<div><span>性格</span><b class="t">${styleLbl(b.ab.style)}</b></div><div><span>得意戦法</span><b class="t">${favCell(b)}</b></div><div><span>平均ST</span><b>${stCell(b)}</b></div>
     </div>
     <div class="bc-g bc-sep">
       <div><span>モーター</span><b>${b.motorNo}</b></div><div style="grid-column:span 3"><span>型</span><b class="t">${motTxt(b.eff)}${madj(b)}</b></div>

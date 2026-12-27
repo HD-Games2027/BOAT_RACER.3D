@@ -40,7 +40,7 @@
     el.querySelector('#telOk').onclick = () => { E.festTelDone(C); save(); el.remove(); modalNext(); };
     return true;
   }
-  // 開催表の上に出すもの：節目のイベント → 師匠 の順に1つずつ
-  function meetModal() { if (!festShow()) msShow(); }
+  // 開催表の上に出すもの：節目のイベント → 師匠 → 進入制限 の順に1つずつ
+  function meetModal() { if (!festShow() && !msShow()) limShow(); }
   // 水神祭の記録（キャリア表と、引退のときの生涯成績）
   const festLog = () => { const L = (C.fest && C.fest.log) || []; return L.length ? `<div class="sec"><h2>水神祭</h2></div><table class="st">${L.map(x => `<tr><th>${x.lb.join('・')}</th><td class="nm">${x.y}年目 ${x.m}月　${gB(x.g)} ${esc(x.name.replace(/^(SG|G1|G2|G3|一般) /, ''))}</td></tr>`).join('')}</table>` : ''; };

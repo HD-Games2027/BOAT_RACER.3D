@@ -4229,6 +4229,28 @@ var SIM = (function () {
 if (typeof module !== 'undefined') module.exports = SIM;
 
 ;
+// ==== js/touch_guard.js
+// 一人称3D — 指の誤動作を止める（135回目）：ダブルタップ・2本指での拡大、長押しや連打での文字選択と拡大鏡・メニュー。画面だけで、走りには影響しない。単独で動く（ほかの画面でもそのまま読める）
+// ※ 触れた・離したの読み取り（pointer～）は止めないので、レバー・ハンドル・ボタンの連打はそのまま効く。文字を選ぶ欄（EDIT）と、中でスクロールする欄はブラウザに任せる
+(function () {
+  var EDIT = 'textarea,input,select,[contenteditable=true]', CTRL = EDIT + ',button,label,a,summary';
+  var TAP = 350, NEAR = 40;   // ダブルタップと見る間隔 [ms]・離れ [px]
+  var t0 = -1e9, x0 = 0, y0 = 0;
+  function at(e, q) { var t = e.target; if (t && t.nodeType === 3) t = t.parentNode; return !!(t && t.closest && t.closest(q)); }
+  function stop(e) { if (e.cancelable) e.preventDefault(); }
+  function on(k, f) { document.addEventListener(k, f, { passive: false }); }
+  // 2回目のタップだけ止める（1回目を止めると、ボタンでない欄の「押した」が消える）。ボタンの連打は css の touch-action で拡大しない
+  on('touchstart', function (e) {
+    var p = e.changedTouches[0], t = e.timeStamp, two = t - t0 < TAP && Math.abs(p.clientX - x0) < NEAR && Math.abs(p.clientY - y0) < NEAR;
+    t0 = t; x0 = p.clientX; y0 = p.clientY;
+    if (!at(e, CTRL) && (two || e.target.tagName === 'CANVAS')) stop(e);
+  });
+  ['gesturestart', 'gesturechange'].forEach(function (k) { on(k, stop); });   // iPhone の2本指の拡大
+  on('dblclick', function (e) { if (!at(e, EDIT)) stop(e); });
+  ['selectstart', 'contextmenu', 'dragstart'].forEach(function (k) { on(k, function (e) { if (!at(e, EDIT)) stop(e); }); });
+})();
+
+;
 // ==== js/scene.js
 // 一人称3D 操作確認 — 画面の土台：レンダラー・カメラ・光・画質・水面・コース（マーク・壁・ブイ・スタンド）
 // ※ 画面のファイル（scene〜main）はページ全体で変数を共有し、index.html の順に実行する。phys・autopilot・assist・wake は単独のモジュール（node でも読める）
@@ -6187,12 +6209,12 @@ var SUNV = (function () {
   function put(s, deg, d) { s.position.copy(SUN).multiplyScalar(d).add(camera.position); s.scale.setScalar(2 * d * Math.tan(deg / 2 * D)); }
 
   // ---------- 艇の影 ----------
-  // 艇体・選手・モーターの上から見た形を、その高さのぶん太陽と反対へずらして水面に置く（h は形ごとの高さ [m]）
+  // 艇体・モーターの上から見た形を、その高さのぶん太陽と反対へずらして水面に置く（h は形ごとの高さ [m]）。選手の影は出さない（133回目）
   var geo = (function () {
     var p = [], h = [], a = []; function poly(o, y) { for (var i = 1; i < o.length - 1; i++) [o[0], o[i], o[i + 1]].forEach(function (q) { p.push(q[0], 0, q[1]); h.push(y); }); }
     function ring(cx, cz, rx, rz) { var o = [], i; for (i = 0; i < 12; i++) o.push([cx + rx * Math.cos(i * Math.PI / 6), cz + rz * Math.sin(i * Math.PI / 6)]); return o; }
     var H = HULL.HW; poly(H.map(function (q) { return [q[0], -q[1] - 0.05]; }).concat(H.slice().reverse().map(function (q) { return [q[0], q[1] + 0.05]; })), 0.22);
-    poly(ring(-0.62, 0, 0.5, 0.33), 0.62); poly(ring(-0.45, 0, 0.17, 0.17), 1.0); poly(ring(-1.62, 0, 0.24, 0.17), 0.55);
+    poly(ring(-1.62, 0, 0.24, 0.17), 0.55);
     var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('ht', new THREE.BufferAttribute(new Float32Array(h), 1)); return g;
   })();
   // 重なった所が二重にこくならないよう、型抜き（ステンシル）で1度だけ塗る
@@ -7582,6 +7604,8 @@ var R3L = (function () {
     if (ff) for (var t0 = performance.now(); !race.over && performance.now() - t0 < FF_MS;) { WLD.step(world, WLD.H); RACE.tick(race); }
     requestAnimationFrame(watch);
   }
+  // リプレイでは、岸の大時計と吹き流しを描かない（低い画面で操作の段の後ろに半分隠れる。残り秒と風は左上・右上に出ている）
+  ['clock', 'socks'].forEach(function (k) { var f = TOPW[k]; TOPW[k] = function () { if (!RPV.on()) f.apply(TOPW, arguments); }; });
   function replay(m) { if (cur) return; cur = m; RPV.open(m.D, { marks: m.marks, at: m.at, onClose: function () { send({ r3: 'replayEnd', key: m.key }); } }); }
   addEventListener('message', function (e) { if (e.source !== window.parent || !e.data) return; if (e.data.r3 === 'race' || e.data.r3 === 'drill') opts(e.data.set); if (e.data.r3 === 'race') load(e.data); if (e.data.r3 === 'replay') replay(e.data); });
   addEventListener('load', function () { send({ r3: 'ready' }); });   // drill.js まで読み終えてから知らせる
