@@ -314,16 +314,16 @@
   const mPos = (meet, cur) => meet.mAce > meet.mWorst ? Math.max(0, Math.min(1, (cur - meet.mWorst) / (meet.mAce - meet.mWorst))) : 1;
   const maintPen = (C, meet, id) => { const M = meet.motors[id], mt = C.racers[id].ab.maint ?? 30; if (!M || mt >= 50 || meet.mAce == null) return 0; return (50 - mt) / 50 * (4 + 16 * mPos(meet, mAvg(M.motor))); };
   // ---- 足ごとのモーターとペラの効き具合（1203-170）：モーター：ペラ＝出足40：60・伸び60：40・パワー85：15・回り足30：70 ----
-  //  比は「ばらつき1つ分」で比べる：モーターのばらつき MOT_PT＝18（各項目の標準偏差）、ペラのばらつき PERA_PT＝7.5（上限15の半分）
+  //  比は「ばらつき1つ分」で比べる（01_rule の KY.LEG_R＝18/7.5）：モーターのばらつき MOT_PT＝18（各項目の標準偏差）、ペラのばらつき PERA_PT＝7.5（上限15の半分）
   //  足の値＝50＋(wm×モーターの差＋wp×(18/7.5)×ペラ)÷√(wm²＋wp²)。全体のばらつきは今のモーターと同じ18のまま、配分だけ変える
   //  パワーのペラ分：どれか1つを大きく叩いたペラほど効率が落ちる（−最大の寄せ幅）。回り足：ペラの回り足＋モーターのパワーの差（ターン能力の点）
-  const MOT_PT = 18, PERA_PT = 7.5, LEG_W = { burst: [0.4, 0.6], start: [0.6, 0.4], power: [0.85, 0.15], turn: [0.3, 0.7] };
+  const LEG_W = { burst: [0.4, 0.6], start: [0.6, 0.4], power: [0.85, 0.15], turn: [0.3, 0.7] };
   const legN = k => Math.hypot(LEG_W[k][0], LEG_W[k][1]);
   // レースで使うモーターの値（整備49以下の選手は出しきれない分を引く）。ペラの出足・伸び・パワー分もここで混ぜる
   function motEff(C, meet, id) {
     const M = meet.motors[id], p0 = maintPen(C, meet, id), pr = M.pera || {};
     if (p0) M.pen = Math.max(M.pen || 0, p0);
-    const pk = k => pr[k] || 0, ext = Math.max(Math.abs(pk('burst')), Math.abs(pk('start')), Math.abs(pk('turn'))), R = MOT_PT / PERA_PT;
+    const pk = k => pr[k] || 0, ext = Math.max(Math.abs(pk('burst')), Math.abs(pk('start')), Math.abs(pk('turn'))), R = KY.LEG_R;
     const leg = (k, pv) => { const [wm, wp] = LEG_W[k]; return Math.max(1, Math.round(50 + (wm * (M.motor[k] - p0 - 50) + wp * R * pv) / legN(k))); };   // 表示が小数にならないよう整数に丸める
     return { burst: leg('burst', pk('burst')), start: leg('start', pk('start')), power: leg('power', -ext) };
   }
@@ -331,6 +331,6 @@
   function mawariOf(C, meet, id) {
     const M = meet && meet.motors && meet.motors[id]; if (!M) return 0;
     const [wm, wp] = LEG_W.turn, pt = (M.pera && M.pera.turn) || 0, dm = M.motor.power - maintPen(C, meet, id) - 50;
-    return Math.round((wp * pt + wm * (PERA_PT / MOT_PT) * dm) / legN('turn') * 10) / 10;
+    return Math.round((wp * pt + wm * dm / KY.LEG_R) / legN('turn') * 10) / 10;
   }
 

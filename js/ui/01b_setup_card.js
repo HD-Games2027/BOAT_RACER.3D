@@ -170,13 +170,14 @@ function buildCard() {
     const pr = R.player.pera;
     const L2 = [L.includes('pc'), L.includes('mc')];
     $('#propBox').hidden = !pr && !L2[0] && !L2[1];
-    $('#propNote').innerHTML = [pr ? `<b>ペラ</b>（${R.player.motorNo}号機に付いた1枚）：<b>${peraType(pr)}</b>（出足・伸びは上のモーターの型に含む。回り足はターンの能力に足す）。寄せる方向は当日の予定の「ペラを叩く方向」で選ぶ` : '', L.includes('pc') ? `<b>ペラ職人</b>：得意戦法に合わせてペラを上乗せ（ペラ調整の枠とは別）` : '', L.includes('mc') ? `<b>モーター職人</b>：弱い${I.mk || '部分'}を補強` : ''].filter(Boolean).join('<br>'); }
+    $('#propNote').innerHTML = [pr ? `<b>ペラ</b>（${R.player.motorNo}号機に付いた1枚）：<b>${peraType(pr)}</b>（出足・伸び・回り足は「あなたの足」の棒に入っている。回り足が良いほど、ターンが鋭くなる）。寄せる方向は当日の予定の「ペラを叩く方向」で選ぶ` : '', L.includes('pc') ? `<b>ペラ職人</b>：得意戦法に合わせてペラを上乗せ（ペラ調整の枠とは別）` : '', L.includes('mc') ? `<b>モーター職人</b>：弱い${I.mk || '部分'}を補強` : ''].filter(Boolean).join('<br>'); }
 }
-// チルトを −0.5 から変えたときの増減：burst・start＝モーターの点に直した分、v＝最高速 [km/h]、t＝時速50kmまでの秒
+// チルトを −0.5 から変えたときの増減：burst・start＝モーターの点に直した分、v＝最高速 [km/h]、t＝時速50kmまでの秒。TURN_D：turn＝回り足（ターン能力の点）、s＝1ターンの秒
 const TILT_D = {"0":{"burst":-2,"start":5,"v":0.2,"t":0.02},"1":{"burst":-7,"start":17,"v":0.5,"t":0.05},"2":{"burst":-11,"start":28,"v":0.8,"t":0.09},"3":{"burst":-17,"start":40,"v":1.2,"t":0.13},"-0.5":{"burst":0,"start":0,"v":0,"t":0},"0.5":{"burst":-4,"start":11,"v":0.3,"t":0.03},"1.5":{"burst":-9,"start":22,"v":0.7,"t":0.07}};
-// 足の3本の棒：濃い所＝モーター、オレンジ＝チルトで増えた分、青＝チルトで減った分。チルトを変えると、前の長さから伸び縮みする（棒は作り直さず、長さだけ変える）
+const TURN_D = {"0": {"turn": -0.7, "s": 0}, "1": {"turn": -4.8, "s": 0.03}, "2": {"turn": -38.5, "s": 0.22}, "3": {"turn": -102.7, "s": 0.59}, "-0.5": {"turn": 0, "s": 0}, "0.5": {"turn": -1.5, "s": 0.01}, "1.5": {"turn": -13.7, "s": 0.08}};
+// 足の4本の棒：濃い所＝モーターとペラ（職人の分も）、オレンジ＝チルトで増えた分、青＝チルトで減った分。チルトを変えると、前の長さから伸び縮みする（棒は作り直さず、長さだけ変える）
 function tiltMeters(eff, tilt) {
-  const D = TILT_D[tilt] || TILT_D[-0.5], cl = x => Math.max(0, Math.min(100, x)), box = $('#meters'), K = [['出足', 'burst'], ['伸び', 'start'], ['パワー', 'power']];
+  const D0 = TILT_D[tilt] || TILT_D[-0.5], Q = TURN_D[tilt] || TURN_D[-0.5], D = { ...D0, turn: Math.round(Q.turn * KY.LEG_R) }, cl = x => Math.max(0, Math.min(100, x)), box = $('#meters'), K = [['出足', 'burst'], ['伸び', 'start'], ['回り足', 'turn'], ['パワー', 'power']];
   if (!box.querySelector('.up')) box.innerHTML = K.map(([l]) => `<div class="meter"><span>${l}</span><div class="bar"><i></i><em class="up"></em><em class="dn"></em></div><span class="num td"></span></div>`).join('') + '<p class="note" style="margin:2px 0 0"></p>';
   box.querySelectorAll('.meter').forEach((m, n) => {
     const a = eff[K[n][1]], d = D[K[n][1]] || 0, b = cl(a + d), [i, up, dn] = m.querySelectorAll('i,em'), t = m.querySelector('.td'), was = t.dataset.b;
@@ -184,7 +185,7 @@ function tiltMeters(eff, tilt) {
     t.textContent = d > 0 ? '▲' : d < 0 ? '▼' : ''; t.dataset.b = b; t.className = 'num td' + (d > 0 ? ' up' : d < 0 ? ' dn' : ''); m.classList.remove('go');
     if (d && was !== String(b)) { void m.offsetWidth; m.classList.add('go'); }   // 縞の流れと矢印の動きを、もう一度始める
   });
-  box.querySelector('.note').innerHTML = D.v ? `チルト${tiltStr(tilt)}で、最高速 <b>+${D.v.toFixed(1)}km/h</b>、時速50kmまで <b>+${D.t.toFixed(2)}秒</b>（−0.5と比べて）。パワーは変わらない` : 'チルト−0.5は基準。棒はモーターの力そのまま';
+  box.querySelector('.note').innerHTML = D.v ? `チルト${tiltStr(tilt)}で、最高速 <b>+${D.v.toFixed(1)}km/h</b>、時速50kmまで <b>+${D.t.toFixed(2)}秒</b>、1ターンの時間 <b>${Q.s < 0.01 ? 'ほぼ同じ' : `+${Q.s.toFixed(2)}秒`}</b>（−0.5と比べて）。${Q.turn * KY.LEG_R <= -50 ? '回り足は、ペラで補える幅を大きく超えて落ちる。' : ''}パワーは変わらない` : 'チルト−0.5は基準。棒はモーターとペラを合わせた力';
 }
 // 進入：狙うコース c（null＝枠なり）と隊形 f。前付けは毎回選び直し、隊形は前の選択を残す（2D版と同じ）。選べる形は、3D版の lineup.js と同じ計算
 const entCan = function can(fr, c, f) { var q = c && c < fr ? c : fr; return f === 'auto' || f === 'slow' ? true : fr > 1 && (q >= 3 || f === 'dash' && q === 2 && q === fr); }, entTac = function tacOf(fav, co) { return co === 1 ? 'sen' : fav === 'sashi' || co === 2 && fav !== 'makuri' ? 'sashi' : 'makuri'; }, entPick = function choice(fr, e) {

@@ -839,7 +839,7 @@ table.st.rvct .nw { white-space: nowrap; }
           <p class="note" id="stabNote" hidden><b>安定板使用</b>（風7m以上か波8cm以上）：全艇に付く。波の影響が半分、横風の影響が6割になる。代わりに最高速が約2km/h落ちる。チルトは0度まで。</p>
         </div>
         <div>
-          <span class="eyebrow">あなたの足（モーターに、調整・職人・チルトの分を足した値）</span>
+          <span class="eyebrow">あなたの足（モーターとペラに、職人・チルトの分を足した値）</span>
           <div class="meters" id="meters"></div>
         </div>
       </div>
@@ -885,6 +885,6 @@ const get=async(p,n=0)=>{try{const r=await fetch(p,{cache:n?'reload':'no-cache'}
 Promise.all(G.map(g=>Promise.all(g.map(p=>get(p))))).then(T=>{T.forEach((t,i)=>{const s=document.createElement('script');s.text=t.join('')+'\n//# sourceURL=part'+i+'.js';document.body.appendChild(s);});})
 .catch(e=>{const d=document.createElement('pre');d.style.cssText='position:fixed;inset:auto 0 0 0;z-index:999;background:#b00;color:#fff;padding:8px;margin:0;white-space:pre-wrap';d.textContent='読み込めませんでした。通信を確かめて、ページを読み込み直してください。（'+e.message+'）';document.body.appendChild(d);});})();
 </script>
-<script src="js/app.js?v=ef1b7440"></script>
+<script src="js/app.js?v=9c534653"></script>
 </body>
 </html>

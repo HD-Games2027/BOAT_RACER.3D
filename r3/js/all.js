@@ -5788,12 +5788,15 @@ var PITUI = (function () {
 // ※ 雨の強さの段階と雨量は env.js（ENV.RAIN）。見え方は雨量 R [mm/h] から計算する
 //  ・遠くの見え方：雨が光をさえぎる割合 σ＝0.16·R^0.74 [1/km]（Shipley ら 1974 の実測の式）。強い雨は 1km 先で約2割、激しい雨は約7%しか景色が残らない。ふだんのかすみに掛け合わせる
 //  ・雨粒の大きさと数：マーシャル・パルマーの分布 N＝8000·exp(−Λd) [個/m³/mm]、Λ＝4.1·R^−0.21。真ん中の大きさ 3.67/Λ mm。落ちる速さ 9.65−10.3·exp(−0.6d) [m/s]（アトラスら 1973）
-//  ・シールドの雨粒：向かってくる空気と落ちる速さで当たる数が決まり、重さ・空気に押される力・表面張力で留まる力の差で流れる。止まっていれば下へ、走れば外と上へ流れる
+//  ・シールドの雨粒：向かってくる空気と落ちる速さで当たる数が決まり、重さ・空気に押される力・表面張力で留まる力の差で流れる。止まっていれば下へ、走れば上へ流れる
 var RAINV = (function () {
   var K = {
     BOX: [9, 6, 9], SHOW: 0.012, MAX: 4200,   // 落ちてくる雨を描く箱（目のまわり）[m]・箱の中の雨粒のうち描く割合（重さのため）・上限の数
     EXP: 1 / 50,                             // 雨粒が線に見える長さ：目に残る時間 [s]
     VW: 0.11, LEAN: 0.26,                    // シールドの、画面の横いっぱいに見えている幅 [m]・上向きの傾き [rad]（どちらも仮）
+    TAIL: 0.045,                             // 流れる粒の尾の長さの上限 [m]（仮。小さい粒は短い）
+    STAG: 0.12,                              // 向かってくる空気がシールドの上で止まる点が、画面の中央からどれだけ下か [m]（仮）。前かがみで乗り、カウルが風を上へ流すので、あごの辺り＝見えている所はどこも上へ流れる（124回目、ユーザーの希望）
+    SHK: 0.6,                                // 走っているとき（10m/s 以上）、水面をたたく振動で、留まる力が減る割合（仮）
     DV: 1.5, NV: 260,                        // シールドに描く雨粒：これより大きい粒だけ [mm]・同時に置く数の上限
     SP: 1.5, CA: 0.35, CD: 0.5, CF: 900, VM: 0.7, // 当たって広がる倍率・表面張力で留まる力の係数（前後の接触角の差）・空気に押される係数・流れにくさ・流れる速さの上限 [m/s]
     PUP: 0.0012,                             // ひとみの半径 [m]（昼の明るさ）。シールドは目に近くピントが合わないので、粒はこの分だけ大きく、ふちがぼけて見える
@@ -5843,7 +5846,7 @@ var RAINV = (function () {
   }
 
   // ---------- ヘルメットのシールドの雨粒 ----------
-  var cv = document.createElement('canvas'), c2 = cv.getContext('2d'), V = [], acc = 0, spr = null, W = 0, H = 0, film = 0; cv.id = 'rainCv'; cv.hidden = true;
+  var cv = document.createElement('canvas'), c2 = cv.getContext('2d'), V = [], acc = 0, spr = null, tail = null, W = 0, H = 0, film = 0; cv.id = 'rainCv'; cv.hidden = true;
   (document.getElementById('topCv') || cvs).insertAdjacentElement('afterend', cv);
   // 1粒の絵：水の玉はレンズになり、景色が上下さかさまに見える（上が水面の暗い色、下が空の明るい色）。目に近いのでふちはぼける
   function sprite() {
@@ -5852,6 +5855,15 @@ var RAINV = (function () {
     g.fillStyle = a; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill();
     var m = g.createRadialGradient(0, 0, r * 0.62, 0, 0, r); m.addColorStop(0, 'rgba(0,0,0,0)'); m.addColorStop(0.45, 'rgba(0,0,0,.25)'); m.addColorStop(1, 'rgba(0,0,0,1)'); g.globalCompositeOperation = 'destination-out'; g.fillStyle = m; g.fillRect(-n / 2, -n / 2, n, n);
     g.globalCompositeOperation = 'source-over'; m = g.createRadialGradient(-r * 0.26, -r * 0.36, 0, -r * 0.26, -r * 0.36, r * 0.3); m.addColorStop(0, 'rgba(255,255,255,.45)'); m.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = m; g.fillRect(-n / 2, -n / 2, n, n); return s;
+  }
+  // 尾の絵（右端が頭）。1枚だけ作って、伸ばして使い回す
+  function tailSprite() {
+    var s = document.createElement('canvas'), g = s.getContext('2d'), w = 128, h = 32, x; s.width = w; s.height = h;
+    for (x = 0; x < w; x++) { // 1列ずつ：頭へ近いほど太く、こく。ふちは暗く、しんは明るい（空の前でも水面の前でも見える）
+      var t = (x + 1) / w, b = h / 2 * (0.12 + 0.88 * Math.pow(t, 0.8)), a = Math.pow(t, 1.5), q = g.createLinearGradient(0, h / 2 - b, 0, h / 2 + b);
+      q.addColorStop(0, 'rgba(60,88,98,0)'); q.addColorStop(0.2, 'rgba(60,88,98,' + (0.34 * a).toFixed(3) + ')'); q.addColorStop(0.5, 'rgba(246,251,253,' + (0.85 * a).toFixed(3) + ')'); q.addColorStop(0.8, 'rgba(60,88,98,' + (0.34 * a).toFixed(3) + ')'); q.addColorStop(1, 'rgba(60,88,98,0)'); g.fillStyle = q; g.fillRect(x, 0, 1, h);
+    }
+    return s;
   }
   function size() { W = innerWidth; H = innerHeight; var k = Math.min(1.5, window.devicePixelRatio || 1); cv.width = Math.round(W * k); cv.height = Math.round(H * k); c2.setTransform(k, 0, 0, k, 0, 0); }
   // 当たった粒。近くに粒があれば1つにまとまる。r は貼りついた粒の半径 [m]（かさは r³ に比例）
@@ -5865,31 +5877,32 @@ var RAINV = (function () {
   function visor(dt, f, l, roll) {
     if (W !== innerWidth || H !== innerHeight) size(); var px = W / K.VW, hw = K.VW / 2, hh = H / px / 2, flux = Math.max(0, f * Math.cos(K.LEAN) + fall * Math.sin(K.LEAN)), L = 4.1 * Math.pow(R, -0.21), i, j, o;
     acc = Math.min(20, acc + nVis * flux * 4 * hw * hh * dt); while (acc >= 1) { acc--; land((Math.random() * 2 - 1) * hw, (Math.random() * 2 - 1) * hh, Math.min(5, K.DV - Math.log(1 - Math.random()) / L) / 2000 * K.SP, flux); }
+    var shake = 1 - K.SHK * Math.min(1, Math.max(0, f) / 10);   // 走ると艇の振動で粒が離れやすい
     var gx = Math.sin(roll), gy = Math.cos(roll);
     for (i = V.length - 1; i >= 0; i--) {
-      o = V[i]; o.hit -= dt; var m = 2094 * o.r * o.r * o.r, u = Math.max(0, f), ex = o.x / 0.09 * 1.5 * u - l * 0.6, ey = (o.y - 0.02) / 0.09 * 1.5 * u, e = Math.hypot(ex, ey), q = 0.6 * K.CD * 1.57 * o.r * o.r * e;   // 前からの空気は、まん中（少し下）で止まり、外へ行くほど速い
-      var Fx = m * 9.81 * gx + q * ex, Fy = m * 9.81 * gy + q * ey, F = Math.hypot(Fx, Fy), hold = 0.072 * 2 * o.r * K.CA * (Math.hypot(o.vx, o.vy) > 0.01 ? 0.5 : 1), v = F > hold ? Math.min(K.VM, (F - hold) / (K.CF * 0.001 * o.r)) : 0, a = Math.min(1, dt * 14);
+      o = V[i]; o.hit -= dt; var m = 2094 * o.r * o.r * o.r, u = Math.max(0, f), ry = o.y - K.STAG, rr = Math.hypot(o.x, ry) + 1e-6, w = 1.5 * u * Math.sin(Math.min(Math.PI / 2, rr / 0.09)) / rr, ex = o.x * w - l * 0.6, ey = ry * w, e = Math.hypot(ex, ey), q = 0.6 * K.CD * 1.57 * o.r * o.r * e;   // 前からの空気は、止まる点（STAG）から外へ、球のまわりの流れと同じ 1.5·u·sin(角) の速さで流れる
+      var Fx = m * 9.81 * gx + q * ex, Fy = m * 9.81 * gy + q * ey, F = Math.hypot(Fx, Fy), hold = 0.072 * 2 * o.r * K.CA * shake * (Math.hypot(o.vx, o.vy) > 0.01 ? 0.5 : 1), v = F > hold ? Math.min(K.VM, (F - hold) / (K.CF * 0.001 * o.r)) : 0, a = Math.min(1, dt * 14);
       o.vx += ((F ? Fx / F : 0) * v - o.vx) * a; o.vy += ((F ? Fy / F : 0) * v - o.vy) * a; o.x += o.vx * dt; o.y += o.vy * dt; var s = Math.hypot(o.vx, o.vy) * dt;
-      if (Math.hypot(o.vx, o.vy) < 0.02) o.run *= Math.max(0, 1 - dt * 3);
-      if (s > 0) { // 流れる粒は、通り道の粒を飲みこみ、うしろに小さな粒を残す
+      o.run = Math.min(K.TAIL * Math.min(1, 0.35 + o.r / 0.002), o.run + s); if (Math.hypot(o.vx, o.vy) < 0.02) o.run *= Math.max(0, 1 - dt * 3);
+      if (s > 0 && Math.abs(o.x) < hw + o.r && Math.abs(o.y) < hh + o.r) { // 流れる粒は、通り道の粒を飲みこみ、うしろに小さな粒を残す
         for (j = V.length - 1; j >= 0; j--) { var z = V[j]; if (z === o || z.r > o.r) continue; var d = o.r + z.r * 0.6; if (Math.abs(z.x - o.x) < d && Math.abs(z.y - o.y) < d) { o.r = Math.min(0.0045, Math.cbrt(o.r * o.r * o.r + z.r * z.r * z.r)); V.splice(j, 1); if (j < i) i--; } }
-        o.tr += s; o.run = Math.min(0.022, o.run + s); if (o.tr > 0.011 && o.r > 0.0011 && V.length < K.NV) { o.tr = 0; var b = o.r * (0.22 + 0.2 * Math.random()); o.r = Math.cbrt(o.r * o.r * o.r - b * b * b); V.unshift({ x: o.x - o.vx * 0.02, y: o.y - o.vy * 0.02, r: b, vx: 0, vy: 0, hit: 0, tr: 0, run: 0, a: 0 }); i++; }
+        o.tr += s; if (o.tr > 0.011 && o.r > 0.0011 && V.length < K.NV) { o.tr = 0; var b = o.r * (0.22 + 0.2 * Math.random()); o.r = Math.cbrt(o.r * o.r * o.r - b * b * b); V.unshift({ x: o.x - o.vx * 0.02, y: o.y - o.vy * 0.02, r: b, vx: 0, vy: 0, hit: 0, tr: 0, run: 0, a: 0 }); i++; }
       }
-      if (Math.abs(o.x) > hw + 0.006 || Math.abs(o.y) > hh + 0.006) V.splice(i, 1);
+      if (Math.abs(o.x) > hw + 0.006 + o.run || Math.abs(o.y) > hh + 0.006 + o.run) V.splice(i, 1);
     }
     // 描く
-    if (!spr) spr = sprite(); c2.clearRect(0, 0, W, H);
+    if (!spr) { spr = sprite(); tail = tailSprite(); } c2.clearRect(0, 0, W, H);
     film += (K.FILM * Math.min(1, R * flux / (45 * 22)) - film) * Math.min(1, dt * 2); if (film > 0.004) { c2.fillStyle = 'rgba(205,216,221,' + film.toFixed(3) + ')'; c2.fillRect(0, 0, W, H); }
     for (i = 0; i < V.length; i++) {
-      o = V[i]; var X = W / 2 + o.x * px, Y = H / 2 + o.y * px, r = (o.r + K.PUP) * px * 1.18, sp = Math.hypot(o.vx, o.vy), st = 1 + Math.min(1.6, sp * 5);
+      o = V[i]; var X = W / 2 + o.x * px, Y = H / 2 + o.y * px, gone = Math.abs(o.x) > hw + 0.006 || Math.abs(o.y) > hh + 0.006, r = (o.r + K.PUP) * px * 1.18, sp = Math.hypot(o.vx, o.vy), st = 1 + Math.min(1.6, sp * 5);
       if (o.hit > 0) { // 叩きつけられた瞬間：しぶきの細かい粒が輪になって飛び散る
         var h = 1 - o.hit / 0.1, q = r * (0.9 + 1.5 * h); c2.globalAlpha = 0.75 * (1 - h); c2.fillStyle = '#f0f7fa'; c2.beginPath();
         for (j = 0; j < 9; j++) { var A = o.a + j * 0.7 + (j % 3) * 0.16, B = q * (1 + (j % 4) * 0.16), C = r * (0.07 + 0.05 * (j % 3)); c2.moveTo(X + Math.cos(A) * B + C, Y + Math.sin(A) * B); c2.arc(X + Math.cos(A) * B, Y + Math.sin(A) * B, C, 0, 7); } c2.fill();
       }
-      if (o.run > 0.004 && sp > 0.01) { // 流れたあとに残る水のすじ
-        var l2 = o.run * px, dx = o.vx / sp, dy = o.vy / sp, g = c2.createLinearGradient(X, Y, X - dx * l2, Y - dy * l2); g.addColorStop(0, 'rgba(222,234,239,.5)'); g.addColorStop(1, 'rgba(222,234,239,0)');
-        c2.globalAlpha = 0.8; c2.strokeStyle = g; c2.lineWidth = r * 0.9; c2.lineCap = 'round'; c2.beginPath(); c2.moveTo(X, Y); c2.lineTo(X - dx * l2, Y - dy * l2); c2.stroke();
+      if (o.run > 0.003 && sp > 0.01) { // 流れる粒のうしろの尾（125回目、ユーザーの希望：流星のように）。頭が太く明るく、うしろへ細く消える
+        c2.globalAlpha = Math.min(1, 1.9 * o.r / (o.r + K.PUP)); c2.save(); c2.translate(X, Y); c2.rotate(Math.atan2(o.vy, o.vx)); c2.drawImage(tail, -o.run * px, -r * 0.72, o.run * px, r * 1.44); c2.restore();
       }
+      if (gone) continue;   // 粒は画面の外で、尾だけ残っている
       c2.globalAlpha = Math.min(1, 2 * o.r / (o.r + K.PUP));   // 小さい粒ほど、ぼけてうすい
       if (sp < 0.02) { c2.drawImage(spr, X - r, Y - r, 2 * r, 2 * r); continue; }
       c2.save(); c2.translate(X, Y); c2.rotate(Math.atan2(o.vy, o.vx)); c2.scale(st, 1 / Math.sqrt(st)); c2.rotate(-Math.atan2(o.vy, o.vx)); c2.drawImage(spr, -r, -r, 2 * r, 2 * r); c2.restore();
@@ -5907,7 +5920,7 @@ var RAINV = (function () {
     if (!lv) return; if (top) { V.length = 0; above(); return; } var vx = UTL.velX(S), vz = UTL.velZ(S), y = S.psi + look, c = Math.cos(y), s = Math.sin(y), ax = vx - wind.x, az = vz - wind.z;
     falling(dt, vx, vz); visor(dt, ax * c - az * s, -ax * s - az * c, -camera.rotation.z);
   }
-  return { K: K, set: set, frame: frame, level: function () { return lv; }, count: function () { return V.length; } };
+  return { K: K, set: set, frame: frame, level: function () { return lv; }, count: function () { return V.length; }, drops: function () { return V; } };
 })();
 
 ;

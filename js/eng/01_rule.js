@@ -93,6 +93,7 @@ const KY = (() => {
   const cpuStSpread = st => 0.2 + 0.6 * clamp(st ?? 50, 0, 100) / 100;
   // CPUのペラの型：内の枠（1〜3）は出足寄り、外の枠（4〜6）は伸び寄りを選びやすい
   const CRAFT_AT = 60;
+  const PERA_PT = 7.5, MOT_PT = 18, LEG_R = MOT_PT / PERA_PT;   // ばらつき（標準偏差）：ペラ・モーター。LEG_R＝回り足（ターン能力の点）を、出足・伸びと同じ幅の点に直す倍率
   const craftOf = v => Math.max(0, Math.min(1, ((v ?? 0) - CRAFT_AT) / (100 - CRAFT_AT)));   // 職人の効き 0〜1（60で0、100で1）
   const PROP_CRAFT = 4, MOT_CRAFT = 4;
   const MK3 = ['burst', 'start', 'power'];
@@ -187,6 +188,7 @@ const KY = (() => {
     const boats = lineup.map((L, i) => {
       const w = i + 1, ab = { ...L.ab }, eff = {}, adj = propAdj(ab, L.motor), pc = pcBonus(ab); ab.tech = techOf(ab);
       for (const k of MK3) eff[k] = clamp(Math.round(L.motor[k] + adj[k] + (pc[k] || 0)), 0, 100);   // 職人の分を足した、表示用の機力（3D版へは元の motor を渡し、職人は skill.js が足す）
+      eff.turn = clamp(Math.round(50 + LEG_R * ((L.mawari || 0) + pc.turn)), 0, 100);   // 回り足（表示だけ。走りでは mawari をターン能力に足す）：50が真ん中
       const t = L.isPlayer ? tilt : cpuTilt(rng, w, cond);
       return { waku: w, course: w, isPlayer: !!L.isPlayer, name: L.name, rid: L.id, cls: L.cls, rv: L.rv || null, ms: L.ms || null, cmin: L.cmin || 1, mawari: L.mawari || 0, pera: L.pera || null, ab, stam0: L.stam0 ?? null, motorNo: L.motorNo, motor: { ...L.motor }, eff, tilt: cond.stab ? Math.min(t, STB.tiltMax) : t };
     });
@@ -209,6 +211,6 @@ const KY = (() => {
     return slots;
   }
   function fmtST(st) { if (st == null) return '—'; if (st < 0) return 'F' + (-st).toFixed(2).replace(/^0/, ''); return st.toFixed(2).replace(/^0/, ''); }
-  return { venueHard, cpuStMean, cpuStSpread, TUNE_MAX, craftOf, AB5, TOTAL0, BONUS0, techOf, makeCond, randomAb, ngName, randomName, gauss, createRace, fmtST, courseZone, mulberry32, TACF, SKILLS, SKILL_L, PIT_START, CRAFT_AT, craftInfo, learnOf, relearn, FOUL_PT, foulOf, foulCut, foulTxt, favTac, zoneOfTac, cpuTprof, placeMin };
+  return { LEG_R, venueHard, cpuStMean, cpuStSpread, TUNE_MAX, craftOf, AB5, TOTAL0, BONUS0, techOf, makeCond, randomAb, ngName, randomName, gauss, createRace, fmtST, courseZone, mulberry32, TACF, SKILLS, SKILL_L, PIT_START, CRAFT_AT, craftInfo, learnOf, relearn, FOUL_PT, foulOf, foulCut, foulTxt, favTac, zoneOfTac, cpuTprof, placeMin };
 })();
 if (typeof module !== 'undefined') module.exports = KY;
