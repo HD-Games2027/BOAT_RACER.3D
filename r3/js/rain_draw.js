@@ -56,7 +56,7 @@ var RAINV = (function () {
     fallM.geometry.setDrawRange(0, 6 * Math.round(nFall * (qNow === 'low' ? 0.5 : 1)));   // 画質が「低」のときは半分
     off.x = wrap(off.x + wind.x * dt, K.BOX[0]); off.y = wrap(off.y - fall * dt, K.BOX[1]); off.z = wrap(off.z + wind.z * dt, K.BOX[2]); var c = camera.position;
     fu.uO.value.set(wrap(off.x - c.x, K.BOX[0]), wrap(off.y - c.y, K.BOX[1]), wrap(off.z - c.z, K.BOX[2]));
-    fu.uV.value.set(wind.x - vx, -fall, wind.z - vz).multiplyScalar(K.EXP); fu.uW.value = D50 / 1000; fu.uD.value = renderer.getPixelRatio(); fu.uPx.value = renderer.domElement.height / (2 * Math.tan(camera.fov * D / 2));
+    fu.uV.value.set(wind.x - vx, -fall, wind.z - vz).multiplyScalar(K.EXP); fu.uW.value = D50 / 1000; fu.uC.value.set(0xe4ecf0).multiplyScalar(0.35 + 0.65 * NT.z); fu.uD.value = renderer.getPixelRatio(); fu.uPx.value = renderer.domElement.height / (2 * Math.tan(camera.fov * D / 2));
   }
 
   // ---------- ヘルメットのシールドの雨粒 ----------
@@ -121,8 +121,10 @@ var RAINV = (function () {
       if (sp < 0.02) { c2.drawImage(spr, X - r, Y - r, 2 * r, 2 * r); continue; }
       c2.save(); c2.translate(X, Y); c2.rotate(Math.atan2(o.vy, o.vx)); c2.scale(st, 1 / Math.sqrt(st)); c2.rotate(-Math.atan2(o.vy, o.vx)); c2.drawImage(spr, -r, -r, 2 * r, 2 * r); c2.restore();
     }
-    c2.globalAlpha = 1;
+    c2.globalAlpha = 1; dim();
   }
+  // 夜：描いた粒と膜だけを暗くする（すき間はそのまま）
+  function dim() { if (NT.z > 0.98) return; c2.globalCompositeOperation = 'source-atop'; c2.fillStyle = 'rgba(8,14,24,' + ((1 - NT.z) * 0.9).toFixed(2) + ')'; c2.fillRect(0, 0, W, H); c2.globalCompositeOperation = 'source-over'; }
   // 真上から見た画：上から落ちていく雨（まん中へ縮む短い線）と、水面の輪
   function above() {
     if (W !== innerWidth || H !== innerHeight) size(); c2.clearRect(0, 0, W, H); var n = Math.round(Math.min(160, nDrop * 0.3 * W * H / 330000)), i, a = Math.hypot(W, H) / 2; c2.lineWidth = 1;

@@ -28,6 +28,7 @@ const CH = (() => {
   const save = () => CR.saveNow();
   const cur = () => { const s = st(); return s ? s.cur : null; };
   const lvOf = ch => LV[ch.n - 1];
+  const monOf = m => m.cgp ? 12 : 10;   // チャレンジには月がないので、日差しに使う月だけ決める（グランプリは12月、ほかは10月）
   const meetName = L => `チャレンジ${NUM[L.n]} ${L.name}`;
   const rc = (ch, id) => ch.cc.racers[id];
   const rvTagC = (ch, id) => { const c = rc(ch, id).rvc; return c ? `<span class="rvb" style="background:${c}">ライバル</span>` : ''; };
@@ -218,14 +219,14 @@ const CH = (() => {
   function meetHub() {
     const ch = cur(); if (!ch) return hub();
     const L = lvOf(ch), m = ch.meet, next = advance(ch); save();
-    $('#srSub').innerHTML = `${gB(L.grade)} ${meetName(L)}　${m.days}日間　vs ${L.vs}`;
+    $('#srSub').innerHTML = `${gB(L.grade)} ${meetName(L)}　${VN.tag(m.venue)}　${m.days}日間　vs ${L.vs}`;
     const dl = m.cgp ? DAYL.gp : DAYL[m.days], curDay = next ? next.day : m.days;
     $('#srDays').style.gridTemplateColumns = `repeat(${dl.length}, minmax(0, 1fr))`;
     $('#srDays').innerHTML = dl.map((l, i) => { const d = i + 1; return `<div class="${d === curDay && !ch.done ? 'now' : d < curDay || ch.done ? 'done' : ''}"><b>${d}日目</b><span>${l}</span></div>`; }).join('');
     if (next) {
       const c = m.conds[next.day - 1], rvIn = next.lineup.filter(id => id && rc(ch, id).rvc);
       $('#srNext').innerHTML = `<div class="nextcard"><div><div class="t">あなたの次のレース</div><div class="h">${next.day}日目 ${next.rno}R ${next.kind}</div>
-        <div class="s">${next.lineup.indexOf(0) + 1}号艇　${c.weather}・${c.ws ? dirLbl[c.dir] + c.ws + 'm' : '無風'}・波${c.wave}cm</div>${rvIn.length ? `<div class="s" style="font-weight:900;color:#c2255c">ライバル対決：${rvIn.map(id => `${next.lineup.indexOf(id) + 1}号艇 ${esc(rc(ch, id).name)}`).join('・')}</div>` : ''}</div>
+        <div class="s">${VN.race({ v: m.venue, month: monOf(m), rno: next.rno }).time}発走　${next.lineup.indexOf(0) + 1}号艇　${c.weather}・${c.ws ? dirLbl[c.dir] + c.ws + 'm' : '無風'}・波${c.wave}cm</div>${rvIn.length ? `<div class="s" style="font-weight:900;color:#c2255c">ライバル対決：${rvIn.map(id => `${next.lineup.indexOf(id) + 1}号艇 ${esc(rc(ch, id).name)}`).join('・')}</div>` : ''}</div>
         <button class="btn primary" id="chPlay">出走表へ</button></div>`;
       $('#chPlay').onclick = () => play(next);
     } else {

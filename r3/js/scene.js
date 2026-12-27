@@ -12,6 +12,11 @@ var SEA = new THREE.Vector4(scene.fog.near, scene.fog.far, 1, 0), SEASKY = new T
 // スタンドの日陰（126回目。値は sun_draw.js が入れる）：水面の点から太陽の方へ線を引き、スタンドの屋根の前の縁より下を通るなら日陰。STS：太陽の向き（スタンドから見た x・高さ・奥）と、日陰があるか。STP：スタンドの位置 x・z と向きの cos・sin。SHADE_GL は sun_draw.js の shade() と同じ式
 var STS = new THREE.Vector4(0, 1, 0, 0), STP = new THREE.Vector4(0, 0, 1, 0), ROOF = { y: 19.6, z: 75, x: 215 };
 var SHADE_GL = 'uniform vec4 uSts,uStp; float shade(vec3 w){if(uSts.w<0.5)return 0.0;vec2 q=w.xz-uStp.xy;vec2 l=vec2(q.x*uStp.z-q.y*uStp.w,q.x*uStp.w+q.y*uStp.z);float t=(' + ROOF.z.toFixed(1) + '-l.y)/uSts.z;if(t<0.0)return 1.0;float b=0.3+t*0.006,x=l.x+t*uSts.x;return (1.0-smoothstep(' + ROOF.y.toFixed(1) + '-b,' + ROOF.y.toFixed(1) + '+b,w.y+t*uSts.y))*(1.0-smoothstep(' + ROOF.x.toFixed(1) + '-b,' + ROOF.x.toFixed(1) + '+b,abs(x)));}';
+// 夜と照明（127回目。値は night_draw.js が入れる）。NT：水の中の色の明るさ・照明の強さ・白い泡やしぶきの明るさ・未使用。昼は 1,0,1
+//  水面への照明の映り込み：照明は決まった間隔で一列に並ぶので、反射した光の線が照明の列の面に当たる所を1回だけ計算し、間隔の余りで一番近い照明からのずれを出す（数だけ繰り返さない）
+var NT = new THREE.Vector4(1, 0, 1, 0), LAMP = { gap: 42, y: 22, z: 74, y2: 13, z2: -104 };   // 照明の間隔・スタンド側の高さと位置・向こう岸のポールの高さと位置 [m]
+var LAMP_GL = 'uniform vec4 uNt; float lampRow(vec2 l,vec3 r,float z,float y){float t=(z-l.y)/r.z;if(t<=0.0)return 0.0;float s=0.6+t*0.028,dx=l.x+t*r.x,dy=(t*r.y-y)/(1.2+t*0.17);if(abs(dx)>215.0)return 0.0;dx=(fract(dx/' + LAMP.gap.toFixed(1) + ')-0.5)*' + LAMP.gap.toFixed(1) + '/s;return exp(-dx*dx-dy*dy)*(0.35+10.0/(10.0+t*0.4));}'
+ + 'vec3 lamps(vec3 w,vec3 r){vec2 q=w.xz-uStp.xy;vec2 l=vec2(q.x*uStp.z-q.y*uStp.w,q.x*uStp.w+q.y*uStp.z);vec3 R=vec3(r.x*uStp.z-r.z*uStp.w,r.y,r.x*uStp.w+r.z*uStp.z);return vec3(0.93,0.97,1.0)*uNt.y*(R.z>0.0?lampRow(l,R,' + LAMP.z.toFixed(1) + ',' + LAMP.y.toFixed(1) + '):0.8*lampRow(l,R,' + LAMP.z2.toFixed(1) + ',' + LAMP.y2.toFixed(1) + '));}';
 var camera = new THREE.PerspectiveCamera(70, 1, 0.05, 1500);
 camera.rotation.order = 'YXZ';
 var skyLight = new THREE.HemisphereLight(0xdbeeff, 0x2f4a55, 0.64); scene.add(skyLight);
@@ -31,14 +36,14 @@ function applyQ(q) {
 
 // ---------- 水面 ----------
 var water, waterMat = new THREE.ShaderMaterial({
-  uniforms: { uT: { value: 0 }, uSun: { value: SUN }, uSunC: { value: sun.color }, uFog: { value: FOG }, uSky: { value: SEASKY }, uSea: { value: SEA }, uSts: { value: STS }, uStp: { value: STP }, uDeep: { value: new THREE.Color(0x1d4d5e) }, uShal: { value: new THREE.Color(0x3b7d86) }, uWv: { value: new THREE.Vector4(1, 0, 0, 0) } },   // uWv：風波の進む向き x・z、波高 [m]、白波の量（60回目。env_ui.js）
+  uniforms: { uT: { value: 0 }, uSun: { value: SUN }, uSunC: { value: sun.color }, uFog: { value: FOG }, uSky: { value: SEASKY }, uSea: { value: SEA }, uSts: { value: STS }, uStp: { value: STP }, uNt: { value: NT }, uDeep: { value: new THREE.Color(0x1d4d5e) }, uShal: { value: new THREE.Color(0x3b7d86) }, uWv: { value: new THREE.Vector4(1, 0, 0, 0) } },   // uWv：風波の進む向き x・z、波高 [m]、白波の量（60回目。env_ui.js）
   vertexShader: [
     'uniform float uT; varying vec3 vW;',
     'float h(vec2 p){return 0.05*sin(dot(p,vec2(0.21,0.13))+uT*1.3)+0.035*sin(dot(p,vec2(-0.17,0.29))+uT*1.7)+0.02*sin(dot(p,vec2(0.43,-0.37))+uT*2.3);}',
     'void main(){vec4 w=modelMatrix*vec4(position,1.0);w.y+=h(w.xz);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}'
   ].join('\n'),
   fragmentShader: [
-    'uniform float uT; uniform vec3 uSun,uSunC,uFog,uSky,uDeep,uShal; uniform vec4 uWv,uSea; varying vec3 vW;', SHADE_GL,
+    'uniform float uT; uniform vec3 uSun,uSunC,uFog,uSky,uDeep,uShal; uniform vec4 uWv,uSea; varying vec3 vW;', SHADE_GL, LAMP_GL,
     'float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);vec4 k=vec4(0.0,1.0,57.0,58.0)+dot(i,vec2(1.0,57.0));k=fract(sin(k)*43758.5453);return mix(mix(k.x,k.y,f.x),mix(k.z,k.w,f.x),f.y);}',
     'vec2 g(vec2 p,vec2 k,float a,float s){float t=dot(p,k)+uT*s;return a*k*cos(t);}',
     // 雨粒の輪：升目ごとに1つ、ずらした時刻に広がって消える（uSea.w＝輪が出る升目の割合）
@@ -52,9 +57,9 @@ var water, waterMat = new THREE.ShaderMaterial({
     'if(uSea.w>0.001&&dist<30.0){float k=0.9*(1.0-smoothstep(8.0,30.0,dist));d+=k*(drop(p*2.6,0.0)+drop(p*4.1+3.7,1.7));}',
     'vec3 n=normalize(vec3(-d.x,1.0,-d.y));',
     'float shd=shade(vW),lit=uSea.z*(1.0-shd);float fr=pow(1.0-max(dot(n,v),0.0),4.0);fr=mix(0.04,1.0,fr);',
-    'vec3 base=mix(uDeep,uShal,0.5+0.5*n.x)*(1.0-0.42*shd);vec3 col=mix(base,uSky*(1.0-0.22*shd),fr*0.85);',
+    'vec3 base=mix(uDeep,uShal,0.5+0.5*n.x)*(1.0-0.42*shd)*uNt.x;vec3 col=mix(base,uSky*(1.0-0.22*shd),fr*0.85);',
     // 日の照り返し：波の傾きがちょうど太陽を映す向きになる割合（gl。傾きのばらつきは風波が高いほど大きい＝光の帯が広がる）と、その中で点々と光るきらめき、太陽のまわりの明るい空の映りこみ
-    'vec3 r=reflect(-v,n);float rs=max(dot(r,uSun),0.0),sp=pow(rs,120.0)*0.8;if(lit>0.001){vec3 H=normalize(v+uSun);vec2 e2=H.xz/H.y+d;float s2=0.006+0.0052*uWv.z*90.0,gl=exp(-dot(e2,e2)/(2.0*s2))*(0.35+0.65*fr);sp+=pow(rs,7.0)*0.07;if(gl>0.004){float k=exp2(floor(log2(90.0/max(dist,2.0))))*3.0;vec2 c=floor(p*k);float h1=fract(sin(dot(c,vec2(12.99,78.23)))*43758.55),tw=fract(h1*7.3+uT*(1.5+2.0*h1));vec2 fc=fract(p*k)-0.5;sp+=gl*(0.32+6.0*step(0.80,h1)*(1.0-smoothstep(0.0,0.45,length(fc)))*exp(-tw*7.0));}}col+=uSunC*min(sp,1.6)*lit;col=mix(col,vec3(0.93,0.97,0.98),cap*0.8);',
+    'vec3 r=reflect(-v,n);float rs=max(dot(r,uSun),0.0),sp=pow(rs,120.0)*0.8;if(lit>0.001){vec3 H=normalize(v+uSun);vec2 e2=H.xz/H.y+d;float s2=0.006+0.0052*uWv.z*90.0,gl=exp(-dot(e2,e2)/(2.0*s2))*(0.35+0.65*fr);sp+=pow(rs,7.0)*0.07;if(gl>0.004){float k=exp2(floor(log2(90.0/max(dist,2.0))))*3.0;vec2 c=floor(p*k);float h1=fract(sin(dot(c,vec2(12.99,78.23)))*43758.55),tw=fract(h1*7.3+uT*(1.5+2.0*h1));vec2 fc=fract(p*k)-0.5;sp+=gl*(0.32+6.0*step(0.80,h1)*(1.0-smoothstep(0.0,0.45,length(fc)))*exp(-tw*7.0));}}col+=uSunC*min(sp,1.6)*lit;if(uNt.y>0.001)col+=lamps(vW,r)*(0.5+0.9*fr);col=mix(col,vec3(0.93,0.97,0.98)*uNt.z,cap*0.8);',
     'float f=smoothstep(uSea.x,uSea.y,dist);gl_FragColor=vec4(mix(col,uFog,f),1.0);}'
   ].join('\n')
 });
@@ -90,6 +95,7 @@ function mark(m) {
 mark(M1); mark(M2);
 // 1マーク〜2マークの間の帯は barrier_draw.js
 // 外側の小さいブイ（速さの目安）
+var NIGHTM = [];   // 夜に自分で少し光らせる物（[材質, 明るさ]。照明が当たっている分。night_draw.js）
 var bg = new THREE.SphereGeometry(0.35, 10, 8), bm = new THREE.MeshLambertMaterial({ color: 0xffb21a });
 var buoys = [];
 for (var x = -230; x <= 230; x += 20) buoys.push([x, -78]);
@@ -106,6 +112,7 @@ var wall = new THREE.Mesh(new THREE.BoxGeometry(520, 1.0, 1.5), new THREE.MeshLa
 SHORE_G.add(st);
 // 大時計
 var ck = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 0.6, 40), new THREE.MeshLambertMaterial({ color: 0xffffff }));
+NIGHTM.push([ck.material, 0.85], [bm, 0.35], [gm, 0.26], [gm2, 0.2], [roof.material, 0.16]);   // 大時計は内側から照らす
 ck.rotation.x = Math.PI / 2; ck.position.set(-40, 14, 68); SHORE_G.add(ck);
 var ckp = new THREE.Mesh(new THREE.BoxGeometry(0.6, 9, 0.6), gm2); ckp.position.set(-40, 4.5, 68.5); SHORE_G.add(ckp);
 // 標識ポール

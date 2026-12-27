@@ -68,7 +68,7 @@
     const freeSub = (C.subIds || []).filter(id => !(C.subIn || []).includes(id) && !(C.gpSubs || []).includes(id) && !mm.ids.includes(id));
     const subs = mm.ids.length >= GP_N + 42 ? [] : ['A1', 'A2', 'B1'].flatMap(lv => freeSub.filter(id => C.racers[id].subLv === lv)).slice(0, GP_N + 42 - mm.ids.length);   // モーターは1場60機
     const ser = ids.slice(GP_N).concat(subs); ids.push(...subs);
-    const ven = (mm.idx + 4 * ((C.month || 1) - 1)) % 9, P = venuePool(C, ven), nos = shuffle(Object.keys(P.m).map(Number)).slice(0, ids.length);
+    const ven = VN.of(mm.idx, C.month), P = venuePool(C, ven), nos = shuffle(Object.keys(P.m).map(Number)).slice(0, ids.length);
     // モーター：グランプリの18人は実績（2連対率。まだ走っていない機は当初評価で後ろ）の上位18機から抽選
     //  2ndから出る賞金1〜6位は上位1〜6機、トライアル1stの12人は7〜18機、シリーズ（控えを含む）は残りから
     const q = no => { const e = P.rec[no]; return e && e.n > 0 ? e.t2 / e.n + e.n * 1e-6 : -1 + (P.init[no] || 0) / 1000; };
@@ -198,7 +198,7 @@
     const ids = mm.ids, used6 = {}; ids.forEach(id => { used6[id] = new Set(); });
     // モーターは場（毎月の開催の枠 idx）ごとに60機（11〜70号機）を1年使い回す。1月に全場を新しくする。開催の初日に出る48人が抽選
     // 開催の格を場ごとに回す：毎月、枠 idx（格の順）と場の対応を4つずつずらす（12か月でどの場にも上の格の開催が回ってくる）
-    const ven = (mm.idx + 4 * ((C.month || 1) - 1)) % 9, P = venuePool(C, ven), nos = shuffle(Object.keys(P.m).map(Number));
+    const ven = VN.of(mm.idx, C.month), P = venuePool(C, ven), nos = shuffle(Object.keys(P.m).map(Number));
     const motors = {}; ids.forEach((id, i) => { const no = nos[i]; motors[id] = { motor: { ...P.m[no] }, m0: { ...P.m[no] }, motorNo: no, ...tkOf(P, no) }; });
     const conds = Array.from({ length: mm.days }, () => KY.makeCond(rnd)); for (const c of conds) c.hard = KY.venueHard(ven);   // 水面の硬さはレース場ごとにいつも同じ
     const races = [];

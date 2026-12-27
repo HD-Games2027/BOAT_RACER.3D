@@ -21,33 +21,33 @@ var WAKE_SH_N = [
 var WAKE_GRAD = true, WAKE_H1 = 0.2;   // 0.2m＝実際のレースで、できたての波頭の高いほうから約3%
 var crestMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, side: THREE.DoubleSide,
-  uniforms: { uT: { value: 0 }, uSea: { value: SEA }, uSun: { value: SUN }, uFog: { value: FOG }, uSky: { value: SEASKY }, uDeep: { value: new THREE.Color(0x1d4d5e) }, uShal: { value: new THREE.Color(0x3b7d86) }, uG: { value: WAKE_GRAD ? 1 : 0 } },
+  uniforms: { uT: { value: 0 }, uSea: { value: SEA }, uNt: { value: NT }, uSun: { value: SUN }, uFog: { value: FOG }, uSky: { value: SEASKY }, uDeep: { value: new THREE.Color(0x1d4d5e) }, uShal: { value: new THREE.Color(0x3b7d86) }, uG: { value: WAKE_GRAD ? 1 : 0 } },
   vertexShader: [WAKE_SH_H,
     'attribute vec3 nrm; attribute float a; attribute float fo; attribute float s; attribute float e;',
     'varying vec3 vW; varying vec3 vN; varying float va; varying float vfo; varying float vs; varying float ve;',
     'void main(){vec4 w=modelMatrix*vec4(position,1.0);w.y+=h(w.xz);vW=w.xyz;vN=nrm;va=a;vfo=fo;vs=s;ve=e;vec4 q=viewMatrix*w;q.xyz*=1.0-min(0.3,0.25/length(q.xyz));gl_Position=projectionMatrix*q;}'].join('\n'),
-  fragmentShader: ['uniform float uT; uniform float uG; uniform vec4 uSea; uniform vec3 uSun,uFog,uSky,uDeep,uShal;', WAKE_SH_N,
+  fragmentShader: ['uniform float uT; uniform float uG; uniform vec4 uSea,uNt; uniform vec3 uSun,uFog,uSky,uDeep,uShal;', WAKE_SH_N,
     'varying vec3 vW; varying vec3 vN; varying float va; varying float vfo; varying float vs; varying float ve;',
     'void main(){vec2 p=vW.xz;vec2 d=amb(p);',
     // ケルビン波の短い山：波頭に沿って斜めに並ぶさざ波（波頭の中ほどで強い）
     'float rip=sin(vs*2.6-ve*1.8-uT*3.0)*0.10*exp(-ve*ve);',
     'vec3 n=normalize(vec3(vN.x-d.x+rip*0.3,vN.y,vN.z-d.y+rip*0.3));vec3 v=normalize(cameraPosition-vW);float dist=length(cameraPosition-vW);',
     'float fr=pow(1.0-max(dot(n,v),0.0),4.0);fr=mix(0.04,1.0,fr);',
-    'vec3 base=mix(uDeep,uShal,0.5+0.5*n.x);vec3 col=mix(base,uSky,fr*0.85);',
+    'vec3 base=mix(uDeep,uShal,0.5+0.5*n.x)*uNt.x;vec3 col=mix(base,uSky,fr*0.85);',
     'vec3 r=reflect(-v,n);float sp=pow(max(dot(r,uSun),0.0),120.0)*1.4*uSea.z;col+=vec3(1.0,0.97,0.9)*sp;',
     // 砕ける白：波頭の上ほど・まだらに
-    'float nz=vn(vec2(vs*0.9,ve*2.2+uT*0.4))*0.6+vn(vec2(vs*2.7+ve*1.3,ve*5.0))*0.4;float fz=vfo*smoothstep(0.45,0.8,nz+0.3*vfo);col=mix(mix(col,vec3(0.94,0.97,1.0),clamp(fz,0.0,0.85)),mix(col,vec3(1.0),clamp(vfo,0.0,1.0)),uG);',
+    'float nz=vn(vec2(vs*0.9,ve*2.2+uT*0.4))*0.6+vn(vec2(vs*2.7+ve*1.3,ve*5.0))*0.4;float fz=vfo*smoothstep(0.45,0.8,nz+0.3*vfo);col=mix(mix(col,vec3(0.94,0.97,1.0)*uNt.z,clamp(fz,0.0,0.85)),mix(col,vec3(uNt.z),clamp(vfo,0.0,1.0)),uG);',
     'float f=smoothstep(uSea.x,uSea.y,dist);gl_FragColor=vec4(mix(col,uFog,f),va);}'].join('\n')
 });
 var foamMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, side: THREE.DoubleSide,
-  uniforms: { uT: { value: 0 }, uSea: { value: SEA }, uFog: { value: FOG }, uG: { value: WAKE_GRAD ? 1 : 0 } },
+  uniforms: { uT: { value: 0 }, uSea: { value: SEA }, uNt: { value: NT }, uFog: { value: FOG }, uG: { value: WAKE_GRAD ? 1 : 0 } },
   vertexShader: [WAKE_SH_H, 'attribute float a; attribute float u;', 'varying vec3 vW; varying float va; varying float vu;',
     'void main(){vec4 w=modelMatrix*vec4(position,1.0);w.y+=h(w.xz);vW=w.xyz;va=a;vu=u;vec4 q=viewMatrix*w;q.xyz*=1.0-min(0.3,0.25/length(q.xyz));gl_Position=projectionMatrix*q;}'].join('\n'),
-  fragmentShader: ['uniform float uT; uniform float uG; uniform vec4 uSea; uniform vec3 uFog;', WAKE_SH_N, 'varying vec3 vW; varying float va; varying float vu;',
+  fragmentShader: ['uniform float uT; uniform float uG; uniform vec4 uSea,uNt; uniform vec3 uFog;', WAKE_SH_N, 'varying vec3 vW; varying float va; varying float vu;',
     'void main(){vec2 p=vW.xz;float m=vn(p*1.3+vec2(uT*0.2,0.0))*0.6+vn(p*3.7-vec2(0.0,uT*0.5))*0.4;',
     'float al=va*smoothstep(0.25,0.75,m+va*0.45)*(1.0-smoothstep(0.6,1.0,abs(vu)))*0.9;',
-    'vec3 col=mix(mix(vec3(0.55,0.72,0.75),vec3(0.95,0.98,1.0),smoothstep(0.3,0.8,m)),vec3(1.0),uG);al=mix(al,clamp(va*(1.0-smoothstep(0.3,1.0,abs(vu))),0.0,1.0),uG);',
+    'vec3 col=mix(mix(vec3(0.55,0.72,0.75),vec3(0.95,0.98,1.0),smoothstep(0.3,0.8,m)),vec3(1.0),uG)*uNt.z;al=mix(al,clamp(va*(1.0-smoothstep(0.3,1.0,abs(vu))),0.0,1.0),uG);',
     'float f=smoothstep(uSea.x,uSea.y,length(cameraPosition-vW));gl_FragColor=vec4(mix(col,uFog,f),al);}'].join('\n')
 });
 var WN = 126, wakeNC = 9, wakeR = null;

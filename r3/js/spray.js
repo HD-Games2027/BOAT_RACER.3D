@@ -4,9 +4,9 @@
 var SPN = 1600, spP = new Float32Array(SPN * 3), spV = new Float32Array(SPN * 3), spL = new Float32Array(SPN), spA = new Float32Array(SPN), spI = 0;
 var spGeo = new THREE.BufferGeometry(); spGeo.setAttribute('position', new THREE.BufferAttribute(spP, 3)); spGeo.setAttribute('a', new THREE.BufferAttribute(spA, 1));
 var spMat = new THREE.ShaderMaterial({
-  transparent: true, depthWrite: false,
+  transparent: true, depthWrite: false, uniforms: { uNt: { value: NT } },
   vertexShader: 'attribute float a; varying float va; void main(){va=a;vec4 mv=modelViewMatrix*vec4(position,1.0);gl_PointSize=clamp(120.0/-mv.z,1.5,34.0);gl_Position=projectionMatrix*mv;}',
-  fragmentShader: 'varying float va; void main(){vec2 d=gl_PointCoord-0.5;float r=dot(d,d);if(r>0.25)discard;gl_FragColor=vec4(0.96,0.98,1.0,va*(1.0-r*4.0));}'
+  fragmentShader: 'uniform vec4 uNt; varying float va; void main(){vec2 d=gl_PointCoord-0.5;float r=dot(d,d);if(r>0.25)discard;gl_FragColor=vec4(vec3(0.96,0.98,1.0)*uNt.z,va*(1.0-r*4.0));}'
 });
 var spray = new THREE.Points(spGeo, spMat); spray.frustumCulled = false; scene.add(spray);
 for (var i0 = 0; i0 < SPN; i0++) spP[i0 * 3 + 1] = -10;

@@ -133,7 +133,9 @@ function buildCard() {
   $('#raceSub').textContent = `${SC.label}　あなたは${R.player.waku}号艇`;
   $('#autoRes').hidden = !SC.mod.autoRace; $('#cardCta').classList.toggle('career', !$('#autoRes').hidden);
   $('#autoRes').onclick = () => { if (SC && SC.mod.autoRace) SC.mod.autoRace(SC.raceId); };
+  const v = VN.race(SC.at);
   $('#cond').innerHTML = [
+    ...(v ? [['レース場', `${v.name}<small>　${v.time}発走</small>`]] : []),
     ['天候', c.weather], ['風', c.ws ? `${dirLbl[c.dir]} ${c.ws}m` : '無風'], ['波高', `${c.wave}cm`], ...(c.stab ? [['安定板', '使用']] : []),
   ].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
   // 2026-12-03：能力はあなただけ表示。モーターは型だけ（数値は出さない）。調整で上下したら▲▼

@@ -53,19 +53,20 @@ var SUNV = (function () {
     return { el: el, az: az };
   }
   function set(c, q) {
-    var e = 1; SUN.copy(SUN0); if (q) { var w = q.el != null ? { el: q.el * D, az: (q.rel || 0) * D } : where(q), b = w.az - (q.el != null ? 0 : (q.head || 0) * D); SUN.set(Math.cos(w.el) * Math.cos(b), Math.sin(w.el), Math.cos(w.el) * Math.sin(b)); }   // 右（スタンド側）＝+z
+    var e = 1, el; SUN.copy(SUN0); if (q) { var w = q.el != null ? { el: q.el * D, az: (q.rel || 0) * D } : where(q), b = w.az - (q.el != null ? 0 : (q.head || 0) * D); SUN.set(Math.cos(w.el) * Math.cos(b), Math.sin(w.el), Math.cos(w.el) * Math.sin(b)); }   // 右（スタンド側）＝+z
+    el = Math.asin(SUN.y) / D;
     // 低いほど空気を長く通るので、弱く赤くなる（空気の厚み＝1/sin(高さ)、快晴の透け具合 0.7^(厚み^0.678)）。初期値の高さで1
     function thru(y) { return Math.pow(0.7, Math.pow(1 / Math.max(0.05, y), 0.678)); } if (SUN.y !== SUN0.y) e = Math.min(1.15, thru(SUN.y) / thru(SUN0.y));
-    up = Math.max(0, Math.min(1, (SUN.y - 0.02) / 0.06)); if (SUN.y < 0.03) { SUN.y = 0.03; SUN.normalize(); }   // 日の出前・日没後は太陽を出さない（夜の明るさはまだない）
+    up = Math.max(0, Math.min(1, (SUN.y - 0.02) / 0.06)); if (SUN.y < 0.03) { SUN.y = 0.03; SUN.normalize(); }   // 日の出前・日没後は太陽を出さない（空と明るさは night_draw.js）
     lit = SEA.z > 0 && up > 0; if (SEA.z > 0) SEA.z = up; base = sun.intensity * e * (lit ? 1 : SEA.z > 0 ? 0.4 : 1); sun.intensity = base; var low = lit ? Math.min(1, Math.max(0, 1.5 - SUN.y / 0.23)) : 0;   // 夕日らしさ：高さ約20°から始まり、7°以下で1
      sun.color.copy(C0).lerp(C1, low); FOG.lerp(C1, 0.42 * low); scene.fog.color.copy(FOG); SEASKY.lerp(C1, 0.25 * low); sun.position.copy(SUN).multiplyScalar(100);
-    glow = K.GLARE * (1 + 0.7 * low); disc.material.color.copy(sun.color); veil.material.color.set(0xffffff).lerp(C1, 0.75 * low); SKYV.set(c); stand();
+    glow = K.GLARE * (1 + 0.7 * low); disc.material.color.copy(sun.color); veil.material.color.set(0xffffff).lerp(C1, 0.75 * low); SKYV.set(c); stand(); NIGHTV.set(el);
   }
   function frame(dt, R) {
     SKYV.frame(dt); var on = lit, k = on ? SKYV.clear() : 0; if (on) { SEA.z = Math.max(0.001, up * k); sun.intensity = base * (0.45 + 0.55 * k); disc.material.opacity = 0.25 + 0.75 * k; }   // 雲が太陽にかかると、日が陰る
     sm.uniforms.uA.value = K.SHADE * k;
     disc.visible = veil.visible = on; for (var i = 0; i < 6; i++) { var b = i ? R[i - 1] : world.me, o = shade[i]; o.visible = on && !!b; if (!o.visible) continue; var S = b.S; if (shade1(S.x, 0.5, S.z) > 0.5) { o.visible = false; continue; } o.position.set(S.x + Math.cos(S.psi) * P.hullC, 0, S.z - Math.sin(S.psi) * P.hullC); o.rotation.y = S.psi; }
-    if (!on) return;
+    NIGHTV.frame(); if (!on) return;
     put(disc, K.HALO, 900); put(veil, K.VEIL, 2);
     // スタンドの日陰に入ったら、まぶしさも日の光も消える（光の強さは画面で1つなので、自分のいる所に合わせる）
     var q = SHORE_G.position, k2 = q.x + '_' + q.z + '_' + SHORE_G.rotation.y; if (k2 !== key) { key = k2; stand(); }
