@@ -6071,24 +6071,26 @@ var RLOGV = (function () {
 // 一人称3D — ピット離れ〜待機位置の画面：いまやること・残り時間・飛ばすボタン・ミニマップの通り道
 // ※ 計算は pit.js（PIT）と world.js（WLD.skipPit）。ここは表示とボタンだけ。start_ui.js から arm・draw を呼ぶ
 var PITUI = (function () {
-  var el = function (id) { return document.getElementById(id); }, TX = { out: 'ピット離れ', buoy: '小回り防止ブイを左に回る', mark: '2マークを左に回る', in: 'コースに入る' }, key = '', fan = 0;
-  function arm() { key = ''; fan = 0; VSND.introStop(); el('pitBar').hidden = true; pitRoute(null); }
+  var el = function (id) { return document.getElementById(id); }, TX = { out: 'ピット離れ', buoy: '小回り防止ブイを左に回る', mark: '2マークを左に回る', in: 'コースに入る' }, key = '', fan = 0, tryN = 0;
+  function arm() { key = ''; fan = tryN = 0; VSND.introStop(); el('pitBar').hidden = true; pitRoute(null); }
   function draw() {
-    var me = world.me, on = !!race && world.go && PIT.on(me); pitRoute(race && PIT.on(me) && !me.auto ? me : null);
-    if (el('pitBar').hidden === on) el('pitBar').hidden = !on; if (!on) return; fanfare();
+    if (race && world.go) fanfare(); var me = world.me, on = !!race && world.go && PIT.on(me); pitRoute(race && PIT.on(me) && !me.auto ? me : null);
+    if (el('pitBar').hidden === on) el('pitBar').hidden = !on; if (!on) return;
     var t = Math.ceil(-STG.clock(world)), k = PIT.stage(me) + t + me.pt.man + me.auto + me.pt.full; if (k === key) return; key = k;
     el('pitMsg').textContent = me.pt.full && !me.auto ? 'ここは埋まっている。空いた所へ' : TX[PIT.stage(me)]; el('pitSub').textContent = 'スタートまで ' + t + '秒・' + (me.pt.man ? '手動' : '自動で移動中');
   }
   // 優勝戦の入場のファンファーレ（victory_snd.js）：world.opt.fanf＝'G3'・'G2'・'G1'・'SG' のとき、ピット離れと同時に1回。渡さなければ鳴らない
-  //  押した直後は端末の音の準備が終わっていないことがあるので、2秒までは待つ。準備できなければ（音量0も）鳴らさない
-  function fanfare() { if (fan || !world.opt.fanf) return; if (world.t - world.t0 > 2 || VSND.intro(world.opt.fanf)) fan = 1; }
+  //  148回目（ユーザーの希望 2026-12-27）：待機位置から始めたときも鳴らし、途中で飛ばしても鳴りやまない。飛ばしたあと、最初の艇の起こしまで15秒あるので（start.js の SKIP）、いちばん長いSG（約10秒）もその前に終わる
+  //  押した直後は端末の音の準備が終わっていないことがあるので、120コマ（約2秒）までは待つ。準備できなければ（音量0も）鳴らさない
+  function fanfare() { if (fan || !world.opt.fanf) return; if (++tryN < 60 && ENTS.wait(world.opt.fanf)) return; if (tryN > 120 || VSND.intro(world.opt.fanf)) fan = 1; }
+  setInterval(function () { if (world.opt.fanf && !world.go) ENTS.prep(world.opt.fanf); }, 500);   // 出走前に曲を計算しておく（149回目）
   // ミニマップ：自分の通り道（残り）
   function mini(mc, X, Y) {
     var b = world.me; if (!race || !PIT.on(b)) return; var P = b.pt.P, first = true; mc.strokeStyle = 'rgba(255,220,70,.9)'; mc.setLineDash([2, 2]); mc.beginPath();
     for (var i = 0; i < P.p.length && P.S[i] < P.sA; i += 4) { if (P.S[i] < b.pt.s) continue; if (first) mc.moveTo(X(P.p[i][0]), Y(P.p[i][1])); else mc.lineTo(X(P.p[i][0]), Y(P.p[i][1])); first = false; }
     mc.stroke(); mc.setLineDash([]);
   }
-  el('pitSkip').addEventListener('click', function () { VSND.introStop(); WLD.skipPit(world); trail.length = 0; });
+  el('pitSkip').addEventListener('click', function () { WLD.skipPit(world); trail.length = 0; });
   return { arm: arm, draw: draw, mini: mini };
 })();
 
@@ -6359,12 +6361,22 @@ var SUNV = (function () {
   function put(s, deg, d) { s.position.copy(SUN).multiplyScalar(d).add(camera.position); s.scale.setScalar(2 * d * Math.tan(deg / 2 * D)); }
 
   // ---------- 艇の影 ----------
-  // 艇体・モーターの上から見た形を、その高さのぶん太陽と反対へずらして水面に置く（h は形ごとの高さ [m]）。選手の影は出さない（133回目）
+  // 艇体・操縦席の囲い・モーターを、下の高さから上の高さまでの柱とみて、太陽と反対の水面へ写す（147回目）。高さ0は動かないので、影は艇が水に触れている所から始まり、太陽が低いほど伸びる（伸びる長さ＝高さ÷tan(太陽の高さ)）
+  //  ht は点ごとの高さ [m]。選手の影は出さない（133回目）。寸法は boat_model.js の模型に合わせた
   var geo = (function () {
-    var p = [], h = [], a = []; function poly(o, y) { for (var i = 1; i < o.length - 1; i++) [o[0], o[i], o[i + 1]].forEach(function (q) { p.push(q[0], 0, q[1]); h.push(y); }); }
-    function ring(cx, cz, rx, rz) { var o = [], i; for (i = 0; i < 12; i++) o.push([cx + rx * Math.cos(i * Math.PI / 6), cz + rz * Math.sin(i * Math.PI / 6)]); return o; }
-    var H = HULL.HW; poly(H.map(function (q) { return [q[0], -q[1] - 0.05]; }).concat(H.slice().reverse().map(function (q) { return [q[0], q[1] + 0.05]; })), 0.22);
-    poly(ring(-1.62, 0, 0.24, 0.17), 0.55);
+    var p = [], h = [], N = 4;   // N：柱の側面を高さで分ける数（長い影が波の面に沿うように）
+    function tri(a, b, c) { [a, b, c].forEach(function (q) { p.push(q[0], 0, q[1]); h.push(q[2]); }); }
+    // o＝上から見た輪郭 [x, z]、lo・hi＝下と上の高さ（hi は x の関数でもよい）
+    function pillar(o, lo, hi) {
+      var n = o.length, i, k; function at(q, t) { var u = typeof hi === 'function' ? hi(q[0]) : hi; return [q[0], q[1], lo + (u - lo) * t]; }
+      for (i = 1; i < n - 1; i++) [0, 1].forEach(function (t) { tri(at(o[0], t), at(o[i], t), at(o[i + 1], t)); });
+      for (i = 0; i < n; i++) for (k = 0; k < N; k++) { var a = o[i], b = o[(i + 1) % n], t0 = k / N, t1 = (k + 1) / N; tri(at(a, t0), at(b, t0), at(a, t1)); tri(at(b, t0), at(b, t1), at(a, t1)); }
+    }
+    function both(T, d) { return T.map(function (q) { return [q[0], -q[1] - d]; }).concat(T.slice().reverse().map(function (q) { return [q[0], q[1] + d]; })); }
+    function ring(cx, rx, rz) { var o = [], i; for (i = 0; i < 12; i++) o.push([cx + rx * Math.cos(i * Math.PI / 6), rz * Math.sin(i * Math.PI / 6)]); return o; }
+    pillar(both(HULL.HW, 0.03), 0, 0.25);                                                                    // 艇体（水面〜デッキ）
+    pillar(both([[-1.29, 0.44], [-0.05, 0.44], [0.31, 0.38], [0.56, 0.27], [0.745, 0.02]], 0), 0.25, function (x) { return 0.25 + (x < 0 ? 0.25 : 0.25 * (1 - x / 0.745)); });   // 操縦席の囲いとカウル
+    pillar(ring(-1.74, 0.11, 0.04), 0, 0.5); pillar(ring(-1.72, 0.26, 0.19), 0.48, 0.86);                       // モーターの脚と頭
     var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('ht', new THREE.BufferAttribute(new Float32Array(h), 1)); return g;
   })();
   // 重なった所が二重にこくならないよう、型抜き（ステンシル）で1度だけ塗る
@@ -7744,15 +7756,102 @@ var MSND = (function () {
 })();
 
 ;
+// ==== js/entry_snd.js
+// 一人称3D — 優勝戦の入場のファンファーレ（ENTS、149回目。ユーザーの希望 2026-12-27「ゴージャス感を増して」）：G3・G2・G1・SG の4曲
+// ※ メロディー（mel）と速さは2D版のまま。まわりに和音（ch）・低音（bass）・飾りのラッパ（orn）を足し、1つの音を何人かで吹く形にして左右へ広げた。格が上がるほど、人数と楽器が増える
+//  G3：トランペット・ホルン・低音・ティンパニ／G2：＋ハモリ・小太鼓・シンバル／G1：＋弦・トロンボーン・飾りのラッパ／SG：＋合唱・鐘・ハープ・大太鼓
+// 画面・世界に依存しない。play(ctx, 出口, 格) で鳴らし、曲の長さ [s] を返す。どの音も WebAudio の部品だけで作る（録音は使わない）
+var ENTS = (function () {
+  var NT = { C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 };
+  // 音：[開始(拍), 長さ(拍), 音]。n＝トランペットの人数、pre＝前の小太鼓とティンパニ [s]
+  var S = {
+    G3: { bpm: 132, n: 2, vol: 0.37, mel: [[0, .5, 'G4'], [.5, .5, 'C5'], [1, .5, 'E5'], [1.5, 1.5, 'G5'], [3, .5, 'E5'], [3.5, 2.5, ['C5', 'E5', 'G5']]],
+      ch: [[0, 1.5, 'C4 E4 G4'], [1.5, 1.5, 'B3 E4 G4'], [3, .5, 'B3 D4 G4'], [3.5, 2.5, 'C4 E4 G4']], bass: [[0, 1.5, 'C3'], [1.5, 1.5, 'E3'], [3, .5, 'G2'], [3.5, 2.5, 'C3']], timp: [[0, 'C3'], [1.5, 'G2'], [3, 'G2'], [3.5, 'C3']], cym: [3.5] },
+    G2: { bpm: 120, n: 2, vol: 0.38, harm: 1, mel: [[0, .33, 'C5'], [.33, .33, 'C5'], [.66, .34, 'C5'], [1, 1, 'G5'], [2, .5, 'F5'], [2.5, .5, 'E5'], [3, .5, 'D5'], [3.5, 2.5, ['C5', 'E5', 'G5', 'C6']]],
+      ch: [[0, 1, 'C4 E4 G4'], [1, 1, 'C4 E4 G4'], [2, .5, 'C4 F4 A4'], [2.5, .5, 'C4 E4 G4'], [3, .5, 'B3 D4 G4'], [3.5, 2.5, 'C4 E4 G4 C5']], bass: [[0, 2, 'C3'], [2, .5, 'F2'], [2.5, .5, 'E3'], [3, .5, 'G2'], [3.5, 2.5, 'C3']],
+      timp: [[0, 'C3'], [1, 'C3'], [2, 'F2'], [3, 'G2'], [3.5, 'C3']], cym: [1, 3.5], snr: [[0, 1], [3, .5]] },
+    G1: { bpm: 108, pre: 1.2, n: 3, vol: 0.42, harm: 1, mel: [[0, .5, 'A4'], [.5, .5, 'D5'], [1, .5, 'F#5'], [1.5, 1, 'A5'], [2.5, .5, 'F#5'], [3, .5, 'A5'], [3.5, 1, 'B5'], [4.5, .5, 'A5'], [5, 3, ['D5', 'F#5', 'A5', 'D6']]],
+      ch: [[0, 1.5, 'D4 F#4 A4'], [1.5, 1, 'D4 F#4 A4'], [2.5, .5, 'D4 F#4 B4'], [3, .5, 'D4 F#4 A4'], [3.5, 1, 'D4 G4 B4'], [4.5, .5, 'C#4 E4 A4'], [5, 3, 'D4 F#4 A4 D5']], bass: [[0, 2.5, 'D3'], [2.5, .5, 'B2'], [3, .5, 'F#2'], [3.5, 1, 'G2'], [4.5, .5, 'A2'], [5, 3, 'D2']],
+      timp: [[0, 'D3'], [1.5, 'D3'], [3.5, 'G2'], [4.5, 'A2'], [5, 'D3']], cym: [1.5, 5], roll: [[4, 1, 'A2']], snr: [[3, 2]], orn: [6, ['A4', 'D5', 'F#5']] },
+    SG: { bpm: 92, pre: 1.8, n: 3, vol: 0.46, harm: 1, big: 1, mel: [[0, 1, ['C5', 'E5']], [1, .5, 'G4'], [1.5, .5, 'C5'], [2, 1, ['E5', 'G5']], [3, 1, ['G5', 'C6']], [4, .5, 'E5'], [4.5, .5, 'G5'], [5, 1.5, ['A5', 'C6']], [6.5, .5, 'B5'], [7, 4, ['C5', 'E5', 'G5', 'C6', 'E6']]],
+      ch: [[0, 2, 'C4 E4 G4'], [2, 1, 'B3 E4 G4'], [3, 1, 'C4 E4 G4 C5'], [4, 1, 'C4 E4 A4'], [5, 1.5, 'C4 F4 A4'], [6.5, .5, 'B3 D4 G4'], [7, 4, 'C4 E4 G4 C5']], bass: [[0, 2, 'C3'], [2, 1, 'E3'], [3, 1, 'C3'], [4, 1, 'A2'], [5, 1.5, 'F2'], [6.5, .5, 'G2'], [7, 4, 'C2']],
+      timp: [[0, 'C3'], [2, 'E3'], [3, 'C3'], [5, 'F2'], [6.5, 'G2'], [7, 'C3'], [9, 'C3']], cym: [0, 3, 7], roll: [[5.5, 1.5, 'G2']], snr: [[5, 2]], orn: [8, ['G4', 'C5', 'E5']], bell: [[7, 'C6'], [7.5, 'G6'], [8, 'E6'], [8.5, 'C7'], [9, 'G6'], [9.5, 'E6'], [10, 'C6']] }
+  };
+  var A = null, W = null, H = null;
+  function fq(n) { var m = n.match(/^([A-G])(#?)(\d)$/); return 440 * Math.pow(2, (NT[m[1]] + (m[2] ? 1 : 0) + (+m[3] - 4) * 12) / 12); }
+  function rnd(i) { var x = Math.sin(i * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); }   // 人のばらつき（毎回同じ）
+  function noise(sec, dec) { var n = Math.round(A.sampleRate * sec), b = A.createBuffer(2, n, A.sampleRate); for (var c = 0; c < 2; c++) for (var d = b.getChannelData(c), i = 0, y = 0; i < n; i++) { var x = Math.random() * 2 - 1; if (dec) { var t = i / n, k = 0.75 - 0.6 * t; y += k * (x - y); d[i] = y * Math.pow(1 - t, 3) * Math.min(1, i / (A.sampleRate * 0.02)); } else d[i] = x; } return b; }   // dec：会場の響き（後ろほど高い音が先に消える）
+  function filt(type, f, q, g) { var b = A.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; if (g) b.gain.value = g; return b; }
+  function gain(v) { var g = A.createGain(); g.gain.value = v; return g; }
+  function pan(x, to) { if (!A.createStereoPanner) return to; var p = A.createStereoPanner(); p.pan.value = x; p.connect(to); return p; }
+  function env(g, t, a, pk, hold, rel) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(pk, t + a); g.gain.setValueAtTime(pk * 0.86, t + a + Math.max(0.03, hold)); g.gain.exponentialRampToValueAtTime(0.0001, t + a + Math.max(0.03, hold) + rel); }
+  function osc(type, f, det, to, t, end) { var o = A.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = det; o.connect(to); o.start(t); o.stop(end); return o; }
+  // 金管の組：n 人が少しずつ違う高さ・出だし・場所で吹く。吹き始めに高い音が開き、伸ばすと少し落ち着く。br＝明るさ（基音の何倍の音まで出るか）、長い音にはビブラート
+  function brass(m, f, t, d, v, n, br, spread, seed) {
+    var end = t + d + 0.4, lp = filt('lowpass', f * 2, 0.8), pk = filt('peaking', 1400, 0.9, 4), g = A.createGain(), top = Math.min(11000, f * br + 1200), i; lp.frequency.setValueAtTime(f * 1.6, t); lp.frequency.linearRampToValueAtTime(top, t + 0.05); lp.frequency.setTargetAtTime(top * 0.62, t + 0.07, 0.18); if (d > 1.4) lp.frequency.linearRampToValueAtTime(top * 1.05, t + d);
+    env(g, t, 0.022, v / Math.sqrt(n), d - 0.08, 0.2); if (d > 1.4) { g.gain.cancelScheduledValues(t + 0.03); g.gain.setTargetAtTime(v / Math.sqrt(n) * 0.72, t + 0.05, 0.12); g.gain.setTargetAtTime(v / Math.sqrt(n), t + d * 0.45, d * 0.2); g.gain.setTargetAtTime(0.0001, t + d - 0.04, 0.07); }
+    lp.connect(pk); pk.connect(g); g.connect(m);
+    var vg = gain(0); vg.gain.setValueAtTime(0, t); if (d > 0.5) { vg.gain.setValueAtTime(0, t + 0.25); vg.gain.linearRampToValueAtTime(9, t + 0.7); osc('sine', 5.3 + rnd(seed), 0, vg, t, end); }
+    for (i = 0; i < n; i++) { var c = pan(Math.max(-1, Math.min(1, spread + (n > 1 ? (i / (n - 1) - 0.5) * 0.7 : 0))), lp), q = rnd(seed * 3.1 + i), o = osc('sawtooth', f, (q - 0.5) * 16 + (i % 2 ? 5 : -5), c, t + q * 0.012, end); o.detune.setValueAtTime(o.detune.value - 45, t); o.detune.linearRampToValueAtTime((q - 0.5) * 16 + (i % 2 ? 5 : -5), t + 0.035); vg.connect(o.detune); }
+  }
+  // 低音（チューバとコントラバス）
+  function low(m, f, t, d, v) { var lp = filt('lowpass', Math.max(420, f * 7), 0.7), g = A.createGain(); env(g, t, 0.03, v, d - 0.1, 0.3); lp.connect(g); g.connect(m); osc('sawtooth', f, -5, lp, t, t + d + 0.5); osc('sawtooth', f, 6, lp, t, t + d + 0.5); var s = gain(0.9); s.connect(g); osc('sine', f, 0, s, t, t + d + 0.5); }
+  function strings(m, F, t, d, v) { F.forEach(function (f, i) { var p = pan((i / Math.max(1, F.length - 1) - 0.5) * 1.3, m), lp = filt('lowpass', 3600, 0.5), g = A.createGain(); env(g, t, 0.16, v, d - 0.16, 0.6); lp.connect(g); g.connect(p); [-11, 2, 12].forEach(function (c) { osc('sawtooth', f, c, lp, t, t + d + 0.8); }); }); }
+  // 合唱「アー」：声の高さの帯（のどの形で決まる 700・1150・2700Hz）
+  function choir(m, F, t, d, v) { var g = A.createGain(), src = gain(1); env(g, t, 0.35, v, d - 0.35, 0.9); g.connect(m); [[700, 5, 1], [1150, 7, 0.7], [2700, 8, 0.28]].forEach(function (q) { var b = filt('bandpass', q[0], q[1]), h = gain(q[2] * 3); src.connect(b); b.connect(h); h.connect(g); }); F.forEach(function (f, i) { [-13, 9].forEach(function (c, k) { var o = osc('sawtooth', f, c, src, t, t + d + 1.1), l = gain(11); osc('sine', 4.8 + 0.3 * i + 0.2 * k, 0, l, t, t + d + 1.1); l.connect(o.detune); }); }); }
+  function hit(m, type, f, q, t, v, len) { var s = A.createBufferSource(), b = filt(type, f, q), g = A.createGain(); s.buffer = W; s.loop = true; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + len); s.connect(b); b.connect(g); g.connect(m); s.start(t, rnd(t) * 1.5); s.stop(t + len + 0.05); }
+  // ティンパニ：皮の響きの比 1・1.5・1.98・2.44
+  function timp(m, f, t, v, len) { [[1, 1, 1], [1.5, 0.55, 0.7], [1.98, 0.35, 0.5], [2.44, 0.2, 0.35]].forEach(function (q) { var g = A.createGain(), o = osc('sine', f * q[0], 0, g, t, t + len + 0.1); o.frequency.setValueAtTime(f * q[0] * 1.12, t); o.frequency.exponentialRampToValueAtTime(f * q[0], t + 0.05); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * q[1], t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + len * q[2]); g.connect(m); }); hit(m, 'lowpass', 700, 0.7, t, v * 0.5, 0.12); }
+  function roll(m, f, t, d, v) { for (var x = 0; x < d; x += 0.062) timp(m, f, t + x, v * (0.25 + 0.75 * x / d), 0.35); }
+  function snare(m, t, d, v) { for (var x = 0, i = 0; x < d; x += 0.045, i++) hit(m, 'bandpass', 2600, 0.6, t + x, v * (0.35 + 0.65 * x / d) * (i % 4 ? 0.8 : 1), 0.08); }
+  function crash(m, t, v, len) { hit(m, 'highpass', 4200, 0.5, t, v, len); hit(m, 'bandpass', 7800, 1.2, t, v * 0.8, len * 0.7); hit(m, 'bandpass', 420, 1, t, v * 0.5, 0.25); }
+  function swell(m, t, d, v) { var s = A.createBufferSource(), b = filt('highpass', 3800, 0.5), g = A.createGain(); s.buffer = W; s.loop = true; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + d); g.gain.linearRampToValueAtTime(0.0001, t + d + 0.05); s.connect(b); b.connect(g); g.connect(m); s.start(t); s.stop(t + d + 0.1); }
+  function bell(m, f, t, v, sp) { var p = pan(sp || 0, m); [[1, 1, 2.6], [2.0, 0.5, 1.9], [2.76, 0.42, 1.4], [5.4, 0.2, 0.7]].forEach(function (q) { var g = A.createGain(), o = osc('sine', f * q[0], 0, g, t, t + q[2] + 0.1); o.detune.value = 3 * q[0]; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * q[1], t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + q[2]); g.connect(p); }); }
+  function harp(m, t, up) { ['C4', 'E4', 'G4', 'C5', 'E5', 'G5', 'C6', 'E6', 'G6', 'C7'].forEach(function (n, i) { var g = A.createGain(), x = t + i * up; osc('triangle', fq(n), 0, g, x, x + 1.2); g.gain.setValueAtTime(0.0001, x); g.gain.linearRampToValueAtTime(0.10, x + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, x + 1.1); g.connect(pan(-0.6 + i * 0.12, m)); }); }
+
+  function live(ctx, to, g) {
+    var q = S[g], k = { G3: 1, G2: 2, G1: 3, SG: 4 }[g]; if (!q) return 0; if (A !== ctx) { A = ctx; W = noise(2); H = noise(3.2, true); }
+    // 出口：直接の音＋会場の響き → 大きい所だけ抑える（割れないように）
+    var m = gain(1), end = A.createDynamicsCompressor(), o = gain(q.vol), wet = gain(0.32 + 0.14 * k), cv = A.createConvolver(), dl = A.createDelay(0.1); end.threshold.value = -14; end.ratio.value = 3; end.attack.value = 0.008; end.release.value = 0.2; cv.buffer = H; dl.delayTime.value = 0.022; m.connect(end); m.connect(dl); dl.connect(cv); cv.connect(wet); wet.connect(end); end.connect(o); o.connect(to);
+    var b = 60 / q.bpm, pre = q.pre || 0, T0 = A.currentTime + 0.08, t = function (x) { return T0 + pre + x * b; }, F = function (s) { return s.split(' ').map(fq); }, z = q.mel[q.mel.length - 1], fin = z[0], sd = 1;
+    function chord(x) { for (var i = 0; i < q.ch.length; i++) if (x < q.ch[i][0] + q.ch[i][1] - 1e-6) return F(q.ch[i][2]); return F(q.ch[q.ch.length - 1][2]); }
+    if (pre) { snare(m, T0, pre, 0.30); roll(m, fq(k === 4 ? 'C3' : 'A2'), T0, pre, 0.42); swell(m, T0, pre, 0.10 + 0.03 * k); if (k === 4) harp(m, t(0) - 0.42, 0.042); }
+    // メロディー：トランペット。単音のときは、その時の和音の1つ下の音でハモる
+    q.mel.forEach(function (n) {
+      var ns = [].concat(n[2]).map(fq), d = n[1] * b, x = t(n[0]); ns.forEach(function (f, i) { brass(m, f, x, d, (ns.length === 1 ? 0.30 : 0.36 / Math.sqrt(ns.length)), ns.length > 3 ? Math.min(2, q.n) : q.n, 7, ns.length > 1 ? -0.4 + 0.8 * i / (ns.length - 1) : -0.15, sd++); });
+      if (q.harm && ns.length === 1) { var best = 0; chord(n[0]).forEach(function (c) { for (var o2 = 0.5; o2 < 5; o2 *= 2) { var f = c * o2; if (f < ns[0] * 0.9 && f > best) best = f; } }); if (best) brass(m, best, x, d, 0.17, 2, 6, 0.35, sd++); }
+      if (k >= 3) brass(m, ns[ns.length - 1] / 2, x, d, 0.16, 2, 5, 0.3, sd++);   // 1オクターブ下を重ねて太く
+    });
+    q.ch.forEach(function (c) { var f = F(c[2]), d = c[1] * b, x = t(c[0]); f.forEach(function (h, i) { brass(m, h, x, d, 0.12, k >= 3 ? 2 : 1, 3, -0.5 + i / Math.max(1, f.length - 1), sd++); if (k >= 3 && i < 3) brass(m, h / 2, x, d, 0.09, 1, 5, 0.5 - i * 0.4, sd++); }); if (k >= 3) strings(m, f.map(function (h) { return h * 2; }).concat(f[0]), x, d, k === 4 ? 0.030 : 0.024); if (k === 4 && c[1] >= 1) choir(m, f, x, d, 0.035); });
+    q.bass.forEach(function (c) { low(m, fq(c[2]), t(c[0]), c[1] * b, 0.26); });
+    q.timp.forEach(function (c) { timp(m, fq(c[1]), t(c[0]), 0.62, 1.5); if (q.big) timp(m, 49, t(c[0]), 0.4, 0.9); }); (q.roll || []).forEach(function (c) { roll(m, fq(c[2]), t(c[0]), c[1] * b, 0.4); swell(m, t(c[0]), c[1] * b, 0.16); });
+    q.cym.forEach(function (c) { crash(m, t(c), 0.20 + 0.03 * k, 1.8 + 0.4 * k); }); (q.snr || []).forEach(function (c) { snare(m, t(c[0]), c[1] * b, 0.22); });
+    if (q.orn) for (var i = 0; i < 6; i++) q.orn[1].forEach(function (n, j) { brass(m, fq(n), t(q.orn[0] + i / 3), (i === 5 ? 0.6 : 0.24) * b, 0.12, 1, 7, j * 0.5 - 0.5, sd++); });   // 終わりの和音の中で、三連符のラッパがもう一度鳴る
+    (q.bell || []).forEach(function (c, i) { bell(m, fq(c[1]), t(c[0]), 0.09, i % 2 ? 0.6 : -0.6); }); if (k === 4) harp(m, t(fin), 0.05); if (k >= 3) roll(m, fq(k === 4 ? 'C3' : 'D3'), t(z[0] + z[1] - 1.2), 1.2 * b, 0.32);
+    return pre + (z[0] + z[1]) * b + 0.8;
+  }
+  // 音の部品が多い（SG で約750個）ので、出走前に1曲分をまとめて計算しておき、本番は再生するだけにする。間に合わなければ、その場で鳴らす
+  var done = {}, busy = {};
+  function prep(g) {
+    var C = window.OfflineAudioContext || window.webkitOfflineAudioContext, q = S[g]; if (!q || !C || done[g] || busy[g]) return; busy[g] = true;
+    var z = q.mel[q.mel.length - 1], sec = (q.pre || 0) + (z[0] + z[1]) * 60 / q.bpm + 3.4;
+    try { var c = new C(2, Math.round(44100 * sec), 44100), len = live(c, c.destination, g); c.startRendering().then(function (b) { done[g] = { b: b, len: len }; busy[g] = false; }, function () { busy[g] = true; }); } catch (x) { busy[g] = true; }
+    A = null;   // 計算用の部品を、本番の音の出口で使わないように
+  }
+  function wait(g) { return !!busy[g] && !done[g]; }   // いま計算しているところか
+  function play(ctx, to, g) { var d = done[g]; if (!d) return live(ctx, to, g); var s = ctx.createBufferSource(); s.buffer = d.b; s.connect(to); s.start(ctx.currentTime + 0.02); return d.len; }
+  return { S: S, prep: prep, wait: wait, play: play, live: live };
+})();
+
+;
 // ==== js/victory_snd.js
 // 一人称3D — ファンファーレ（優勝・優勝戦の入場）・歓声・拍手（VSND、131・138回目）：2D版の 05_sound.js（CROWD・FANF）と同じ曲と作り方。音の出口と音量は motor_snd.js（MSND.out）
 // ※ 鳴らすだけ。拍手は、手を打つ音を並べた波形を最初の1回だけ計算して使い回す（2D版は1打ごとに部品を作っていた）
 var VSND = (function () {
-  var ROAR = 1.5, A = null, out = null, nz = null, wn = null, rv = null, bus = null, cl = null, tm = 0, tier = 0, NT = { C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 };
-  function ready() { var o = MSND.out(); if (!o) return false; if (A !== o.ctx) { A = o.ctx; out = A.createGain(); out.connect(A.destination); nz = wn = rv = cl = bus = null; } out.gain.cancelScheduledValues(A.currentTime); out.gain.setValueAtTime(o.v, A.currentTime); return true; }
+  var ROAR = 1.5, A = null, out = null, nz = null, bus = null, cl = null, tm = 0, tier = 0, NT = { C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 };
+  function ready() { var o = MSND.out(); if (!o) return false; if (A !== o.ctx) { A = o.ctx; out = A.createGain(); out.connect(A.destination); nz = cl = bus = null; } out.gain.cancelScheduledValues(A.currentTime); out.gain.setValueAtTime(o.v, A.currentTime); return true; }
   function buf(sec, f) { var b = A.createBuffer(1, Math.round(sec * A.sampleRate), A.sampleRate); f(b.getChannelData(0), A.sampleRate); return b; }
   function noise() { return nz || (nz = buf(3, function (d) { for (var i = 0, p = 0; i < d.length; i++) { p = 0.85 * p + 0.15 * (Math.random() * 2 - 1); d[i] = p * 2.2 + (Math.random() * 2 - 1) * 0.25; } })); }
-  function white() { return wn || (wn = buf(2, function (d) { for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; })); }
   function filt(type, f, q) { var b = A.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; }
   // 歓声：ノイズを人の声の高さの帯で5本鳴らし、少しずつずらす
   function roar(lv, dur) {
@@ -7792,13 +7891,6 @@ var VSND = (function () {
     { bpm: 116, pre: 1, mel: [[0, .5, 'D5'], [.5, .5, 'F#5'], [1, .5, 'A5'], [1.5, 1, 'D6'], [2.5, .5, 'B5'], [3, .5, 'A5'], [3.5, .5, 'G5'], [4, .5, 'F#5'], [4.5, .5, 'E5'], [5, 3.5, ['D5', 'F#5', 'A5', 'D6']]], harm: 1, timp: [[1.5, 'D3'], [5, 'D3']], cym: [1.5, 5], str: [[5, 3.5, ['D4', 'A4', 'F#5']]], bell: [[5, 'D6'], [5.5, 'A6']] },
     { bpm: 96, pre: 2, mel: [[0, 1, ['G4', 'C5', 'E5']], [1, .5, 'G5'], [1.5, .5, 'E5'], [2, 1, ['F5', 'A5']], [3, 1, ['G5', 'B5']], [4, .5, 'C6'], [4.5, .5, 'B5'], [5, .5, 'A5'], [5.5, .5, 'B5'], [6, 5, ['C5', 'E5', 'G5', 'C6', 'E6', 'G6']]], timp: [[0, 'C3'], [2, 'F2'], [3, 'G2'], [6, 'C3']], cym: [0, 3, 6], str: [[0, 2, ['C4', 'G4', 'E5']], [2, 2, ['F4', 'C5', 'A5']], [4, 2, ['G4', 'D5', 'B5']], [6, 5, ['C4', 'G4', 'C5', 'E5', 'G5']]], bell: [[6, 'C6'], [6.5, 'E6'], [7, 'G6'], [7.5, 'C7'], [8.5, 'G6'], [9, 'C7']] }
   ];
-  // 優勝戦の入場（138回目）：G3以上の優勝戦で、ピット離れと同時に鳴らす
-  var INTRO = {
-    G3: { bpm: 132, mel: [[0, .5, 'G4'], [.5, .5, 'C5'], [1, .5, 'E5'], [1.5, 1.5, 'G5'], [3, .5, 'E5'], [3.5, 2.5, ['C5', 'E5', 'G5']]], timp: [[3.5, 'C3']] },
-    G2: { bpm: 120, mel: [[0, .33, 'C5'], [.33, .33, 'C5'], [.66, .34, 'C5'], [1, 1, 'G5'], [2, .5, 'F5'], [2.5, .5, 'E5'], [3, .5, 'D5'], [3.5, 2.5, ['C5', 'E5', 'G5', 'C6']]], harm: 1, timp: [[1, 'C3'], [3.5, 'C3']], cym: [3.5] },
-    G1: { bpm: 108, pre: 1.2, mel: [[0, .5, 'A4'], [.5, .5, 'D5'], [1, .5, 'F#5'], [1.5, 1, 'A5'], [2.5, .5, 'F#5'], [3, .5, 'A5'], [3.5, 1, 'B5'], [4.5, .5, 'A5'], [5, 3, ['D5', 'F#5', 'A5', 'D6']]], harm: 1, timp: [[1.5, 'D3'], [5, 'D3']], cym: [5], str: [[5, 3, ['D4', 'A4', 'D5']]] },
-    SG: { bpm: 92, pre: 1.8, mel: [[0, 1, ['C5', 'E5']], [1, .5, 'G4'], [1.5, .5, 'C5'], [2, 1, ['E5', 'G5']], [3, 1, ['G5', 'C6']], [4, .5, 'E5'], [4.5, .5, 'G5'], [5, 1.5, ['A5', 'C6']], [6.5, .5, 'B5'], [7, 4, ['C5', 'E5', 'G5', 'C6', 'E6']]], timp: [[0, 'C3'], [3, 'G2'], [7, 'C3']], cym: [3, 7], str: [[0, 3, ['C4', 'G4', 'E5']], [3, 4, ['F4', 'C5', 'A5']], [7, 4, ['C4', 'G4', 'C5', 'E5']]], bell: [[7, 'C6'], [7.5, 'G6'], [8, 'E6'], [8.5, 'C7']] }
-  }, TIER = { G3: 1, G2: 2, G1: 3, SG: 4 };
   // 曲を m へ鳴らす。k＝格 0〜4、nb＝打楽器の雑音の波形。戻り値＝曲の長さ [s]
   function song(S, k, m, nb) {
     var b = 60 / S.bpm, T0 = A.currentTime + 0.08, x, t = function (q) { return T0 + (S.pre || 0) + q * b; }, z = S.mel[S.mel.length - 1];
@@ -7810,15 +7902,8 @@ var VSND = (function () {
   }
   function master(k, to) { var m = A.createGain(); m.gain.value = (0.10 + 0.012 * k) * 3.2; m.connect(to); return m; }
   function fanfare(k) { if (ready()) song(SONG[k], k, master(k, out)); }
-  // 会場の響き：2.6秒で消える雑音を畳み込む（2D版と同じ）
-  function hall() { if (rv) return rv; rv = A.createBuffer(2, Math.round(A.sampleRate * 2.6), A.sampleRate); for (var c = 0; c < 2; c++) for (var d = rv.getChannelData(c), i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2.6); return rv; }
-  // g＝'G3'〜'SG'。戻り値：まだ音を出せない（画面に触れた直後など）なら 0、鳴らしたら長さ [s]
-  function intro(g) {
-    var k = TIER[g]; if (!k || !ready()) return 0; introStop(); bus = A.createGain(); bus.connect(out);
-    var m = master(k, bus), wet = A.createGain(), h = A.createConvolver(); wet.gain.value = 0.15 + 0.12 * k; h.buffer = hall(); m.connect(wet); wet.connect(h); h.connect(bus);
-    if (k >= 4) for (var x = 0, d = INTRO[g].pre; x < d; x += 0.07) timp(m, fq('C3'), A.currentTime + 0.08 + x, 0.5 * (0.35 + 0.65 * x / d), 0.25, white());
-    return song(INTRO[g], k, m, white());
-  }
+  // 優勝戦の入場（曲と音は entry_snd.js）。g＝'G3'〜'SG'。戻り値：まだ音を出せない（画面に触れた直後など）なら 0、鳴らしたら長さ [s]
+  function intro(g) { if (!ENTS.S[g] || !ready()) return 0; introStop(); bus = A.createGain(); bus.connect(out); return ENTS.play(A, bus, g); }
   function introStop() { if (!bus) return; var b = bus, t = A.currentTime; bus = null; b.gain.setValueAtTime(1, t); b.gain.linearRampToValueAtTime(0, t + 0.25); setTimeout(function () { b.disconnect(); }, 400); }
   // 歓声と拍手を続ける（毎コマ）。k＝格 0〜4、near＝スタンドまでの近さ 0〜1
   function cheer(dt, k, near) { tm -= dt; if (tm > 0 || !ready()) return; tm = 2.6; var g = (0.7 + 0.15 * k) * (0.35 + 0.65 * near); roar(ROAR * g, 3.2); clap(0.35 * g, 3); }
@@ -8222,7 +8307,7 @@ var R3L = (function () {
     try { if (m.r3 === 'race' || m.r3 === 'drill') opts(m.set); if (m.r3 === 'race') load(m); if (m.r3 === 'replay') replay(m); } catch (x) { send({ r3: 'bad', key: m.key, e: String(x.message || x) }); throw x; }
     requestAnimationFrame(function () { requestAnimationFrame(function () { send({ r3: 'shown', key: m.key }); }); });   // 中身を描き終えた。親はここで準備の幕を外す
   });
-  addEventListener('load', function () { send({ r3: 'ready', v: '12/27 22:52', q: '5671bff1' }); });   // drill.js まで読み終えてから知らせる
+  addEventListener('load', function () { send({ r3: 'ready', v: '12/27 23:09', q: '6acb509f' }); });   // drill.js まで読み終えてから知らせる
   return { put: put, send: send, stay: function () { return stay; } };
 })();
 
@@ -8631,6 +8716,6 @@ var VPICK = (function () {
 // 3D版だけで開いたときのバージョン（139回目）。表記は、統合版の表紙と同じ「Ver. 月/日 時:分」。更新のたびに日時を書き換える（報告にも同じものを書く）
 // 統合版（R3L がある）では、表紙のほうに出るので何もしない
 (function () {
-  var VER = '12/27 22:51'; addEventListener('load', function () { if (typeof R3L !== 'undefined') return; ['stGo', 'panel'].forEach(function (id) { var e = document.createElement('div'); e.className = 'ver'; e.textContent = 'Ver. ' + VER; document.getElementById(id).appendChild(e); }); });
+  var VER = '12/27 23:08'; addEventListener('load', function () { if (typeof R3L !== 'undefined') return; ['stGo', 'panel'].forEach(function (id) { var e = document.createElement('div'); e.className = 'ver'; e.textContent = 'Ver. ' + VER; document.getElementById(id).appendChild(e); }); });
 })();
 

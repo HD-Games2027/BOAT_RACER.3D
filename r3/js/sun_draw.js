@@ -19,12 +19,22 @@ var SUNV = (function () {
   function put(s, deg, d) { s.position.copy(SUN).multiplyScalar(d).add(camera.position); s.scale.setScalar(2 * d * Math.tan(deg / 2 * D)); }
 
   // ---------- 艇の影 ----------
-  // 艇体・モーターの上から見た形を、その高さのぶん太陽と反対へずらして水面に置く（h は形ごとの高さ [m]）。選手の影は出さない（133回目）
+  // 艇体・操縦席の囲い・モーターを、下の高さから上の高さまでの柱とみて、太陽と反対の水面へ写す（147回目）。高さ0は動かないので、影は艇が水に触れている所から始まり、太陽が低いほど伸びる（伸びる長さ＝高さ÷tan(太陽の高さ)）
+  //  ht は点ごとの高さ [m]。選手の影は出さない（133回目）。寸法は boat_model.js の模型に合わせた
   var geo = (function () {
-    var p = [], h = [], a = []; function poly(o, y) { for (var i = 1; i < o.length - 1; i++) [o[0], o[i], o[i + 1]].forEach(function (q) { p.push(q[0], 0, q[1]); h.push(y); }); }
-    function ring(cx, cz, rx, rz) { var o = [], i; for (i = 0; i < 12; i++) o.push([cx + rx * Math.cos(i * Math.PI / 6), cz + rz * Math.sin(i * Math.PI / 6)]); return o; }
-    var H = HULL.HW; poly(H.map(function (q) { return [q[0], -q[1] - 0.05]; }).concat(H.slice().reverse().map(function (q) { return [q[0], q[1] + 0.05]; })), 0.22);
-    poly(ring(-1.62, 0, 0.24, 0.17), 0.55);
+    var p = [], h = [], N = 4;   // N：柱の側面を高さで分ける数（長い影が波の面に沿うように）
+    function tri(a, b, c) { [a, b, c].forEach(function (q) { p.push(q[0], 0, q[1]); h.push(q[2]); }); }
+    // o＝上から見た輪郭 [x, z]、lo・hi＝下と上の高さ（hi は x の関数でもよい）
+    function pillar(o, lo, hi) {
+      var n = o.length, i, k; function at(q, t) { var u = typeof hi === 'function' ? hi(q[0]) : hi; return [q[0], q[1], lo + (u - lo) * t]; }
+      for (i = 1; i < n - 1; i++) [0, 1].forEach(function (t) { tri(at(o[0], t), at(o[i], t), at(o[i + 1], t)); });
+      for (i = 0; i < n; i++) for (k = 0; k < N; k++) { var a = o[i], b = o[(i + 1) % n], t0 = k / N, t1 = (k + 1) / N; tri(at(a, t0), at(b, t0), at(a, t1)); tri(at(b, t0), at(b, t1), at(a, t1)); }
+    }
+    function both(T, d) { return T.map(function (q) { return [q[0], -q[1] - d]; }).concat(T.slice().reverse().map(function (q) { return [q[0], q[1] + d]; })); }
+    function ring(cx, rx, rz) { var o = [], i; for (i = 0; i < 12; i++) o.push([cx + rx * Math.cos(i * Math.PI / 6), rz * Math.sin(i * Math.PI / 6)]); return o; }
+    pillar(both(HULL.HW, 0.03), 0, 0.25);                                                                    // 艇体（水面〜デッキ）
+    pillar(both([[-1.29, 0.44], [-0.05, 0.44], [0.31, 0.38], [0.56, 0.27], [0.745, 0.02]], 0), 0.25, function (x) { return 0.25 + (x < 0 ? 0.25 : 0.25 * (1 - x / 0.745)); });   // 操縦席の囲いとカウル
+    pillar(ring(-1.74, 0.11, 0.04), 0, 0.5); pillar(ring(-1.72, 0.26, 0.19), 0.48, 0.86);                       // モーターの脚と頭
     var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('ht', new THREE.BufferAttribute(new Float32Array(h), 1)); return g;
   })();
   // 重なった所が二重にこくならないよう、型抜き（ステンシル）で1度だけ塗る

@@ -1,11 +1,10 @@
 // 一人称3D — ファンファーレ（優勝・優勝戦の入場）・歓声・拍手（VSND、131・138回目）：2D版の 05_sound.js（CROWD・FANF）と同じ曲と作り方。音の出口と音量は motor_snd.js（MSND.out）
 // ※ 鳴らすだけ。拍手は、手を打つ音を並べた波形を最初の1回だけ計算して使い回す（2D版は1打ごとに部品を作っていた）
 var VSND = (function () {
-  var ROAR = 1.5, A = null, out = null, nz = null, wn = null, rv = null, bus = null, cl = null, tm = 0, tier = 0, NT = { C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 };
-  function ready() { var o = MSND.out(); if (!o) return false; if (A !== o.ctx) { A = o.ctx; out = A.createGain(); out.connect(A.destination); nz = wn = rv = cl = bus = null; } out.gain.cancelScheduledValues(A.currentTime); out.gain.setValueAtTime(o.v, A.currentTime); return true; }
+  var ROAR = 1.5, A = null, out = null, nz = null, bus = null, cl = null, tm = 0, tier = 0, NT = { C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 };
+  function ready() { var o = MSND.out(); if (!o) return false; if (A !== o.ctx) { A = o.ctx; out = A.createGain(); out.connect(A.destination); nz = cl = bus = null; } out.gain.cancelScheduledValues(A.currentTime); out.gain.setValueAtTime(o.v, A.currentTime); return true; }
   function buf(sec, f) { var b = A.createBuffer(1, Math.round(sec * A.sampleRate), A.sampleRate); f(b.getChannelData(0), A.sampleRate); return b; }
   function noise() { return nz || (nz = buf(3, function (d) { for (var i = 0, p = 0; i < d.length; i++) { p = 0.85 * p + 0.15 * (Math.random() * 2 - 1); d[i] = p * 2.2 + (Math.random() * 2 - 1) * 0.25; } })); }
-  function white() { return wn || (wn = buf(2, function (d) { for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; })); }
   function filt(type, f, q) { var b = A.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; }
   // 歓声：ノイズを人の声の高さの帯で5本鳴らし、少しずつずらす
   function roar(lv, dur) {
@@ -45,13 +44,6 @@ var VSND = (function () {
     { bpm: 116, pre: 1, mel: [[0, .5, 'D5'], [.5, .5, 'F#5'], [1, .5, 'A5'], [1.5, 1, 'D6'], [2.5, .5, 'B5'], [3, .5, 'A5'], [3.5, .5, 'G5'], [4, .5, 'F#5'], [4.5, .5, 'E5'], [5, 3.5, ['D5', 'F#5', 'A5', 'D6']]], harm: 1, timp: [[1.5, 'D3'], [5, 'D3']], cym: [1.5, 5], str: [[5, 3.5, ['D4', 'A4', 'F#5']]], bell: [[5, 'D6'], [5.5, 'A6']] },
     { bpm: 96, pre: 2, mel: [[0, 1, ['G4', 'C5', 'E5']], [1, .5, 'G5'], [1.5, .5, 'E5'], [2, 1, ['F5', 'A5']], [3, 1, ['G5', 'B5']], [4, .5, 'C6'], [4.5, .5, 'B5'], [5, .5, 'A5'], [5.5, .5, 'B5'], [6, 5, ['C5', 'E5', 'G5', 'C6', 'E6', 'G6']]], timp: [[0, 'C3'], [2, 'F2'], [3, 'G2'], [6, 'C3']], cym: [0, 3, 6], str: [[0, 2, ['C4', 'G4', 'E5']], [2, 2, ['F4', 'C5', 'A5']], [4, 2, ['G4', 'D5', 'B5']], [6, 5, ['C4', 'G4', 'C5', 'E5', 'G5']]], bell: [[6, 'C6'], [6.5, 'E6'], [7, 'G6'], [7.5, 'C7'], [8.5, 'G6'], [9, 'C7']] }
   ];
-  // 優勝戦の入場（138回目）：G3以上の優勝戦で、ピット離れと同時に鳴らす
-  var INTRO = {
-    G3: { bpm: 132, mel: [[0, .5, 'G4'], [.5, .5, 'C5'], [1, .5, 'E5'], [1.5, 1.5, 'G5'], [3, .5, 'E5'], [3.5, 2.5, ['C5', 'E5', 'G5']]], timp: [[3.5, 'C3']] },
-    G2: { bpm: 120, mel: [[0, .33, 'C5'], [.33, .33, 'C5'], [.66, .34, 'C5'], [1, 1, 'G5'], [2, .5, 'F5'], [2.5, .5, 'E5'], [3, .5, 'D5'], [3.5, 2.5, ['C5', 'E5', 'G5', 'C6']]], harm: 1, timp: [[1, 'C3'], [3.5, 'C3']], cym: [3.5] },
-    G1: { bpm: 108, pre: 1.2, mel: [[0, .5, 'A4'], [.5, .5, 'D5'], [1, .5, 'F#5'], [1.5, 1, 'A5'], [2.5, .5, 'F#5'], [3, .5, 'A5'], [3.5, 1, 'B5'], [4.5, .5, 'A5'], [5, 3, ['D5', 'F#5', 'A5', 'D6']]], harm: 1, timp: [[1.5, 'D3'], [5, 'D3']], cym: [5], str: [[5, 3, ['D4', 'A4', 'D5']]] },
-    SG: { bpm: 92, pre: 1.8, mel: [[0, 1, ['C5', 'E5']], [1, .5, 'G4'], [1.5, .5, 'C5'], [2, 1, ['E5', 'G5']], [3, 1, ['G5', 'C6']], [4, .5, 'E5'], [4.5, .5, 'G5'], [5, 1.5, ['A5', 'C6']], [6.5, .5, 'B5'], [7, 4, ['C5', 'E5', 'G5', 'C6', 'E6']]], timp: [[0, 'C3'], [3, 'G2'], [7, 'C3']], cym: [3, 7], str: [[0, 3, ['C4', 'G4', 'E5']], [3, 4, ['F4', 'C5', 'A5']], [7, 4, ['C4', 'G4', 'C5', 'E5']]], bell: [[7, 'C6'], [7.5, 'G6'], [8, 'E6'], [8.5, 'C7']] }
-  }, TIER = { G3: 1, G2: 2, G1: 3, SG: 4 };
   // 曲を m へ鳴らす。k＝格 0〜4、nb＝打楽器の雑音の波形。戻り値＝曲の長さ [s]
   function song(S, k, m, nb) {
     var b = 60 / S.bpm, T0 = A.currentTime + 0.08, x, t = function (q) { return T0 + (S.pre || 0) + q * b; }, z = S.mel[S.mel.length - 1];
@@ -63,15 +55,8 @@ var VSND = (function () {
   }
   function master(k, to) { var m = A.createGain(); m.gain.value = (0.10 + 0.012 * k) * 3.2; m.connect(to); return m; }
   function fanfare(k) { if (ready()) song(SONG[k], k, master(k, out)); }
-  // 会場の響き：2.6秒で消える雑音を畳み込む（2D版と同じ）
-  function hall() { if (rv) return rv; rv = A.createBuffer(2, Math.round(A.sampleRate * 2.6), A.sampleRate); for (var c = 0; c < 2; c++) for (var d = rv.getChannelData(c), i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2.6); return rv; }
-  // g＝'G3'〜'SG'。戻り値：まだ音を出せない（画面に触れた直後など）なら 0、鳴らしたら長さ [s]
-  function intro(g) {
-    var k = TIER[g]; if (!k || !ready()) return 0; introStop(); bus = A.createGain(); bus.connect(out);
-    var m = master(k, bus), wet = A.createGain(), h = A.createConvolver(); wet.gain.value = 0.15 + 0.12 * k; h.buffer = hall(); m.connect(wet); wet.connect(h); h.connect(bus);
-    if (k >= 4) for (var x = 0, d = INTRO[g].pre; x < d; x += 0.07) timp(m, fq('C3'), A.currentTime + 0.08 + x, 0.5 * (0.35 + 0.65 * x / d), 0.25, white());
-    return song(INTRO[g], k, m, white());
-  }
+  // 優勝戦の入場（曲と音は entry_snd.js）。g＝'G3'〜'SG'。戻り値：まだ音を出せない（画面に触れた直後など）なら 0、鳴らしたら長さ [s]
+  function intro(g) { if (!ENTS.S[g] || !ready()) return 0; introStop(); bus = A.createGain(); bus.connect(out); return ENTS.play(A, bus, g); }
   function introStop() { if (!bus) return; var b = bus, t = A.currentTime; bus = null; b.gain.setValueAtTime(1, t); b.gain.linearRampToValueAtTime(0, t + 0.25); setTimeout(function () { b.disconnect(); }, 400); }
   // 歓声と拍手を続ける（毎コマ）。k＝格 0〜4、near＝スタンドまでの近さ 0〜1
   function cheer(dt, k, near) { tm -= dt; if (tm > 0 || !ready()) return; tm = 2.6; var g = (0.7 + 0.15 * k) * (0.35 + 0.65 * near); roar(ROAR * g, 3.2); clap(0.35 * g, 3); }
