@@ -2,7 +2,7 @@
 // ---------- 3D版を画面いっぱいに開く（R3D）：出走表の「レース開始」（結果を結果画面と成績へ渡す）と、養成所の授業 ----------
 // 年間キャリア・チャレンジ・単発の中身は変えない。使うのは、出走表ができた時点のレース R と、2D版の結果画面（showResult → record）だけ
 const R3D = (() => {
-  const SRC = 'r3/index.html?v=97f6a8d2', LIMIT = 40000, TAC = { nige: 'sen', sashi: 'sashi', makuri: 'makuri' };
+  const SRC = 'r3/index.html?v=' + VERQ, LIMIT = 40000, TAC = { nige: 'sen', sashi: 'sashi', makuri: 'makuri' };
   const css = document.createElement('style');
   css.textContent = '.r3trk{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}.r3trk .btn{min-height:44px;padding:8px 6px;font-size:14px}.r3trk p,.r3trk textarea{grid-column:1/-1;margin:0}.r3trk textarea{height:110px;font-size:12px}.ral{border-top:1px solid #5f3dc433;padding-top:6px;margin-top:6px}.ral.good p{color:#1f6b3a}.ral .btn{min-height:44px;padding:6px 12px;font-size:14px}.r3trk [hidden],.r3trk p:empty{display:none}#r3Box{position:fixed;inset:0;z-index:200;background:#062b3b;color:#fff}#r3Box div{background:#062b3b;z-index:1}#r3Box iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#r3Box div{position:absolute;inset:0;display:grid;place-content:center;gap:14px;text-align:center;font-weight:700;padding:20px}';
   document.head.append(css);
@@ -43,11 +43,11 @@ const R3D = (() => {
     const cut = SC && /^(予選|ドリーム戦|トライアル)/.test(SC.kind);
     const w = R.result[0], P = R.player, bad = R.boats.filter(b => b.foul3).map(b => `${b.waku}号艇${b.ov3 ? '（転覆艇の近くで追い越し）' : ''}`);
     $('#resultUI .cta').insertAdjacentHTML('beforebegin', `<p class="note" style="margin:10px 0 0">${w.time3 ? `1着 ${clkT(w.time3)}` : ''}${P.time3 && P !== w ? `　あなた ${clkT(P.time3)}` : ''}${bad.length ? `　不良航法：${bad.join('・')}${!SC || SC.grad || SC.mod !== CR ? cut ? `（得点から${KY.FOUL_PT}点引く）` : '' : `（${cut ? `得点から${KY.FOUL_PT}点引く・` : ''}事故点${CR.E.ACC.FOUL}点）`}` : ''}</p>`);
-    replay(m.rp, m.fx); if (trk) track(trk);
+    replay(m.rp, m.fx, m.rpe); if (trk) track(trk);
   }
   // 俯瞰リプレイと、師匠の助言（卒業前だけ。SC.msAdv＝走る前に助言をもらっていたか）。記録はこの画面の間だけ持ち、セーブには入れない
-  function replay(D, fx) {
-    if (!D) return; const A = SC && SC.mod === CR && SC.msAdv && fx ? CR.E.msReview(CR.peek(), fx) : null, L = A ? A.items : [];
+  function replay(D, fx, er) {
+    if (!D) { $('#resultUI .cta').insertAdjacentHTML('beforebegin', `<p class="note" style="margin:12px 0 0">このレースのリプレイは記録できませんでした。（コード R0${er ? '：' + esc(er) : ''}）</p>`); return; } const A = SC && SC.mod === CR && SC.msAdv && fx ? CR.E.msReview(CR.peek(), fx) : null, L = A ? A.items : [];
     const marks = L.filter(i => i.t != null).map(i => ({ t: i.t, label: '★ ' + i.label, text: i.text }));
     const line = (i, n) => `<div class="ral${i.good ? ' good' : ''}"><p>「${esc(i.text)}」</p>${i.t == null ? '' : `<button class="btn" data-ra="${n}">▶ ${esc(i.label)}を見る</button>`}</div>`;
     const adv = !A ? '' : `<div class="msbox"><div class="msh">師匠からのアドバイス</div>${A.auto ? '<small>自動運転で走ったレースには、走り方の助言はありません。</small>' : `<p>「${esc(A.head)}」</p>${L.map(line).join('')}`}</div>`;
@@ -70,27 +70,31 @@ const R3D = (() => {
   }
   function close() { if (!on) return; clearTimeout(on.tm); on.box.remove(); on = null; document.documentElement.style.overflow = ''; }
   const NG = { race: 'レースの画面を読み込めませんでした。', replay: 'リプレイを開けませんでした。' }, open_ = () => { const d = on && on.box.querySelector('div'); if (d && on.fr.isConnected) d.remove(); };
-  function fail(t) { if (!on) return; const back = on.back; on.fr.remove(); on.box.innerHTML = `<div><p>${t}</p><button class="btn primary">${on.bl}へ戻る</button></div>`; on.box.querySelector('button').onclick = () => { close(); back(); }; }
+  // だめだったとき：理由と短いコード（遊ぶ人が伝えられるように）。R1＝3D画面から返事がない、R2＝返事はあったが中身が出ない、R3＝中身を開く途中のエラー、R4＝部品が読めない。続きは3D画面で最初に出たエラー
+  function fail(t, c, x) { if (!on) return; const back = on.back; let er = x || ''; try { er = er || (on.fr.contentWindow.R3E || [])[0] || ''; } catch (e) { /* 読めない */ } on.fr.remove(); on.box.innerHTML = `<div><p>${t}<br><small>コード ${c}${er ? '：' + esc(String(er).slice(0, 120)) : ''}　Ver. ${VER}</small></p><button class="btn primary">${on.bl}へ戻る</button></div>`; on.box.querySelector('button').onclick = () => { close(); back(); }; }
   // 準備の幕は、3D画面が中身を入れ終える（shown）まで外さない。外すのが早いと、入れる前の3D画面（スタート前のレース）が見えて、次のレースに進んだように見える
   // msg＝開いたあとに送る内容、end(m)＝結果が返ったとき、back()・bl＝読み込めなかったときの戻り先
   function launch(msg, end, back, bl) {
     if (on) return; const box = document.createElement('div'), fr = document.createElement('iframe');
-    box.id = 'r3Box'; box.innerHTML = `<div>${msg.r3 === 'replay' ? 'リプレイを準備しています…' : '水面へ向かっています…'}</div>`; fr.title = 'レース'; fr.allow = 'fullscreen; screen-wake-lock'; fr.src = SRC; let re = 0; fr.onload = () => { let ok = 0; try { ok = fr.contentWindow.R3LD; } catch (e) { /* 開けなかった */ } if (!ok && re++ < 3) setTimeout(() => { fr.src = SRC + '-' + re; }, 500 * re); }; box.append(fr); document.body.append(box); document.documentElement.style.overflow = 'hidden';
-    on = { msg, end, back, bl, box, fr, key: ++no, tm: setTimeout(() => fail(NG[msg.r3] || NG.race), LIMIT) };
+    box.id = 'r3Box'; box.innerHTML = `<div>${msg.r3 === 'replay' ? 'リプレイを準備しています…' : '水面へ向かっています…'}</div>`; fr.title = 'レース'; fr.allow = 'fullscreen; screen-wake-lock'; const url = x => SRC + x + (msg.r3 === 'replay' ? '#rp' : ''); fr.src = url(''); let re = 0; fr.onload = () => { let ok = 0; try { ok = fr.contentWindow.R3LD; } catch (e) { /* 開けなかった */ } if (!ok && re++ < 3) setTimeout(() => { fr.src = url('-' + re); }, 500 * re); }; box.append(fr); document.body.append(box); document.documentElement.style.overflow = 'hidden';
+    on = { msg, end, back, bl, box, fr, url, key: ++no, tm: setTimeout(() => fail(NG[msg.r3] || NG.race, 'R1'), LIMIT) };
   }
   function open() { const R0 = R; if (R0 && !R0.done) launch({ r3: 'race', label: SC.label, q: pack(R0) }, m => finish(R0, m), () => { if (R === R0) show('#scr-card'); }, '出走表'); }
   // 養成所の授業：L＝同期6人の能力（先頭が自分）。end(r)＝結果（途中でやめたら null）
   function drill(kind, tc, L, end, std, h) { const A = L.map(a => ({ ...ab({ ab: a, cls: a.cls, rid: a.id, name: a.name }), ftac: a.ftac, style: a.style })); launch({ r3: 'drill', kind, tc, me: A[0], cls: A.slice(1), std, h }, m => end(m.res), () => end(null), '授業'); }
   addEventListener('message', e => {
     if (!on || e.source !== on.fr.contentWindow || !e.data) return; const m = e.data;
-    if (m.r3 === 'ready') { clearTimeout(on.tm); on.tm = setTimeout(open_, 8000); on.fr.contentWindow.postMessage({ ...on.msg, key: on.key, set: OPT3.get() }, '*'); on.fr.focus(); }
-    else if (m.r3 === 'shown' && m.key === on.key) open_();
-    else if (m.r3 === 'bad' && m.key === on.key) { clearTimeout(on.tm); fail(NG[on.msg.r3] || NG.race); }
-    else if (m.r3 === 'ng') { clearTimeout(on.tm); fail('レースの画面を読み込めませんでした。通信を確かめて、もう一度開いてください。'); }
+    if (m.r3 === 'ready' && m.q !== VERQ && !on.re) { on.re = true; on.fr.src = on.url('-' + Date.now()); }   // 3D画面だけ前の版が残っていた：住所を変えて1回だけ開き直す
+    else if (m.r3 === 'ready') { VUP.r3(m.q === VERQ ? null : m.v || '不明'); clearTimeout(on.tm); on.tm = setTimeout(() => on && on.msg.r3 === 'replay' ? fail(NG.replay, 'R2') : open_(), 8000); on.fr.contentWindow.postMessage({ ...on.msg, key: on.key, set: OPT3.get() }, '*'); on.fr.focus(); }
+    else if (m.r3 === 'shown' && m.key === on.key) { clearTimeout(on.tm); open_(); }
+    else if (m.r3 === 'bad' && m.key === on.key) { clearTimeout(on.tm); fail(NG[on.msg.r3] || NG.race, 'R3', m.e); }
+    else if (m.r3 === 'ng') { clearTimeout(on.tm); fail('レースの画面を読み込めませんでした。通信を確かめて、もう一度開いてください。', 'R4'); }
     else if ((m.r3 === 'res' || m.r3 === 'drillEnd' || m.r3 === 'replayEnd') && m.key === on.key) { const f = on.end; if (!m.more) close(); f(m); }
     else if (m.r3 === 'bye' && m.key === on.key) close();   // ウイニングランが終わった。結果の画面は、もう後ろに出ている
   });
   $('#go').onclick = open;
+  // 結果の画面で押した所の記録（見えている所とちがうボタンが動いたとき、「操作の設定」のいちばん下で読める）
+  document.addEventListener('click', e => { if ($('#scr-race').hidden) return; const b = e.target.closest('button'), v = window.visualViewport, n = Math.round; $('#opDiag').textContent = `結果の画面で最後に押した所：${b ? b.textContent.slice(0, 14) : '（ボタンの外）'}・縦${n(e.clientY)}・送り${n(window.scrollY)}・ずれ${v ? n(v.offsetTop) : '—'}・高さ${innerHeight}・Ver. ${VER}`; }, true);
 
   // ---- 2D版で育てたセーブを初めて開いたとき：技を3D版の決まりへ1回だけ直す ----
   //  直す前のセーブは、アカウントの別の場所（career_bak2d~…）に写しを残す。写しが書けなければ直さない

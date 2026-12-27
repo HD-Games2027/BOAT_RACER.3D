@@ -54,7 +54,7 @@ var R3L = (function () {
     var p = document.createElement('p'); p.id = 'r3Info'; p.textContent = m.label + '　' + o.meFr + '号艇　' + ENV.text(o.env); document.getElementById('stGo').prepend(p);
     requestAnimationFrame(watch);
   }
-  function done() { if (sent || !race.over) return; sent = true; var o = CRB.res(race, wt, cur.q.ids), s = STY.score(sy.m); if (s) o.sty = s; var v = cur.q.vic, me = cur.q.opt.meFr, win = !!v && o.order[0] === me && !o.flags[me], D = null, fx = null; try { D = MODE.replay(); fx = D ? RVW.facts(D) : null; } catch (e) {} send({ r3: 'res', key: cur.key, o: o, trk: track(), rp: D, fx: fx, more: win }); if (win) victory(v, o); }   // sty＝自分の走りの攻め具合（性格を動かす材料。自動運転を使ったら付けない）
+  function done() { if (sent || !race.over) return; sent = true; var o = CRB.res(race, wt, cur.q.ids), s = STY.score(sy.m); if (s) o.sty = s; var v = cur.q.vic, me = cur.q.opt.meFr, win = !!v && o.order[0] === me && !o.flags[me], D = null, fx = null; try { D = MODE.replay(); fx = D ? RVW.facts(D) : null; } catch (e) { cur.rpe = String(e.message || e); } send({ r3: 'res', rpe: cur.rpe, key: cur.key, o: o, trk: track(), rp: D, fx: fx, more: win }); if (win) victory(v, o); }   // sty＝自分の走りの攻め具合（性格を動かす材料。自動運転を使ったら付けない）
   // 優勝戦で1着：ウイニングラン（victory.js）。結果は先に渡して記録してもらい（途中で閉じても優勝が消えない）、終わったら画面を閉じてもらう
   function victory(v, o) {
     var bye = function () { send({ r3: 'bye', key: cur.key }); };
@@ -74,9 +74,9 @@ var R3L = (function () {
   ['clock', 'socks'].forEach(function (k) { var f = TOPW[k]; TOPW[k] = function () { if (!RPV.on()) f.apply(TOPW, arguments); }; });
   function replay(m) { if (cur) return; cur = m; if (!m.D || !m.D.n) throw new Error('リプレイの記録がない'); RPV.open(m.D, { marks: m.marks, at: m.at, onClose: function () { send({ r3: 'replayEnd', key: m.key }); } }); }
   addEventListener('message', function (e) { if (e.source !== window.parent || !e.data) return; var m = e.data;
-    try { if (m.r3 === 'race' || m.r3 === 'drill') opts(m.set); if (m.r3 === 'race') load(m); if (m.r3 === 'replay') replay(m); } catch (x) { send({ r3: 'bad', key: m.key }); throw x; }
+    try { if (m.r3 === 'race' || m.r3 === 'drill') opts(m.set); if (m.r3 === 'race') load(m); if (m.r3 === 'replay') replay(m); } catch (x) { send({ r3: 'bad', key: m.key, e: String(x.message || x) }); throw x; }
     requestAnimationFrame(function () { requestAnimationFrame(function () { send({ r3: 'shown', key: m.key }); }); });   // 中身を描き終えた。親はここで準備の幕を外す
   });
-  addEventListener('load', function () { send({ r3: 'ready' }); });   // drill.js まで読み終えてから知らせる
+  addEventListener('load', function () { send({ r3: 'ready', v: '12/27 16:04', q: '2011bacf' }); });   // drill.js まで読み終えてから知らせる
   return { put: put, send: send, stay: function () { return stay; } };
 })();

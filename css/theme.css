@@ -140,7 +140,7 @@ table.card tr.me td { background: linear-gradient(90deg, #fff3c4, #fff8dd); }
 .badge { border-radius: 99px; padding: 0 6px; }
 /* 大きな文字の演出 */
 /* ゴール後の着順板 */
-#resultUI { background: rgba(4,14,20,.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+#resultUI { background: rgba(4,14,20,.55); }
 /* 入場カード・優勝バナー */
 /* 動きを減らす設定 */
 @media (prefers-reduced-motion: reduce) {

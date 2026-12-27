@@ -102,7 +102,8 @@ table.card td.n { font-family: var(--font-num); font-size: 17px; font-weight: 60
 table.lg td, table.lg th { font-size: 12px; padding: 4px 6px; }    table.lg small { color: var(--muted); }
 .note { font-size: 12px; color: var(--muted); margin: 8px 0 0; line-height: 1.5; }
 /* ---------- レース画面 ---------- */
-#scr-race { position: fixed; inset: 0; background: var(--water); overflow: hidden; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+/* 結果の画面は、ほかの画面と同じく普通に縦へ流す。画面に貼り付けた（position:fixed）枠の中で送る形だと、iPhoneで、見えている所と押される所がずれることがある */
+#scr-race { min-height: 100vh; min-height: 100dvh; background: var(--water); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #order { display: flex; gap: 3px; }
 #order .chip { width: 30px; height: 34px; display: grid; place-items: center; font-family: var(--font-num); font-weight: 700; font-size: 19px; line-height: 1; position: relative; border: 1px solid rgba(0,0,0,.4); }
@@ -170,7 +171,7 @@ table.lg td, table.lg th { font-size: 12px; padding: 4px 6px; }    table.lg smal
 @keyframes vicIn { from { opacity: 0; transform: translateX(-50%) scale(.4); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
 @keyframes vicGlow { from { text-shadow: 0 3px 0 #8a5a00, 0 0 14px rgba(255,210,63,.4); } to { text-shadow: 0 3px 0 #8a5a00, 0 0 34px rgba(255,210,63,.9); } }
 @keyframes vicFade { to { opacity: 1; } }
-#resultUI { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(6,24,32,.72); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 16px; overflow-y: auto; }
+#resultUI { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; display: grid; place-items: center; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 16px; }
 #resultUI .sheet { width: min(560px, 100%); }
 .resbig { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; border-bottom: 3px solid var(--ink); padding-bottom: 10px; margin-bottom: 8px; }
 .resbig b { font-family: var(--font-display); font-weight: 400; font-size: 44px; line-height: 1; }

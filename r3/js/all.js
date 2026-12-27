@@ -1,5 +1,16 @@
 // 自動で作ったファイル（直すのは元のファイル）：r3/js の画面用の js を、読む順に1つにまとめたもの
 window.R3A = 1;
+// ==== js/career/lite.js
+// 3D画面で起きたエラーを控える（開けなかったとき、親の画面が理由として出す）
+window.R3E = []; addEventListener('error', function (e) { if (e.message) R3E.push(e.message); });
+// 俯瞰リプレイだけを開くとき（住所の末尾が #rp）は、一人称の3Dの絵を使わないので、GPU の画面を作らない。レースの直後に2つ目を作って、スマホの描く力や記憶が足りなくなるのを防ぐ
+// three.js のすぐあと、3D版の部品より先に読む。3D版が使う分の名前だけを持つ、描かない入れ物に差し替える
+if (window.parent !== window && location.hash === '#rp') THREE.WebGLRenderer = function (o) {
+  var no = function () {}, r = 1;
+  return { domElement: o.canvas, shadowMap: {}, info: { render: {}, memory: {} }, capabilities: { getMaxAnisotropy: function () { return 1; } }, setPixelRatio: function (x) { r = x; }, getPixelRatio: function () { return r; }, setSize: no, setClearColor: no, render: no, dispose: no };
+};
+
+;
 // ==== js/util.js
 // ===== いくつものモジュールで使う小さな計算（UTL） 73回目 =====
 // 同じ中身の関数が各ファイルにあったのを1つにした。画面に依存しない（node・Worker でも動く）。ほかのどのファイルよりも先に読む
@@ -7651,7 +7662,7 @@ var R3L = (function () {
     var p = document.createElement('p'); p.id = 'r3Info'; p.textContent = m.label + '　' + o.meFr + '号艇　' + ENV.text(o.env); document.getElementById('stGo').prepend(p);
     requestAnimationFrame(watch);
   }
-  function done() { if (sent || !race.over) return; sent = true; var o = CRB.res(race, wt, cur.q.ids), s = STY.score(sy.m); if (s) o.sty = s; var v = cur.q.vic, me = cur.q.opt.meFr, win = !!v && o.order[0] === me && !o.flags[me], D = null, fx = null; try { D = MODE.replay(); fx = D ? RVW.facts(D) : null; } catch (e) {} send({ r3: 'res', key: cur.key, o: o, trk: track(), rp: D, fx: fx, more: win }); if (win) victory(v, o); }   // sty＝自分の走りの攻め具合（性格を動かす材料。自動運転を使ったら付けない）
+  function done() { if (sent || !race.over) return; sent = true; var o = CRB.res(race, wt, cur.q.ids), s = STY.score(sy.m); if (s) o.sty = s; var v = cur.q.vic, me = cur.q.opt.meFr, win = !!v && o.order[0] === me && !o.flags[me], D = null, fx = null; try { D = MODE.replay(); fx = D ? RVW.facts(D) : null; } catch (e) { cur.rpe = String(e.message || e); } send({ r3: 'res', rpe: cur.rpe, key: cur.key, o: o, trk: track(), rp: D, fx: fx, more: win }); if (win) victory(v, o); }   // sty＝自分の走りの攻め具合（性格を動かす材料。自動運転を使ったら付けない）
   // 優勝戦で1着：ウイニングラン（victory.js）。結果は先に渡して記録してもらい（途中で閉じても優勝が消えない）、終わったら画面を閉じてもらう
   function victory(v, o) {
     var bye = function () { send({ r3: 'bye', key: cur.key }); };
@@ -7671,10 +7682,10 @@ var R3L = (function () {
   ['clock', 'socks'].forEach(function (k) { var f = TOPW[k]; TOPW[k] = function () { if (!RPV.on()) f.apply(TOPW, arguments); }; });
   function replay(m) { if (cur) return; cur = m; if (!m.D || !m.D.n) throw new Error('リプレイの記録がない'); RPV.open(m.D, { marks: m.marks, at: m.at, onClose: function () { send({ r3: 'replayEnd', key: m.key }); } }); }
   addEventListener('message', function (e) { if (e.source !== window.parent || !e.data) return; var m = e.data;
-    try { if (m.r3 === 'race' || m.r3 === 'drill') opts(m.set); if (m.r3 === 'race') load(m); if (m.r3 === 'replay') replay(m); } catch (x) { send({ r3: 'bad', key: m.key }); throw x; }
+    try { if (m.r3 === 'race' || m.r3 === 'drill') opts(m.set); if (m.r3 === 'race') load(m); if (m.r3 === 'replay') replay(m); } catch (x) { send({ r3: 'bad', key: m.key, e: String(x.message || x) }); throw x; }
     requestAnimationFrame(function () { requestAnimationFrame(function () { send({ r3: 'shown', key: m.key }); }); });   // 中身を描き終えた。親はここで準備の幕を外す
   });
-  addEventListener('load', function () { send({ r3: 'ready' }); });   // drill.js まで読み終えてから知らせる
+  addEventListener('load', function () { send({ r3: 'ready', v: '12/27 16:04', q: '2011bacf' }); });   // drill.js まで読み終えてから知らせる
   return { put: put, send: send, stay: function () { return stay; } };
 })();
 
