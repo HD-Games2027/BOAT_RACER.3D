@@ -13,16 +13,16 @@ var CROWDV = (function () {
     var y = 2.2 * (r + 1), z = 75.9 + r * 5 + j * 1.5; pos.push(-X, y, z, X, y, z, X, y + H, z, -X, y + H, z); for (var k = 0; k < 4; k++) row.push(r * 3 + j); idx.push(n, n + 1, n + 2, n, n + 2, n + 3); n += 4;
   }
   var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('a', new THREE.BufferAttribute(new Float32Array(row), 1)); g.setIndex(idx);
-  var U = { uT: { value: 0 }, uDen: { value: 0 }, uUp: { value: 0 }, uL: { value: new THREE.Color(1, 1, 1) }, uFog: { value: FOG }, uSea: { value: SEA }, uFl: { value: 0 }, uX: { value: CRS.LINE_X } };
+  var U = { uT: { value: 0 }, uDen: { value: 0 }, uUp: { value: 0 }, uL: { value: new THREE.Color(1, 1, 1) }, uFog: { value: FOG }, uSea: { value: SEA }, uFl: { value: 0 }, uW: { value: 999 }, uX: { value: CRS.LINE_X } };
   var mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, extensions: { derivatives: true }, uniforms: U,
     vertexShader: 'attribute float a; varying vec3 v; varying float d; void main(){v=vec3(position.x,uv0(position.y),a);vec4 q=modelViewMatrix*vec4(position,1.0);d=-q.z;gl_Position=projectionMatrix*q;}'.replace('uv0(position.y)', 'mod(position.y+0.01,2.2)-0.01'),
     fragmentShader: [
-      'varying vec3 v; varying float d; uniform float uT,uDen,uUp,uFl,uX; uniform vec3 uL,uFog; uniform vec4 uSea;',
+      'varying vec3 v; varying float d; uniform float uT,uDen,uUp,uFl,uX,uW; uniform vec3 uL,uFog; uniform vec4 uSea;',
       'float h(vec2 p){p=fract(p*vec2(0.1031,0.1130));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*43.7);}',
       // 服の色：白・灰・紺・黒・ベージュが多く、赤・青・黄が少し
       'vec3 cloth(float k){return k<0.2?vec3(0.86,0.87,0.88):k<0.36?vec3(0.50,0.52,0.55):k<0.54?vec3(0.13,0.17,0.27):k<0.68?vec3(0.10,0.10,0.11):k<0.8?vec3(0.70,0.62,0.50):k<0.87?vec3(0.70,0.16,0.15):k<0.94?vec3(0.18,0.38,0.68):vec3(0.86,0.70,0.22);}',
-      'void main(){',
+      'void main(){if(abs(v.x)>uW)discard;',
       ' float rw=floor(v.z+0.5),W=0.62,x=v.x/W+fract(rw*0.37),id=floor(x),p=(fract(x)-0.5)*W,px=fwidth(x);',
       ' float g1=h(vec2(floor(x/7.0),rw)),den=clamp(uDen*(1.2-0.5*abs(v.x-uX)/215.0-0.012*rw)+(g1-0.5)*1.2*uDen*(1.0-uDen),0.0,0.96);',   // ゴールの線に近い所と下の段から埋まる。組ごとにむら
       ' float k=h(vec2(id,rw*1.7+3.0)),on=step(k,den);if(on<0.5&&px<0.45)discard;',   // 空いた席は早く抜ける
@@ -45,11 +45,17 @@ var CROWDV = (function () {
   var mesh = new THREE.Mesh(g, mat), up = 0; mesh.frustumCulled = false; mesh.renderOrder = 1; SHORE_G.add(mesh);
   var A = new THREE.Color(), B = new THREE.Color(), o = { up: 0, flash: 0 };   // o＝ウイニングランなどが入れる：立ち上がって手を振る割合・カメラの光
   function frame(dt, t) {
-    var q = rate(world.opt.crowd); U.uDen.value = q; mesh.visible = q > 0.005; if (!mesh.visible) return;
+    var q = rate(world.opt.crowd); U.uDen.value = q; mesh.visible = q > 0.005; if (deck) deck.visible = mesh.visible; if (!mesh.visible) return;
     up += (o.up - up) * Math.min(1, dt * 2); U.uUp.value = up; U.uFl.value = o.flash; U.uT.value = t % 1000;
     // 明るさ：屋根の下なので空の明るさが主。低い日が水面側から差すときは日の色が乗る。夜はスタンドの照明
     A.copy(skyLight.color).add(B.copy(skyLight.groundColor)).multiplyScalar(0.62 * skyLight.intensity);
     if (SUN.y > 0) A.add(B.copy(sun.color).multiplyScalar(sun.intensity * 0.7 * Math.max(0, -(SUN.x * STP.w + SUN.z * STP.z)))); U.uL.value.copy(A).addScalar(0.34 * NT.y * (1 - NT.x) / 0.56);
   }
-  return { K: K, rate: rate, frame: frame, o: o };
+  // 席の数を場の形に合わせる（scenery.js）。q＝{ n 下からの段の数, w 左右の端 [m], up 2階席の [高さ, 奥行] のずれ }。null なら6段・左右209m
+  var deck = null;
+  function seat(q) {
+    var n = q ? q.n : 6; g.setDrawRange((6 - n) * 18, n * 18); U.uW.value = q ? q.w : 999; if (deck) { SHORE_G.remove(deck); deck = null; }
+    if (q && q.up) { deck = new THREE.Mesh(g, mat); deck.position.set(0, q.up[0], q.up[1]); deck.frustumCulled = false; deck.renderOrder = 1; SHORE_G.add(deck); }
+  }
+  return { K: K, rate: rate, frame: frame, seat: seat, o: o };
 })();

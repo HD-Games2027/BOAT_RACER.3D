@@ -28,7 +28,7 @@ const VN = (() => {
   const hm = h => { const m = Math.round(h * 60); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
   const tag = v => { const p = get(v); return p ? p.name + (p.night ? '（ナイター）' : '') : ''; };
   // 1つのレースの場の条件：at＝{ v 場番号, month 月, rno レース番号 }。養成所など場のないレースは null
-  const race = at => { const p = at && get(at.v); if (!p) return null; const h = clock(at.v, at.month, at.rno); return { name: p.name, time: hm(h), venue: p.shape, flow: p.flow || 0, sun: { head: (p.face + 90) % 360, day: Math.round((at.month - 0.5) * 30.4), hour: h } }; };
+  const race = at => { const p = at && get(at.v); if (!p) return null; const h = clock(at.v, at.month, at.rno); return { name: p.name, time: hm(h), venue: p.shape, flow: p.flow || 0, look: at.v, sun: { head: (p.face + 90) % 360, day: Math.round((at.month - 0.5) * 30.4), hour: h } }; };
   return { LIST, get, of, of0, clock, hm, tag, race };
 })();
 if (typeof module !== 'undefined') module.exports = VN;
