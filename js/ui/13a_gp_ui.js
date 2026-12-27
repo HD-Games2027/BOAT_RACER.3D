@@ -74,7 +74,7 @@
         else rows.push(`<div class="pr gp">${lab}<div class="seg">${SEG.map(t => { const off = t === 'water' && !e.canWater; const lk = meet.msF && msk(r) && msk(r) !== t; return `<button class="${e.kind === t ? 'on' : ''} ${msk(r) === t ? 'msr' : ''}" ${off ? 'disabled title="体力が足りない（水面は5使う）"' : lk ? 'disabled title="今月は師匠の方針に固定"' : `data-seg="${k}:${t}"`}>${KS[t]}</button>`; }).join('')}</div></div>`);
       }
       return `<div class="plan"><div class="ph"><b>${d}日目の予定</b><small>レースとレースの間に訓練する（出場の直前・直後の間は準備・片付け：スタミナ上限の5%回復）。1つの間で1回効く：水面に出る＝ターンの訓練（体力を使う）／休養＝体力の回復／モーター調整＝整備する（素性に沿って上向く。良いモーターは崩れることもある。次の節にも残る）／ペラ調整＝選んだ方向（出足・伸び・回り足）へ寄せる（下の「ペラを叩く方向」）</small></div>
-        ${MA ? `<div class="msbox"><div class="msh">師匠 ${esc(E.msR(C).name)}の方針（${MA.sum}${MA.pdir ? `・ペラは${E.PR_L[MA.pdir]}へ` : ''}）</div><p>「${esc(MA.text)}」</p><small>「師」の付いた行動が方針。方針どおりの間は伸びやすい。${MA.tgt ? `出場の前は体力${MA.tgt}以上に戻す（レース1回でおよそ30使う）` : ''}${meet.msF ? '　<b style="color:#c92a2a">今月は強制（方針のとおりになる）</b>' : ''}</small></div>` : ''}
+        ${MA ? `<div class="msbox"><div class="msh">${meet.ids.includes(E.msR(C).id) ? '' : '出発前に聞いた、'}師匠 ${esc(E.msR(C).name)}の方針（${MA.sum}${MA.pdir ? `・ペラは${E.PR_L[MA.pdir]}へ` : ''}）</div><p>「${esc(MA.text)}」</p><small>「師」の付いた行動が方針。方針どおりの間は伸びやすい。${MA.tgt ? `出場の前は体力${MA.tgt}以上に戻す（レース1回でおよそ30使う）` : ''}${meet.msF ? '　<b style="color:#c92a2a">今月は強制（方針のとおりになる）</b>' : ''}</small></div>` : ''}
         ${prBox()}
         ${rows.join('')}
         <div class="pall pall-day"><div class="plh">まとめて設定<small>この日の訓練の間を全部同じにする</small></div><div class="plb">${meet.msF ? '' : SEG.map(t => `<button class="btn" data-all="${d}:${t}">${KS[t]}</button>`).join('')}${MA ? `<button class="btn" data-msall="${d}" style="color:#5f3dc4;font-weight:900">師匠の方針</button>` : ''}</div></div></div>`;
@@ -135,7 +135,7 @@
     const msA = E.msRaceAdv(C, meet, race);   // 師匠のアドバイス（1マークの戦法）
     R = KY.createRace(lineup, raceCond(meet.conds[race.day - 1]), lastTilt);
     const scName = race.sect === 'ser' ? meet.serName : meet.name, scKind = race.sect === 'gp' && race.kind === '優勝戦' ? 'グランプリ優勝戦' : race.sect === 'ser' && race.kind === '優勝戦' ? 'シリーズ優勝戦' : race.kind;
-    SC = { mod: CR, raceId: race.id, kind: race.kind, sect: race.sect, meet: scName, grade: meet.grade, grad: !!meet.grad, msAdv: msA ? { ...msA, name: E.msR(C).name } : null, at: meet.venue == null ? null : { v: meet.venue, month: C.month, rno: race.rno }, label: `${meet.venue == null ? '' : VN.get(meet.venue).name + '　'}${scName.replace(/^(SG|G1|G2|G3|一般) /, '')} ${race.day}日目 ${race.rno}R ${scKind}` };
+    SC = { mod: CR, raceId: race.id, kind: race.kind, sect: race.sect, meet: scName, grade: meet.grade, rno: race.rno, grad: !!meet.grad, msAdv: msA ? { ...msA, name: E.msR(C).name, here: meet.ids.includes(E.msR(C).id) } : null, at: meet.venue == null ? null : { v: meet.venue, month: C.month, rno: race.rno }, label: `${meet.venue == null ? '' : VN.get(meet.venue).name + '　'}${scName.replace(/^(SG|G1|G2|G3|一般) /, '')} ${race.day}日目 ${race.rno}R ${scKind}` };
     E.rtPre(C, race, meet); save(); SC.talk = raceTalk(race, 'pre');
     buildCard(); show('#scr-card');
   }

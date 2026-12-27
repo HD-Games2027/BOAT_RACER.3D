@@ -6,6 +6,7 @@ var headV = new THREE.Vector3(), velP = new THREE.Vector3();
 function frame(now) {
   var dt = Math.min(0.1, (now - last) / 1000); last = now;
   if (RLOGV.isOpen()) { requestAnimationFrame(frame); return; } // レースログを開いている間は走りも描画も止める（シミュレーションに力を回す）
+  if (RPV.on()) { RPV.frame(dt); requestAnimationFrame(frame); return; }     // 俯瞰リプレイの間も同じ
   // 入力
   stickRelax(dt);
   var th, r;
@@ -14,13 +15,13 @@ function frame(now) {
   // 計算：世界を 1/120 秒ずつ進める（world.js）
   var n = 0; world.inp.th = th; world.inp.thr = inThr; world.inp.on = IN.active || STK.wait > 0 || !!(kbTh || kbR); acc += dt;
   var cap = !!world.me.S.cap, ff = cap && race && !race.over ? 3 : 0, tf = performance.now() + 8;   // 自分が転覆したら、残りは早送り（1コマ 8ms まで）
-  acc += dt * ff; while (acc >= WLD.H) { WLD.step(world, WLD.H); if (race) RACE.tick(race); acc -= WLD.H; n++; if (ff && performance.now() > tf) acc = Math.min(acc, WLD.H * 0.9); }
+  acc += dt * ff; if (VICT.on()) { acc = 0; VICT.step(dt); } while (acc >= WLD.H) { WLD.step(world, WLD.H); if (race) RACE.tick(race); acc -= WLD.H; n++; if (ff && performance.now() > tf) acc = Math.min(acc, WLD.H * 0.9); }
   // ここから下は描くだけ（world は読むだけ）
-  var me = world.me, S = me.S, R = world.rivals, EV = world.ev, autoOn = me.auto || me.wd != null || !!me.tp, APS = me.A, simT = world.t;
+  var me = world.me, S = me.S, vic = VICT.on(), R = vic ? [] : world.rivals, EV = world.ev, autoOn = me.auto || me.wd != null || !!me.tp, APS = me.A, simT = world.t;
   var sgW = autoOn && !!world.sg && !!me.sg && !me.sg.over && !PIT.on(me);   // 94回目：自動運転でラインを越えるまで。自動運転の出力（全開）ではなく、実際に効いている操作を映す
   if (autoOn && n) { th = sgW ? AP.deltaToStick(PH, me.inD) : me.out.th; inThr = sgW ? me.inT : me.out.r; } else if (me.hz != null) { th = 0; inThr = me.inT; }
   lastStick = th;
-  recT += dt; if (recT >= REC_DT) { recT -= REC_DT; recRow(simT - world.t0); }
+  if (!vic) recT += dt; if (recT >= REC_DT) { recT -= REC_DT; recRow(simT - world.t0); }
   trailT += dt; if (trailT > 0.25) { trailT = 0; trail.push([S.x, S.z]); if (trail.length > 600) trail.shift(); }
   waterMat.uniforms.uT.value = now / 1000; barrierDraw(dt); crestMat.uniforms.uT.value = foamMat.uniforms.uT.value = now / 1000;
   // 艇の姿勢
@@ -50,10 +51,10 @@ function frame(now) {
   headV.applyMatrix4(boat.matrixWorld);
   camera.position.copy(headV);
   SHL.z = -0.26 - lean * 0.6; SHR.z = 0.26 - lean * 0.6;
-  camera.rotation.set(-0.09 + AT.hp + wf.p * 0.7, S.psi - Math.PI / 2 + look * 135 * D, (AT.hr) * (1 - Math.abs(look) * 0.6));
+  camera.rotation.set(-0.09 + VICT.pitch() + AT.hp + wf.p * 0.7, S.psi - Math.PI / 2 + look * 135 * D, (AT.hr) * (1 - Math.abs(look) * 0.6));
   if (window.__ext) { var e = window.__ext; _a.set(e[0], e[1], e[2]); _a.applyMatrix4(boat.matrixWorld); camera.position.copy(_a); _b.set(0, 0.3, 0).applyMatrix4(boat.matrixWorld); camera.lookAt(_b); } // 確認用：外から見る
   venueDraw(); goalLine();
-  SUNV.frame(dt, R); RAINV.frame(dt, S, look * 135 * D, TOPUI.on());
+  SUNV.frame(dt, R); CROWDV.frame(dt, now / 1000); RAINV.frame(dt, S, look * 135 * D, TOPUI.on());
   if (TOPUI.on()) TOPUI.draw(dt); else renderer.render(scene, camera);
   // 実際に進んでいる方向の印
   var vm = document.getElementById('velMark');
@@ -98,7 +99,7 @@ function frame(now) {
   else evTag.hidden = true;
   evTag.classList.toggle('big', evBig); apTag.classList.toggle('big', autoOn && !!S.cap);
   MODE.draw(); SKLUI.hud(); TECUI.draw(); var tcT = TECUI.text();
-  wakeGlow(S, dt); nearDraw(dt); turnGuide(dt);
+  if (!vic) { wakeGlow(S, dt); nearDraw(dt); turnGuide(dt); }
   thBar.style.height = (inThr * 100) + '%';
   // スティックのつまみ
   var kr = IN.active ? IN.r : 0, kth = IN.active ? IN.th : (IN.hold ? IN.th : 0);
@@ -113,7 +114,7 @@ function frame(now) {
   else if (!autoOn) apTag.hidden = true;
   var R0 = 106, kx = 120 + Math.sin(kth * D) * R0 * Math.max(kr, 0), ky = 120 - Math.cos(kth * D) * R0 * Math.max(kr, 0);
   knob.style.left = (kx / 240 * 100) + '%'; knob.style.top = (ky / 134 * 100) + '%';
-  MSND.frame(world, look * 135 * D, race && race.over);
+  MSND.frame(world, look * 135 * D, race && race.over && !vic);
   drawMini();
   autoQ(dt);
   requestAnimationFrame(frame);

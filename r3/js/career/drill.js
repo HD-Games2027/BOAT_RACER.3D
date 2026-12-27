@@ -80,7 +80,7 @@ var DRL = (function () {
   function ready(fr, n, st) {
     var ab = cfg.cls.slice(), j = ++job, rv; ab.splice(fr - 1, 0, cfg.me); rv = ab.filter(function (a, i) { return i !== fr - 1; });
     var tac = function (a, i) { return LUP.tacOf(a.ftac, i + 1); }, sts = ab.map(tac); tick = null; used = demoOn = false; setAuto(false);
-    var o = { n: n, start: st, pit: st, fight: false, entry: null, cmin: null, wake: true, hit: true, cap: 90, seed: 1 + Math.floor(Math.random() * 1e6), env: ENV.cond(0, 'calm', 0), mot: ab.map(function () { return null; }), ab: ab, tune: ab.map(function () { return { tilt: TUN.K.BASE, prop: 'bal' }; }),
+    var o = { n: n, start: st, pit: st, fight: false, entry: null, cmin: null, wake: true, hit: true, cap: 90, seed: 1 + Math.floor(Math.random() * 1e6), crowd: 0, env: ENV.cond(0, 'calm', 0), mot: ab.map(function () { return null; }), ab: ab, tune: ab.map(function () { return { tilt: TUN.K.BASE, prop: 'bal' }; }),
       meFr: fr, meSt: sts[fr - 1], mePr: 0.5, st: sts.filter(function (x, i) { return i !== fr - 1; }), pr: rv.map(function (a) { return (a.style == null ? 50 : a.style) / 100; }) };
     R3L.put({ opt: o, nos: [1, 2, 3, 4, 5, 6] }); return { o: o, on: function () { return j === job; } };
   }
@@ -121,7 +121,7 @@ var DRL = (function () {
     { s: '#stClock', t: '大時計の薄い針', clk: -17, h: '針が<b>薄い</b>間は、<b>まだ1周前</b>だ。このとき針が5を指していても、残りは5秒ではなく、<b>17秒</b>。針が真上を一度通って<b>濃くなったら、最後の1周</b>が始まる。' },
     { s: '#stClock', t: '大時計の黄色', h: '0秒から1秒の間だ。<b>針が黄色の中にある間に、艇の先がスタートラインを越える。</b>' },
     { s: '#stClock', t: 'フライングと出遅れ', h: '針が真上より前に越えたら<b>フライング（F）</b>、黄色を過ぎたら<b>出遅れ（L）</b>。どちらも、その場で競走から外れる。' },
-    { s: '#stHint', t: '起こしの目安', h: '<b>君のスタート能力で読んだ、起こしの時間</b>だ。いまの位置からなら、0秒の何秒前に起こせばいいかを示す。<b>起こす＝レバーを握って加速を始めること。</b>' },
+    { s: '#stHint', t: '起こしの目安', h: '<b>君のスタート能力で読んだ、起こしの時間</b>だ。いまの位置からなら、0秒の何秒前に起こせばいいかを示す。起こす時刻の' + STUI.K.AHEAD + '秒前になると出る。<b>起こす＝レバーを握って加速を始めること。</b>' },
     { s: '#stHint', t: '目安の使い方', h: '針では、5の数字から大きい目盛りを数えると読みやすい。能力が上がるほど、読みは0秒に近い、きわどいスタートになる。この目安は、<b>一気にいっぱいまで握ったとき</b>の時間だ。ゆっくり握れば、その分だけ遅く着く。最後は針と線を見て合わせろ。' }
   ];
   function look() {
@@ -209,7 +209,7 @@ var DRL = (function () {
     { fr: 1, n: 0, t: 'スロー（1コース・1艇）', h: 'ラインの近くで待ち、約90m手前から起こす。助走は短いが、合わせやすい。' },
     { fr: 5, n: 0, t: 'ダッシュ（5コース・1艇）', h: '約200m手前から起こす。長く助走するので、ラインを越えるときの速度が乗る。そのぶん、起こしはずっと早い。' },
     { fr: 3, n: 5, t: '6艇で（3コース）', h: '同期と並んでスタートする。隣につられるな。合わせる相手は大時計だけだ。' },
-    { fr: 6, n: 5, t: '6艇で（6コース・大外）', h: 'いちばん外からのダッシュだ。内の艇が先に動いて見えても、自分の時計で起こせ。' }
+    { fr: 6, n: 5, t: '6艇で（6コース・大外）', h: 'いちばん外からのダッシュだ。内の艇が先に動いて見えても、自分の時計で起こせ。<b>向かい風が強い日</b>は助走に時間がかかり、目安が12秒前より早くなることがある。そのときだけは、針が濃くなる少し前に起こせ。' }
   ];
   function start() {
     var i = 0, res = { n: 0, ok: 0, best: null, h: H };

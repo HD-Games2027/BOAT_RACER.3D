@@ -164,5 +164,5 @@
     document.body.appendChild(el);
     el.querySelector('#rvOk').onclick = () => { A.seen = true; save(); el.remove(); };
   }
-  // 師匠 → 好感度（交際・プロポーズ）→ ライバルの意思表明 の順に1つずつ
-  function modalNext() { if (!msShow() && !loveShow()) rvAlertShow(); }
+  // 帰ったあとの電話 → 師匠 → 好感度（交際・プロポーズ）→ ライバルの意思表明 の順に1つずつ
+  function modalNext() { if (!telShow() && !msShow() && !loveShow()) rvAlertShow(); }

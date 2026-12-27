@@ -251,6 +251,35 @@ body.stg #stTag{top:calc(176px + min(64vw,31vh,340px) + env(safe-area-inset-top)
 /* 122回目：雨。ヘルメットの雨粒は、景色と操作の表示の間に重ねる */
 #rainCv{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}#rainCv[hidden]{display:none}
 #envPick .r{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-weight:700;font-size:14px}#envPick .r{white-space:nowrap}#envPick .r select{flex:1;min-width:0;min-height:44px;margin:0;font-size:16px;border-radius:8px}
+/* 128回目：横画面の出走前の欄と「飛ばす」の帯。左上の順位と、右上のコース図・ボタンの間に収める（--mw は統合版のコース図の幅） */
+@media (orientation:landscape) and (max-height:500px){
+:root{--gl:112px;--gr:calc(var(--mw,262px) + 57px)}
+#pitBar{left:var(--gl);right:var(--gr);width:fit-content;max-width:360px;margin:0 auto;transform:none;box-sizing:border-box;gap:10px;padding:4px 4px 4px 12px}
+#pitBar>div{min-width:0}#pitBar b{font-size:14px;line-height:1.25;white-space:normal;word-break:keep-all}#pitBar small{display:block;font-size:11px;line-height:1.4}
+#pitBar button{flex:none;min-width:64px;min-height:44px;padding:0 12px}
+#stGo:not([hidden]){left:8px;transform:none;width:min(470px,calc(100vw - var(--gr) - 8px));grid-template-columns:1fr minmax(222px,1.05fr)}
+/* 統合版：機力や風の欄がないので、題名・2つのボタン・説明の順に並べる */
+#stGo:has(#r3Info):not([hidden]){left:var(--gl);right:var(--gr);width:auto;max-width:400px;margin:0 auto;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:10px 12px}
+#stGo:has(#r3Info) #r3Info{flex:0 0 100%;margin:0;word-break:keep-all;overflow-wrap:anywhere;font-size:13px;line-height:1.35;text-wrap:balance}
+#stGo:has(#r3Info)>button:not(#envLine){min-height:48px;margin:0;padding:4px;line-height:1.25;width:auto;flex:1.25 1 0}#stGo:has(#r3Info) #stSkip{flex-grow:1;font-size:13px;text-wrap:balance}
+}
+@media (orientation:landscape) and (max-height:500px) and (pointer:coarse){#note{display:none}}   /* キーボードの説明は、スマホでは帯の後ろからはみ出すだけ */
+/* 131回目：ウイニングラン（victory.js）。見た目は2D版の #vicUI と同じ。走っている間は、操作と数字の表示をしまう */
+body.vic>*:not(#cv):not(#rainCv):not(#vicUI){display:none!important}
+#vicUI{position:fixed;inset:0;z-index:20;pointer-events:none;animation:vicCut .7s ease-out}#vicUI canvas{position:absolute;inset:0;width:100%;height:100%}
+#vicUI .vtag{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 28px);transform:translateX(-50%);background:rgba(8,36,48,.9);border:2px solid #ffd23f;color:#ffd23f;font-weight:900;font-size:14px;letter-spacing:.1em;padding:4px 14px;border-radius:999px;white-space:nowrap}
+#vicUI .vskip{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:calc(env(safe-area-inset-bottom) + 16px);pointer-events:auto;background:rgba(8,36,48,.9);color:#fff;border:1px solid #5b7f8e;border-radius:99px;min-height:44px;padding:10px 18px;font:700 14px sans-serif}
+#vicUI .ban{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 9vh);transform:translateX(-50%);box-sizing:border-box;width:min(460px,calc(100% - 32px));text-align:center;pointer-events:auto;color:#fff;background:linear-gradient(180deg,rgba(8,36,48,.8),rgba(6,24,32,.88));border:2px solid #ffd23f;border-radius:24px;padding:14px 16px 16px;box-shadow:0 0 40px rgba(255,210,63,.35);animation:vicIn .8s cubic-bezier(.2,1.5,.4,1) both}
+#vicUI .rib{display:inline-block;font-weight:900;font-size:13px;letter-spacing:.2em;padding:2px 12px;border-radius:99px;margin-bottom:4px;color:#fff;background:#3d6576}#vicUI .mt{font-weight:900;font-size:14px;color:#a9c3cd;letter-spacing:.08em}
+#vicUI .g{font-size:clamp(64px,20vmin,112px);font-weight:900;line-height:1.1;color:#ffd23f;text-shadow:0 3px 0 #8a5a00,0 0 24px rgba(255,210,63,.6);letter-spacing:.06em}
+#vicUI .nm{font-weight:900;font-size:18px;margin-top:2px}#vicUI .nm i{display:inline-block;min-width:24px;margin-right:8px;border-radius:4px;font-style:normal;line-height:24px}#vicUI .km{font-size:13px;color:#a9c3cd;margin-top:2px}
+#vicUI .ban button{margin-top:12px;min-height:48px;padding:10px 26px;border:0;border-radius:12px;background:#ffd84a;color:#111;font:800 17px sans-serif}
+#vicUI .vg1 .rib{background:#2a9d5c}#vicUI .vg2 .rib{background:#2f6fdf}#vicUI .vg2{border-color:#5aa0ff}#vicUI .vg3 .rib{background:#c8202f}#vicUI .vg3{border-color:#e2b84a;box-shadow:0 0 50px rgba(255,180,60,.45)}
+#vicUI .vg4{border:4px double #e2b84a;background:linear-gradient(180deg,rgba(26,18,4,.82),rgba(8,8,10,.9));box-shadow:0 0 70px rgba(255,200,80,.55)}#vicUI .vg4 .rib{background:linear-gradient(135deg,#8a6a14,#ffd86b 45%,#b8860b);color:#1a1205;font-size:15px}
+#vicUI .vg4 .g{background:linear-gradient(180deg,#fff6c8,#ffd23f 45%,#b8860b);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 3px 0 #5a3d00) drop-shadow(0 0 18px rgba(255,210,63,.7))}
+@keyframes vicIn{from{opacity:0;transform:translateX(-50%) scale(.4)}to{opacity:1;transform:translateX(-50%) scale(1)}}@keyframes vicCut{from{background:#000}to{background:transparent}}
+@media (orientation:landscape) and (max-height:500px){#vicUI .ban{left:16px;top:50%;transform:translateY(-50%);width:min(340px,44%);padding:10px 14px 12px;animation:none}#vicUI .g{font-size:min(20vh,76px)}}
+#resRep,#vicTry{margin-top:8px}   /* 132回目：結果の画面に足したボタンのすき間 */
 </style>
 <style>
 /* 真上から見た画：上に重ねる情報（2D版の theme.css の見た目：すりガラス・角丸）。クラス名は tv- で始め、3D版の画面とぶつからないようにする */
@@ -269,6 +298,26 @@ body.topv #looks > button, body.topv #note, body.topv #mini, body.topv #velMark,
 body.topv #mapWrap { top: calc(64px + env(safe-area-inset-top)); }
 #topBtn { background: rgba(10,24,32,.78); color: #fff; border: 1px solid rgba(255,255,255,.35); border-radius: 8px; font: inherit; font-size: 13px; padding: 8px 12px; }
 @media (orientation: landscape) and (max-height: 500px) { body.topv #mapWrap { top: calc(90px + env(safe-area-inset-top)); } }
+</style>
+<style>
+/* 俯瞰リプレイの画面（replay.js） */
+#rpBox{position:fixed;inset:0;z-index:20;background:#05344a;touch-action:manipulation;--g:rgba(9,22,32,.78)}
+#rpCv,#rpHud{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#rpBox button{min-height:44px;border:1px solid rgba(255,255,255,.3);border-radius:10px;background:var(--g);color:#fff;font:700 15px/1.2 inherit;font-family:inherit;padding:4px 10px;touch-action:manipulation}
+#rpBox button.on{outline:3px solid #ffd84a;outline-offset:-1px}
+.rp-tl{position:absolute;left:max(10px,env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));background:var(--g);border-radius:10px;padding:6px 10px;pointer-events:none;font-variant-numeric:tabular-nums}
+#rpAt{display:block;font-size:17px}#rpClk{font-size:13px;opacity:.9}
+#rpOrd{display:flex;align-items:center;gap:3px;margin-top:4px}#rpOrd:empty{display:none}#rpOrd i{font:800 13px/20px sans-serif;width:20px;text-align:center;border-radius:4px}#rpOrd small{font-size:11px;color:#ff9a8d}
+#rpHud .tv-r{flex-direction:row!important;width:auto!important}#rpHud .tv-mini{width:min(130px,calc(100vw - 236px))!important;flex:none!important}
+#rpX{position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(68px + env(safe-area-inset-top))}
+.rp-bt{position:absolute;left:0;right:0;bottom:0;display:grid;gap:8px;padding:8px max(10px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:linear-gradient(transparent,rgba(4,16,24,.8) 30%)}
+.rp-bt>*{min-width:0}
+#rpTx{margin:0;background:rgba(255,253,240,.96);color:#1b2a33;border-left:5px solid #5f3dc4;border-radius:10px;padding:9px 12px;font-size:14px;line-height:1.55;font-weight:600}
+.rp-sc{position:relative;display:flex;gap:6px;overflow-x:auto;touch-action:pan-x;scrollbar-width:none}.rp-sc::-webkit-scrollbar{display:none}.rp-sc button{flex:none;font-size:14px!important}.rp-sc .adv{background:#5f3dc4!important}
+.rp-sk{display:grid;grid-template-columns:52px 1fr 60px;gap:10px;align-items:center}#rpBar{width:100%;height:32px;margin:0;accent-color:#ffd84a;touch-action:none}
+.rp-fo{display:grid;grid-template-columns:1.5fr repeat(6,1fr);gap:6px}.rp-fo button{padding:0!important;font-size:17px!important}.rp-fo button:first-child{font-size:14px!important}.rp-fo .me::after{content:"あなた";display:block;font-size:9px;font-weight:700}
+@media (min-width:700px){#rpHud .tv-mini{width:200px!important}#rpX{top:calc(94px + env(safe-area-inset-top))}.rp-bt{max-width:760px;margin:auto}}
+@media (orientation:landscape) and (max-height:500px){.rp-bt{max-width:none;grid-template-columns:1fr 1fr;gap:6px 14px}#rpTx{grid-column:1/-1}.rp-sk{grid-column:1/-1;grid-row:3}}
 </style>
 </head>
 <body>
@@ -417,9 +466,11 @@ body.topv #mapWrap { top: calc(64px + env(safe-area-inset-top)); }
 <div id="stRow" hidden></div>
 <div id="stGo" class="pan" hidden><button>ピット離れ</button><button id="stSkip">待機位置から始める</button>点線に沿って、ブイと2マークを左に回ってコースへ。スティックに触れている間は手動、放すと自動で進みます。コースに入ったら、握った瞬間が「起こし」。<button id="envLine" type="button" aria-expanded="false"><span id="envTx"></span><small id="envOp">変える ▼</small></button><div id="envPick" hidden><div class="g" id="envDirs"><button type="button" data-d="draw">抽選</button><button type="button" data-d="calm">無風</button><button type="button" data-d="tail">追い風</button><button type="button" data-d="head">向かい風</button><button type="button" data-d="left">左横風</button><button type="button" data-d="right">右横風</button></div><div class="w" id="envWs"><button type="button" data-s="-1" aria-label="風を弱く">−</button><b id="envWsV"></b><button type="button" data-s="1" aria-label="風を強く">＋</button></div><label class="r">天気 <select id="envRain"></select></label><label class="r">日差し <select id="envSun"></select></label></div><div id="enBox"></div><div id="tnBox"></div><div id="motTb" class="mot"></div></div>
 <div id="pitBar" class="pan" hidden><div><b id="pitMsg"></b><small id="pitSub"></small></div><button id="pitSkip">飛ばす</button></div>
+<div id="rpBox" hidden></div>
 <div id="res" class="pan" hidden>
   <div class="hd"><h3>レース結果</h3><button id="resClose">閉じる</button></div><div id="resRows"></div><p id="resLaps"></p>
   <div class="br"><button id="resAgain" class="pri">もう一度</button><button id="resLog">レースログ</button></div>
+  <div class="br"><button id="resRep" hidden>俯瞰でリプレイ</button></div>
   <div class="br"><button id="resCopy">航跡の要点をコピー</button><button id="resSave">航跡をファイル保存</button></div><p id="resMsg"></p><textarea id="resBox" hidden readonly></textarea>
 </div>
 <div id="rlog" hidden>
@@ -442,7 +493,7 @@ window.R3LD = 1;
   addEventListener('load', function () { late = true; });
   function next() {
     if (i === L.length) { if (late) dispatchEvent(new Event('load')); return; }   // 取り直しで遅れたときは、読み終わりの合図をもう一度出す
-    var s = document.createElement('script'); s.src = L[i][0] + '?v=cb261487' + (n ? '-' + n : ''); s.onerror = again;
+    var s = document.createElement('script'); s.src = L[i][0] + '?v=836d164b' + (n ? '-' + n : ''); s.onerror = again;
     s.onload = function () { if (!window[L[i][1]]) return again(); i++; n = 0; next(); }; document.body.appendChild(s);
   }
   function again() {

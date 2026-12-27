@@ -3,7 +3,7 @@
 // 41回目：起動したら必ずレース。横一列の練習は使わない（73回目に画面と入口を消した。同時スタートそのものは world.js の opt.start＝false に残してあり、node での測定に使う）
 var race = null; // レースの数え方（RACE.make の入れもの）。リセットのたびに作り直す
 var MODE = (function () {
-  var el = function (id) { return document.getElementById(id); }, st = { raceN: 5 }, shownAt = null;
+  var el = function (id) { return document.getElementById(id); }, st = { raceN: 5 }, shownAt = null, rec = null;   // rec：リプレイの記録（replay_rec.js）
   try { var j = JSON.parse(localStorage.getItem('fpvMode') || 'null'); if (j) { if (j.raceN >= 0 && j.raceN <= RV_MAX) st.raceN = j.raceN | 0; } } catch (e) {}
   function save() { UTL.save('fpvMode', st); }
   // レースログに1回だけ残す（全艇が終わったとき。自分がゴールした後にやり直したときは、その時点の順位で）
@@ -12,7 +12,8 @@ var MODE = (function () {
   function arm() {
     log(); el('res').hidden = el('resOpen').hidden = true; el('resMsg').textContent = ''; el('resBox').hidden = true; shownAt = null; world.onHit = world.onMark = world.onWall = world.onFoul = null;
     race = RACE.make(world); STUI.arm();
-    race.onOver = function () { recKeep(); log(); };
+    rec = RPR.watch(race); race.onTick = rec.tick; el('resRep').hidden = true;
+    race.onOver = function () { recKeep(); log(); el('resRep').hidden = !rec.data(); };
     el('hPos').hidden = false;
   }
   // 「並走」タブで艇数を変えたとき
@@ -48,6 +49,7 @@ var MODE = (function () {
   el('resCopy').addEventListener('click', function () { lastRace(copyBrief, el('resMsg'), el('resBox')); });
   el('resSave').addEventListener('click', function () { lastRace(saveTrack, el('resMsg'), el('resBox')); });
   el('resAgain').addEventListener('click', function () { reset(); });
+  el('resRep').addEventListener('click', function () { var D = rec && rec.data(); if (D) RPV.open(D); });
   el('resLog').addEventListener('click', function () { RLOGV.open(); });
-  return { arm: arm, setN: setN, draw: draw, boot: function () { world.opt.start = world.opt.pit = world.opt.fight = true; WLD.setN(world, st.raceN); } };
+  return { arm: arm, replay: function () { return rec && rec.data(); }, setN: setN, draw: draw, boot: function () { world.opt.start = world.opt.pit = world.opt.fight = true; WLD.setN(world, st.raceN); } };
 })();

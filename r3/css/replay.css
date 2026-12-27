@@ -1,0 +1,18 @@
+/* 俯瞰リプレイの画面（replay.js） */
+#rpBox{position:fixed;inset:0;z-index:20;background:#05344a;touch-action:manipulation;--g:rgba(9,22,32,.78)}
+#rpCv,#rpHud{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#rpBox button{min-height:44px;border:1px solid rgba(255,255,255,.3);border-radius:10px;background:var(--g);color:#fff;font:700 15px/1.2 inherit;font-family:inherit;padding:4px 10px;touch-action:manipulation}
+#rpBox button.on{outline:3px solid #ffd84a;outline-offset:-1px}
+.rp-tl{position:absolute;left:max(10px,env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));background:var(--g);border-radius:10px;padding:6px 10px;pointer-events:none;font-variant-numeric:tabular-nums}
+#rpAt{display:block;font-size:17px}#rpClk{font-size:13px;opacity:.9}
+#rpOrd{display:flex;align-items:center;gap:3px;margin-top:4px}#rpOrd:empty{display:none}#rpOrd i{font:800 13px/20px sans-serif;width:20px;text-align:center;border-radius:4px}#rpOrd small{font-size:11px;color:#ff9a8d}
+#rpHud .tv-r{flex-direction:row!important;width:auto!important}#rpHud .tv-mini{width:min(130px,calc(100vw - 236px))!important;flex:none!important}
+#rpX{position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(68px + env(safe-area-inset-top))}
+.rp-bt{position:absolute;left:0;right:0;bottom:0;display:grid;gap:8px;padding:8px max(10px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:linear-gradient(transparent,rgba(4,16,24,.8) 30%)}
+.rp-bt>*{min-width:0}
+#rpTx{margin:0;background:rgba(255,253,240,.96);color:#1b2a33;border-left:5px solid #5f3dc4;border-radius:10px;padding:9px 12px;font-size:14px;line-height:1.55;font-weight:600}
+.rp-sc{position:relative;display:flex;gap:6px;overflow-x:auto;touch-action:pan-x;scrollbar-width:none}.rp-sc::-webkit-scrollbar{display:none}.rp-sc button{flex:none;font-size:14px!important}.rp-sc .adv{background:#5f3dc4!important}
+.rp-sk{display:grid;grid-template-columns:52px 1fr 60px;gap:10px;align-items:center}#rpBar{width:100%;height:32px;margin:0;accent-color:#ffd84a;touch-action:none}
+.rp-fo{display:grid;grid-template-columns:1.5fr repeat(6,1fr);gap:6px}.rp-fo button{padding:0!important;font-size:17px!important}.rp-fo button:first-child{font-size:14px!important}.rp-fo .me::after{content:"あなた";display:block;font-size:9px;font-weight:700}
+@media (min-width:700px){#rpHud .tv-mini{width:200px!important}#rpX{top:calc(94px + env(safe-area-inset-top))}.rp-bt{max-width:760px;margin:auto}}
+@media (orientation:landscape) and (max-height:500px){.rp-bt{max-width:none;grid-template-columns:1fr 1fr;gap:6px 14px}#rpTx{grid-column:1/-1}.rp-sk{grid-column:1/-1;grid-row:3}}

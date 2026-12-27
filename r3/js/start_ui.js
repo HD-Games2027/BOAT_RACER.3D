@@ -2,6 +2,7 @@
 // ※ 計算は start.js（STG）と race.js。ここは表示とボタンだけ。mode.js から arm（やり直すたび）・draw（毎コマ）を呼ぶ
 var STUI = (function () {
   var el = function (id) { return document.getElementById(id); }, cv = el('stClock'), c = cv.getContext('2d'), N = cv.width, hint = null, key = '', tEnd = 0, lk = 0, cap0 = el('stickCap').textContent;
+  var K = { AHEAD: 10 };   // 起こしの目安は、起こす時刻のこの秒数前から出す [s]。針は1周12秒なので、12より短ければ、出たときには1周前の同じ目盛りを過ぎている
   var SHOW = 2.5; // STの並び・失格の札を出しておく時間（大時計の0秒から [s]。1Mの入口は約5秒）
   function show(id, on) { if (el(id).hidden === on) el(id).hidden = !on; }
   // k：0 ふだん、1 ラインまで直進、2 ピット離れ〜コースに入るまで（33回目l）
@@ -31,7 +32,7 @@ var STUI = (function () {
   function draw() {
     if (!race || !world.sg) return; var t = STG.clock(world), me = world.me, g = me.sg, S = me.S; lockUI(lkOf(me)); PITUI.draw(); if (t == null || PIT.on(me)) return;
     if (hint == null && (S.u < 2.2 || t > -STG.K.LEAD)) { hint = STG.tapAt(t, STG.togo(S), (me.ab ? SKL.stMean(me.ab.start) : STG.K.HINT) - STG.K.GRIP, S); el('stHint').innerHTML = 'この位置なら <b>' + (-hint).toFixed(1) + '<small>秒前</small></b> に起こす感じだな…'; }
-    var wait = g.oko == null && t < STG.K.LATE && !g.over; show('stClock', wait); show('stHint', wait && hint != null); if (wait) face(t);
+    var wait = g.oko == null && t < STG.K.LATE && !g.over; show('stClock', wait); show('stHint', wait && hint != null && t >= hint - K.AHEAD); if (wait) face(t);
     var x = STG.barX(world, me), early = x != null && x < STG.bowX(S), e = race.es[0], tag = '';
     startBar(x, early);
     if (me.pt && me.pt.late && t < me.pt.P.late + 2.5) tag = '間に合わないので、待機位置へ移しました';
@@ -48,5 +49,5 @@ var STUI = (function () {
   el('stGo').querySelector('button').addEventListener('click', function () { show('stGo', false); WLD.begin(world); });
   el('stSkip').addEventListener('click', function () { show('stGo', false); WLD.skipPit(world); }); // 待機位置から
   addEventListener('keydown', function (e) { if (e.key === 'Enter' && !el('stGo').hidden && !RLOGV.isOpen()) { show('stGo', false); WLD.begin(world); } });
-  return { arm: arm, draw: draw };
+  return { K: K, arm: arm, draw: draw };
 })();

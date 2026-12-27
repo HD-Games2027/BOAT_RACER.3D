@@ -1,7 +1,8 @@
   // ---- 節目のイベント（2026-12-26 決定）：水神祭と優勝インタビュー。走り・成績には触れない ----
   //  水神祭：初1着・初優勝・G1初勝利・SG初優勝。同じ開催に出ているライバルの初1着・初優勝・SG初優勝も祝う
   //  インタビュー：重賞（G3以上）で優勝するたびに。答えは3つ、聞いていたライバルの好感度が1だけ動く（量は仮）
-  //  C.fest = { d: 済んだあなたの節目, q: これから見せる場面, log: 水神祭の記録, n: ことばの回し番 }。調べ終わったレースには race.fe
+  //  開催中の選手は、電話などの通信機器を持ち込めない（現実の決まり。2026-12-27 ）。祝うのは同じ開催にいる人だけで、いない人のことばは、開催が終わって帰ったあとの電話で届く
+  //  C.fest = { d: 済んだあなたの節目, q: これから見せる場面, h: 帰ったあとに届く電話, t: 帰ったので見せる電話 { y, m, L }, log: 水神祭の記録, n: ことばの回し番 }。調べ終わったレースには race.fe
   //  乱数は使わない（使うと、同じ乱数での進み方が前の版と変わる）
   const FE_L = { w1: '初1着', v1: '初優勝', g1w: 'G1初勝利', sgv: 'SG初優勝' };
   const FE_IV_Q = ['優勝おめでとうございます！ いまのお気持ちは？', 'おめでとうございます！ 今節を振り返って、いかがでしたか？', '見事な優勝でした！ この喜びを、どう伝えますか？'];
@@ -11,7 +12,7 @@
     re: ['うれしいですが、直すところも見つかりました。', 'まだ足りない所があります。明日からまた練習です。', '次も同じ走りができるように、見直してきます。'],
   };
   const FE_IV_K = ['go', 'th', 're'], FE_IV_LB = { go: '強気に', th: '感謝を', re: '冷静に' };
-  // ライバルのことば：go 投げ込む前・af 投げ込んだあと・tel その場にいないとき・my0 自分が祝われる前・my1 水から上がって・iv 答えへの反応 [好感度の増減, ことば]
+  // ライバルのことば：go 投げ込む前・af 投げ込んだあと・tel 同じ開催にいないとき（帰ったあとの電話）・my0 自分が祝われる前・my1 水から上がって・iv 答えへの反応 [好感度の増減, ことば]
   const FE_RV = {
     gou: { go: ['{what}だな、{mei}！ さあ、覚悟はいいか！', '祝いは派手にいくぜ！ {mei}、暴れるなよ！'], af: ['ハハッ、いい水しぶきだ！ {mei}、次はもっとでけえ祝いにしようぜ！', 'これでお前も水神様に顔を覚えられたな、{mei}！'], tel: ['{what}だってな、{mei}！ 投げ込めなかったのが悔しいぜ！'],
       my0: ['おう、来い！ オレは逃げも隠れもしねえぜ！'], my1: ['ぷはっ、最高だ！ {mei}、次はお前の番だぜ！'],
@@ -29,16 +30,18 @@
       my0: ['わ、わ、みんな待って！ ……よーし、思いっきりお願い！'], my1: ['気持ちいいー！ {mei}、ありがとう！ 忘れないよ！'],
       iv: { go: [0, 'すごい自信！ {mei}、私も追いつくからね！'], th: [1, '聞いてて泣きそうになっちゃった。{mei}、本当におめでとう！'], re: [-1, '{mei}、まじめだなあ。今日はいっぱい喜んでいいんだよ！'] } },
   };
-  const FE_MS = {   // 師匠（MS_LINES と同じ3つの話し方）／par は師匠が親のとき
-    hot: ['{what}か、よくやった{mei}！ その冷たさを忘れるな、ここからだぞ！'], mid: ['{what}おめでとう、{mei}。今日の水の冷たさを、よく覚えておきなさい。'], calm: ['{what}、おめでとうございます、{mei}さん。風邪をひかないうちに、着替えてきなさい。'],
+  const FE_MS = {   // 師匠（MS_LINES と同じ3つの話し方）。[その場で, 帰ったあとの電話で]／par は師匠が親のとき
+    hot: ['{what}か、よくやった{mei}！ その冷たさを忘れるな、ここからだぞ！', '{what}か、よくやった{mei}！ 浮かれるのは今日だけだ、ここからだぞ！'], mid: ['{what}おめでとう、{mei}。今日の水の冷たさを、よく覚えておきなさい。', '{what}おめでとう、{mei}。水の冷たさを、よく覚えておきなさい。'], calm: ['{what}、おめでとうございます、{mei}さん。風邪をひかないうちに、着替えてきなさい。', '{what}、おめでとうございます、{mei}さん。今夜はゆっくり休みなさい。'],
   };
   const FE_PAR = {
-    hot: ['{what}だ！ よくやった{mei}！ {oya}もそうやって落とされたもんだ！'], mid: ['{what}おめでとう、{mei}。{oya}が落とされた日を、思い出したよ。'], calm: ['{what}おめでとう、{mei}。ほら、早く体を拭いて。風邪をひくよ。'],
+    hot: ['{what}だ！ よくやった{mei}！ {oya}もそうやって落とされたもんだ！', '{what}だってな！ よくやった{mei}！ {oya}も投げ込みたかったぞ！'], mid: ['{what}おめでとう、{mei}。{oya}が落とされた日を、思い出したよ。', '{what}おめでとう、{mei}。{oya}が落とされた日を、思い出したよ。'], calm: ['{what}おめでとう、{mei}。ほら、早く体を拭いて。風邪をひくよ。', '{what}おめでとう、{mei}。今夜は温かくして、ゆっくり休んでね。'],
   };
+  // ライバルも師匠もいない開催：同じレースを走った選手が祝う
+  const FE_OT = { go: ['{what}だね、おめでとう！ 水神祭は決まりだから、逃げられないよ！', '{what}おめでとう！ さあ、みんなで投げ込むよ！'], af: ['おめでとう、{mei}さん！ 風邪をひかないうちに、着替えておいで。', 'いい水しぶきだった！ {mei}さん、次は優勝で祝おう！'] };
   const festOf = C => C.fest || (C.fest = { d: {}, q: [], log: [], n: {} });
   const feVar = (C, L, k) => { const N = festOf(C).n, n = N[k] = (N[k] || 0) + 1; return L[(n - 1) % L.length]; };   // 順に回して、同じことばが続かないようにする
-  const feRv = (C, id, k, what) => ({ id, tel: k === 'tel', text: loveTxt(C, id, feVar(C, FE_RV[rvDef(C.racers[id]).key][k], id + k)).split('{what}').join(what) });
-  // 同じ開催のライバル。だれもいなければ、好感度がいちばん高い1人（電話）
+  const feRv = (C, id, k, what) => ({ id, text: loveTxt(C, id, feVar(C, FE_RV[rvDef(C.racers[id]).key][k], id + k)).split('{what}').join(what) });
+  // 同じ開催のライバル。だれもいなければ、好感度がいちばん高い1人（at が false。帰ったあとの電話）
   function festPeople(C, meet, not) {
     const at = rvIds(C).filter(id => id !== not && meet.ids.includes(id)), N = festOf(C).n, c = id => N['p' + id] || 0;
     const a = at.sort((x, y) => c(x) - c(y) || x - y).slice(0, 2); a.forEach(id => { N['p' + id] = c(id) + 1; });
@@ -76,20 +79,40 @@
       const P = festPeople(C, meet, id), s = { ...base, k: 'sui', lb };
       if (id !== 0) { s.b = [{ id, text: loveTxt(C, id, feVar(C, FE_RV[rvDef(C.racers[id]).key].my0, id + 'my0')) }]; s.a = [{ id, text: loveTxt(C, id, feVar(C, FE_RV[rvDef(C.racers[id]).key].my1, id + 'my1')) }]; }
       else {
-        s.b = P.at ? P.ids.map(x => feRv(C, x, 'go', what)) : [];
-        s.a = P.ids.slice(0, 1).map(x => feRv(C, x, P.at ? 'af' : 'tel', what));
-        const M = msR(C); if (M) s.a.push({ id: M.id, ms: 1, tel: !meet.ids.includes(M.id), text: msText(C, (C.ms.par ? FE_PAR : FE_MS)[msBand(M.ab.style ?? 50)][0]).split('{what}').join(what) });
+        const M = msR(C), mAt = M && meet.ids.includes(M.id), mx = M && { id: M.id, ms: 1, text: msText(C, (C.ms.par ? FE_PAR : FE_MS)[msBand(M.ab.style ?? 50)][mAt ? 0 : 1]).split('{what}').join(what) };
+        s.b = P.at ? P.ids.map(x => feRv(C, x, 'go', what)) : []; s.a = P.at ? [feRv(C, P.ids[0], 'af', what)] : [];
+        if (!P.at) festHold(C, P.ids.map(x => ({ ...feRv(C, x, 'tel', what), w: what })));
+        if (mAt) s.a.push(mx); else if (mx) festHold(C, [{ ...mx, w: what }]);
+        const o = !P.at && !mAt ? race.res.order[1] : null;
+        if (o != null) { const say = k => ({ id: o, ot: 1, text: feVar(C, FE_OT[k], 'ot' + k).split('{what}').join(what).split('{mei}').join(meiOf(C.racers[0].name)) }); s.b.push(say('go')); s.a.push(say('af')); }
         F.log.push({ lb, y: C.year, m: C.month, g: meet.grade, name: base.name });
       }
       F.q.push(s);
     }
   }
-  const festNext = C => (C.fest && C.fest.q[0]) || null;
+  // 帰ったあとの電話：開催中はためておき、開催が終わったら（finishMeet）まとめて見せる。人は年末に入れ替わるので、名前と級も一緒に残す
+  function festHold(C, L) { const F = festOf(C); F.h = (F.h || []).concat(L); }
+  function festHome(C) {
+    const F = C.fest; if (!F || !F.h || !F.h.length) return;
+    const L = F.h.filter(x => C.racers[x.id]), add = {}; L.forEach(x => { if (x.d) add[x.id] = (add[x.id] || 0) + x.d; });
+    // 1回の開催で節目が2つあれば（初1着と初優勝など）、1人1つのことばにまとめる
+    const M = []; for (const x of L) { const i = x.w ? M.findIndex(y => y.w && y.id === x.id) : -1; if (i < 0) { M.push(x); continue; } const w = M[i].w + 'と' + x.w; M[i] = { ...x, w, text: x.text.split(x.w).join(w) }; }
+    const got = loveApply(C, add);
+    F.t = { y: C.year, m: C.month, L: M.map(x => { const r = C.racers[x.id]; return { ...x, d: x.d && got[x.id] ? x.d : 0, nm: r.name, cls: r.cls, col: r.isRival ? rvDef(r).col : '#5f3dc4' }; }) }; F.h = [];
+  }
+  const festTel = C => { const T = C.fest && C.fest.t; if (!T) return null; if (T.L.length && C.year * 12 + C.month - (T.y * 12 + T.m) <= 1) return T; C.fest.t = null; return null; };
+  const festTelDone = C => { if (C.fest) C.fest.t = null; };
+  function festNext(C) {
+    const q = (C.fest && C.fest.q[0]) || null;
+    if (q && q.a && q.a.some(x => x.tel)) { festHold(C, q.a.filter(x => x.tel).map(({ tel, ...x }) => x)); q.a = q.a.filter(x => !x.tel); }   // 前の版で作った「開催中の電話」は、帰ったあとへ回す
+    return q;
+  }
   const festDone = C => { if (C.fest) C.fest.q.shift(); };
   const festIv = q => ({ q: FE_IV_Q[q.n % FE_IV_Q.length], a: FE_IV_K.map(k => ({ k, lb: FE_IV_LB[k], text: FE_IV_A[k][q.n % FE_IV_A[k].length] })) });
   // インタビューに答える：聞いていたライバルの反応と好感度
   function festAnswer(C, q, k) {
-    const L = q.p.ids.filter(id => C.racers[id] && C.racers[id].isRival).map(id => { const [d, t] = FE_RV[rvDef(C.racers[id]).key].iv[k]; return { id, d, tel: !q.p.at, text: loveTxt(C, id, t) }; });
+    const L = q.p.ids.filter(id => C.racers[id] && C.racers[id].isRival).map(id => { const [d, t] = FE_RV[rvDef(C.racers[id]).key].iv[k]; return { id, d, text: loveTxt(C, id, t) }; });
+    if (!q.p.at) { festHold(C, L.map(x => ({ ...x, tv: 1 }))); return []; }   // 同じ開催にいないライバルは、帰ったあとに電話で
     const got = loveApply(C, Object.fromEntries(L.filter(x => x.d).map(x => [x.id, x.d])));
     L.forEach(x => { x.d = got[x.id] || 0; });
     return L;

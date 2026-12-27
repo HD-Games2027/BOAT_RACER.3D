@@ -244,3 +244,32 @@ body.stg #stTag{top:calc(176px + min(64vw,31vh,340px) + env(safe-area-inset-top)
 /* 122回目：雨。ヘルメットの雨粒は、景色と操作の表示の間に重ねる */
 #rainCv{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}#rainCv[hidden]{display:none}
 #envPick .r{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-weight:700;font-size:14px}#envPick .r{white-space:nowrap}#envPick .r select{flex:1;min-width:0;min-height:44px;margin:0;font-size:16px;border-radius:8px}
+/* 128回目：横画面の出走前の欄と「飛ばす」の帯。左上の順位と、右上のコース図・ボタンの間に収める（--mw は統合版のコース図の幅） */
+@media (orientation:landscape) and (max-height:500px){
+:root{--gl:112px;--gr:calc(var(--mw,262px) + 57px)}
+#pitBar{left:var(--gl);right:var(--gr);width:fit-content;max-width:360px;margin:0 auto;transform:none;box-sizing:border-box;gap:10px;padding:4px 4px 4px 12px}
+#pitBar>div{min-width:0}#pitBar b{font-size:14px;line-height:1.25;white-space:normal;word-break:keep-all}#pitBar small{display:block;font-size:11px;line-height:1.4}
+#pitBar button{flex:none;min-width:64px;min-height:44px;padding:0 12px}
+#stGo:not([hidden]){left:8px;transform:none;width:min(470px,calc(100vw - var(--gr) - 8px));grid-template-columns:1fr minmax(222px,1.05fr)}
+/* 統合版：機力や風の欄がないので、題名・2つのボタン・説明の順に並べる */
+#stGo:has(#r3Info):not([hidden]){left:var(--gl);right:var(--gr);width:auto;max-width:400px;margin:0 auto;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:10px 12px}
+#stGo:has(#r3Info) #r3Info{flex:0 0 100%;margin:0;word-break:keep-all;overflow-wrap:anywhere;font-size:13px;line-height:1.35;text-wrap:balance}
+#stGo:has(#r3Info)>button:not(#envLine){min-height:48px;margin:0;padding:4px;line-height:1.25;width:auto;flex:1.25 1 0}#stGo:has(#r3Info) #stSkip{flex-grow:1;font-size:13px;text-wrap:balance}
+}
+@media (orientation:landscape) and (max-height:500px) and (pointer:coarse){#note{display:none}}   /* キーボードの説明は、スマホでは帯の後ろからはみ出すだけ */
+/* 131回目：ウイニングラン（victory.js）。見た目は2D版の #vicUI と同じ。走っている間は、操作と数字の表示をしまう */
+body.vic>*:not(#cv):not(#rainCv):not(#vicUI){display:none!important}
+#vicUI{position:fixed;inset:0;z-index:20;pointer-events:none;animation:vicCut .7s ease-out}#vicUI canvas{position:absolute;inset:0;width:100%;height:100%}
+#vicUI .vtag{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 28px);transform:translateX(-50%);background:rgba(8,36,48,.9);border:2px solid #ffd23f;color:#ffd23f;font-weight:900;font-size:14px;letter-spacing:.1em;padding:4px 14px;border-radius:999px;white-space:nowrap}
+#vicUI .vskip{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:calc(env(safe-area-inset-bottom) + 16px);pointer-events:auto;background:rgba(8,36,48,.9);color:#fff;border:1px solid #5b7f8e;border-radius:99px;min-height:44px;padding:10px 18px;font:700 14px sans-serif}
+#vicUI .ban{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 9vh);transform:translateX(-50%);box-sizing:border-box;width:min(460px,calc(100% - 32px));text-align:center;pointer-events:auto;color:#fff;background:linear-gradient(180deg,rgba(8,36,48,.8),rgba(6,24,32,.88));border:2px solid #ffd23f;border-radius:24px;padding:14px 16px 16px;box-shadow:0 0 40px rgba(255,210,63,.35);animation:vicIn .8s cubic-bezier(.2,1.5,.4,1) both}
+#vicUI .rib{display:inline-block;font-weight:900;font-size:13px;letter-spacing:.2em;padding:2px 12px;border-radius:99px;margin-bottom:4px;color:#fff;background:#3d6576}#vicUI .mt{font-weight:900;font-size:14px;color:#a9c3cd;letter-spacing:.08em}
+#vicUI .g{font-size:clamp(64px,20vmin,112px);font-weight:900;line-height:1.1;color:#ffd23f;text-shadow:0 3px 0 #8a5a00,0 0 24px rgba(255,210,63,.6);letter-spacing:.06em}
+#vicUI .nm{font-weight:900;font-size:18px;margin-top:2px}#vicUI .nm i{display:inline-block;min-width:24px;margin-right:8px;border-radius:4px;font-style:normal;line-height:24px}#vicUI .km{font-size:13px;color:#a9c3cd;margin-top:2px}
+#vicUI .ban button{margin-top:12px;min-height:48px;padding:10px 26px;border:0;border-radius:12px;background:#ffd84a;color:#111;font:800 17px sans-serif}
+#vicUI .vg1 .rib{background:#2a9d5c}#vicUI .vg2 .rib{background:#2f6fdf}#vicUI .vg2{border-color:#5aa0ff}#vicUI .vg3 .rib{background:#c8202f}#vicUI .vg3{border-color:#e2b84a;box-shadow:0 0 50px rgba(255,180,60,.45)}
+#vicUI .vg4{border:4px double #e2b84a;background:linear-gradient(180deg,rgba(26,18,4,.82),rgba(8,8,10,.9));box-shadow:0 0 70px rgba(255,200,80,.55)}#vicUI .vg4 .rib{background:linear-gradient(135deg,#8a6a14,#ffd86b 45%,#b8860b);color:#1a1205;font-size:15px}
+#vicUI .vg4 .g{background:linear-gradient(180deg,#fff6c8,#ffd23f 45%,#b8860b);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 3px 0 #5a3d00) drop-shadow(0 0 18px rgba(255,210,63,.7))}
+@keyframes vicIn{from{opacity:0;transform:translateX(-50%) scale(.4)}to{opacity:1;transform:translateX(-50%) scale(1)}}@keyframes vicCut{from{background:#000}to{background:transparent}}
+@media (orientation:landscape) and (max-height:500px){#vicUI .ban{left:16px;top:50%;transform:translateY(-50%);width:min(340px,44%);padding:10px 14px 12px;animation:none}#vicUI .g{font-size:min(20vh,76px)}}
+#resRep,#vicTry{margin-top:8px}   /* 132回目：結果の画面に足したボタンのすき間 */

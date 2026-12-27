@@ -2,7 +2,8 @@
 // 走り・画面のファイルには手を入れない。main.js のあとに読み、レースの前に条件を差し替え、レース中は読むだけ、終わったら結果を1回送る
 // 1レースごとにページごと開き直す前提（終わったら親が閉じる）ので、元に戻す処理は持たない
 //  受け取る { r3: 'race', key, label, q, set 操作の設定 }  q＝{ ids 枠の順の選手番号, nos 号機, names, opt WLD の設定（13c_race3d.js の pack が作る）}
-//  送る     { r3: 'ready' } ・ { r3: 'res', key, o }  o＝CRB.res の形（着順・F/L・決まり手・体力・ST・タイム・不良航法）
+//  受け取る { r3: 'replay', key, D リプレイの記録, marks 助言の場面, at 始める場面 }：俯瞰リプレイだけを開き、閉じたら { r3: 'replayEnd', key } を返す
+//  送る     { r3: 'ready' } ・ { r3: 'res', key, o, trk 航跡, rp リプレイの記録, fx 振り返り, more } ・ more（ウイニングランがある）のときは、終わったら { r3: 'bye', key }  o＝CRB.res の形（着順・F/L・決まり手・体力・ST・タイム・不良航法）
 var R3L = (function () {
   if (window.parent === window) return null;   // 単独で開いたときは何もしない（いつもの3D版）
   var cur = null, wt = null, sy = null, sent = false, btn = null, FF_MS = 24, WAIT = 1.5, ff = false;
@@ -54,7 +55,12 @@ var R3L = (function () {
     var p = document.createElement('p'); p.id = 'r3Info'; p.textContent = m.label + '　' + o.meFr + '号艇　' + ENV.text(o.env); document.getElementById('stGo').prepend(p);
     requestAnimationFrame(watch);
   }
-  function done() { if (sent || !race.over) return; sent = true; var o = CRB.res(race, wt, cur.q.ids), s = STY.score(sy.m); if (s) o.sty = s; send({ r3: 'res', key: cur.key, o: o, trk: track() }); }   // sty＝自分の走りの攻め具合（性格を動かす材料。自動運転を使ったら付けない）
+  function done() { if (sent || !race.over) return; sent = true; var o = CRB.res(race, wt, cur.q.ids), s = STY.score(sy.m); if (s) o.sty = s; var v = cur.q.vic, me = cur.q.opt.meFr, win = !!v && o.order[0] === me && !o.flags[me], D = null, fx = null; try { D = MODE.replay(); fx = D ? RVW.facts(D) : null; } catch (e) {} send({ r3: 'res', key: cur.key, o: o, trk: track(), rp: D, fx: fx, more: win }); if (win) victory(v, o); }   // sty＝自分の走りの攻め具合（性格を動かす材料。自動運転を使ったら付けない）
+  // 優勝戦で1着：ウイニングラン（victory.js）。結果は先に渡して記録してもらい（途中で閉じても優勝が消えない）、終わったら画面を閉じてもらう
+  function victory(v, o) {
+    var bye = function () { send({ r3: 'bye', key: cur.key }); };
+    try { VICT.start({ g: v.g, rib: v.rib, title: v.title, name: v.name, note: '決まり手「' + o.kim + '」' + (o.order.length > 2 ? '　3連単 ' + o.order.slice(0, 3).join('-') : ''), end: bye }); } catch (e) { bye(); }
+  }
   // 航跡（要点と全文）。この画面は結果のあと閉じるので、コピーと保存は親の結果画面で行う。端末に残すとセーブの場所を1MBほど使うので、渡したら消す
   function track() { recKeep(); try { localStorage.removeItem(LAST_KEY); } catch (e) {} try { return lastTrack ? { brief: TRB.brief(lastTrack), all: lastTrack } : null; } catch (e) { return null; } }
   // 自分がゴールした（F・Lで外れた）ら「結果へ」。押すと、残りの艇のゴールまでを描画なしで進める（計算は同じなので結果は変わらない）
@@ -65,7 +71,8 @@ var R3L = (function () {
     if (ff) for (var t0 = performance.now(); !race.over && performance.now() - t0 < FF_MS;) { WLD.step(world, WLD.H); RACE.tick(race); }
     requestAnimationFrame(watch);
   }
-  addEventListener('message', function (e) { if (e.source !== window.parent || !e.data) return; if (e.data.r3 === 'race' || e.data.r3 === 'drill') opts(e.data.set); if (e.data.r3 === 'race') load(e.data); });
+  function replay(m) { if (cur) return; cur = m; RPV.open(m.D, { marks: m.marks, at: m.at, onClose: function () { send({ r3: 'replayEnd', key: m.key }); } }); }
+  addEventListener('message', function (e) { if (e.source !== window.parent || !e.data) return; if (e.data.r3 === 'race' || e.data.r3 === 'drill') opts(e.data.set); if (e.data.r3 === 'race') load(e.data); if (e.data.r3 === 'replay') replay(e.data); });
   addEventListener('load', function () { send({ r3: 'ready' }); });   // drill.js まで読み終えてから知らせる
   return { put: put, send: send, stay: function () { return stay; } };
 })();

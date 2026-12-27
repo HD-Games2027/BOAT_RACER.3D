@@ -69,5 +69,7 @@ var MSND = (function () {
   if (el) el.addEventListener('input', function () { setOpt({ vol: +el.value, mute: false }); }); show();
   // 確認用：決めた時刻で並べて書き出すときに使う（検証/snd_render.js）
   function offline(c) { live = false; while (todo.length) one(); ctx = c; build(c); G.m.gain.value = level(); return apply; }
-  return { K: K, frame: frame, set: setOpt, get: function () { return { vol: opt.vol, mute: opt.mute }; }, offline: offline };
+  // ほかの音（victory_snd.js）の出口：音を出せる状態なら、入れ物と音量
+  function out() { return ctx && ctx.state === 'running' && level() ? { ctx: ctx, v: level() } : null; }
+  return { K: K, frame: frame, out: out, set: setOpt, get: function () { return { vol: opt.vol, mute: opt.mute }; }, offline: offline };
 })();

@@ -11,7 +11,7 @@
     const old = document.querySelector('.rvmodal'); if (old) old.remove();
     const el = document.createElement('div'); el.className = 'rvmodal femodal'; document.body.appendChild(el);
     const put = (h, on) => { el.innerHTML = `<div>${h}</div>`; for (const k in on) el.querySelectorAll(k).forEach(b => b.onclick = () => on[k](b)); };
-    const say = x => { const r = racer(x.id), P = x.ms ? null : E.rvDef(r); return `<div class="rvsay" style="--rc:${P ? P.col : '#5f3dc4'}">「${esc(x.text)}」<small>${cB(r.cls)} ${x.ms ? '師匠 ' : ''}${esc(r.name)}${x.tel ? '（電話）' : ''}${x.d ? `　<b class="${x.d > 0 ? 'feup' : 'fedn'}">好感度${x.d > 0 ? '↑' : '↓'}</b>` : ''}</small></div>`; };
+    const say = x => { const r = racer(x.id), P = x.ms || x.ot ? null : E.rvDef(r); return `<div class="rvsay" style="--rc:${P ? P.col : x.ot ? '#868e96' : '#5f3dc4'}">「${esc(x.text)}」<small>${cB(r.cls)} ${x.ms ? '師匠 ' : ''}${esc(r.name)}${x.d ? `　<b class="${x.d > 0 ? 'feup' : 'fedn'}">好感度${x.d > 0 ? '↑' : '↓'}</b>` : ''}</small></div>`; };
     const where = `<p class="note fewh">${gB(q.grade)} ${esc(q.name.replace(/^(SG|G1|G2|G3|一般) /, ''))}　${esc(q.kind)}</p>`, btn = t => `<div class="cta" style="margin:12px 0 0"><button class="btn primary" id="feOk">${t}</button></div>`;
     const next = () => { el.remove(); meetModal(); }, end = () => { E.festDone(C); save(); next(); };
     if (q.k === 'iv') {
@@ -23,9 +23,21 @@
       return true;
     }
     const me = q.id === 0, nm = me ? '' : esc(racer(q.id).name), hd = `<div class="rvt" style="color:#1c7ea6">水神祭</div><h3>${me ? '' : nm + '、'}${q.lb.join('・')}！</h3>${where}`;
-    put(`${hd}${feSvg(false)}<p class="fetx">${me ? `ピットへ戻ると、${q.b.length ? '同期の仲間たち' : '同じ開催の選手たち'}が待っていた。${q.lb[0]}の祝いは、水神祭と決まっている。` : `ピットに選手たちが集まってきた。${nm}の${q.lb[0]}を祝う水神祭だ。`}</p>${q.b.map(say).join('')}${btn(me ? '水面へ！' : '一緒に投げ込む')}`, { '#feOk': () => {
+    put(`${hd}${feSvg(false)}<p class="fetx">${me ? `ピットへ戻ると、${q.b.some(x => !x.ot) ? '同期の仲間たち' : '同じ開催の選手たち'}が待っていた。${q.lb[0]}の祝いは、水神祭と決まっている。` : `ピットに選手たちが集まってきた。${nm}の${q.lb[0]}を祝う水神祭だ。`}</p>${q.b.map(say).join('')}${btn(me ? '水面へ！' : '一緒に投げ込む')}`, { '#feOk': () => {
       put(`${hd}${feSvg(true)}<p class="fetx">${me ? '水面から顔を出すと、ピットじゅうから拍手が起きた。' : '大きな水しぶきが上がり、ピットに笑い声が広がった。'}</p>${q.a.map(say).join('')}${btn('次へ')}`, { '#feOk': end });
     } });
+    return true;
+  }
+  // 開催から帰ったあとの電話：同じ開催にいなかった人からの、お祝いやインタビューの感想（キャリア表の上に出す）
+  function telShow() {
+    const T = E.festTel(C); if (!T) return false;
+    const old = document.querySelector('.rvmodal'); if (old) old.remove();
+    const el = document.createElement('div'); el.className = 'rvmodal';
+    el.innerHTML = `<div><div class="rvt" style="color:#1c7ea6">☎ 帰宅</div><h3>開催から帰ると、電話が鳴った</h3><p class="note" style="margin:0 0 4px">開催中は、電話などの通信機器を持ち込めない。同じ開催にいなかった人からの連絡は、帰ってから届く。</p>
+      ${T.L.map(x => `<div class="rvsay" style="--rc:${x.col}">「${esc(x.text)}」<small>${cB(x.cls)} ${x.ms ? '師匠 ' : ''}${esc(x.nm)}${x.tv ? '（優勝インタビューを見て）' : ''}${x.d ? `　<b class="${x.d > 0 ? 'feup' : 'fedn'}">好感度${x.d > 0 ? '↑' : '↓'}</b>` : ''}</small></div>`).join('')}
+      <div class="cta" style="margin:12px 0 0"><button class="btn primary" id="telOk">閉じる</button></div></div>`;
+    document.body.appendChild(el);
+    el.querySelector('#telOk').onclick = () => { E.festTelDone(C); save(); el.remove(); modalNext(); };
     return true;
   }
   // 開催表の上に出すもの：節目のイベント → 師匠 の順に1つずつ

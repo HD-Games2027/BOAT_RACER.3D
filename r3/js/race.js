@@ -116,6 +116,7 @@ var RACE = (function () {
     overtake(r);
     r.done.sort(function (a, b) { return a.fin - b.fin; });
     r.order.sort(function (a, b) { return !a.dq !== !b.dq ? (a.dq ? 1 : -1) : a.fin != null && b.fin != null ? a.fin - b.fin : a.fin != null ? -1 : b.fin != null ? 1 : b.q - a.q; });
+    if (r.onTick) r.onTick();   // リプレイの記録（replay_rec.js。読むだけ）
     var w1 = first(r), lim = w1 ? w1.fin + r.wait : (r.t0 == null ? Infinity : r.t0 + K.TMAX);
     var nw = 0; for (i = 0; i < r.es.length; i++) if (r.es[i].wd != null && r.es[i].fin == null) nw++;
     if (r.done.length + nw === r.es.length || w.t > lim) { r.es.forEach(function (e) { e.dnf = e.fin == null; }); r.over = true; if (r.onOver) r.onOver(r); }

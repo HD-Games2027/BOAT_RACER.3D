@@ -151,7 +151,7 @@ function buildCard() {
       <td class="n" id="tiltCell${b.waku}">${tiltStr(b.tilt)}</td></tr>`;
   }
   $('#cardTbl').innerHTML = h;
-  { const A = SC && SC.msAdv; $('#msAdv').innerHTML = A ? `<div class="msbox"><div class="msh">師匠 ${esc(A.name)}のアドバイス</div><p>「${esc(A.text)}」</p><small>おすすめ：1マークは<b>${({ nige: '先マイ', sashi: '差し', makuri: 'まくり', makurizashi: 'まくり差し' })[A.tac]}</b></small></div>` : ''; $('#msAdv').insertAdjacentHTML('beforeend', (SC && SC.talk) || ''); }
+  { const A = SC && SC.msAdv; $('#msAdv').innerHTML = A ? `<div class="msbox"><div class="msh">${A.here ? `師匠 ${esc(A.name)}のアドバイス` : `師匠 ${esc(A.name)}なら、こう言うはずだ`}</div><p>「${esc(A.text)}」</p><small>おすすめ：1マークは<b>${({ nige: '先マイ', sashi: '差し', makuri: 'まくり', makurizashi: 'まくり差し' })[A.tac]}</b></small></div>` : ''; $('#msAdv').insertAdjacentHTML('beforeend', (SC && SC.talk) || ''); }
 
   $('#cardList').innerHTML = R.boats.map(b => `<div class="bc ${b.isPlayer ? 'me' : ''}">
     <div class="bc-h">${chip(b.waku)}<span class="nm">${clsTag(b.cls)}${esc(b.name)}${rvTag(b)}${b.ab.tech ? `<span class="badge ${b.ab.tech}">${{ v: 'V', w: 'ウイリー' }[b.ab.tech]}</span>` : ''}</span><span class="tl"><small>チルト</small><span id="tiltCard${b.waku}">${tiltStr(b.tilt)}</span></span></div>

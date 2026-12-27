@@ -223,6 +223,7 @@
     if (C.phase === 'grad' && C.cur && C.cur.done) return finishGrad(C);
     if (C.phase !== 'meet' || !C.cur || !C.cur.done) return;
     const meet = C.cur, mm = C.monthMeets[meet.idx];
+    festHome(C);   // 開催にいなかった人からの電話（10i_fest.js）
     applyPlan(C, meet, 99, 0);   // 残りの訓練の枠をまとめて反映
     summarize(C, mm, meet); poolBack(C, meet);
     const rides = [];

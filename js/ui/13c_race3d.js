@@ -2,9 +2,9 @@
 // ---------- 3D版を画面いっぱいに開く（R3D）：出走表の「レース開始」（結果を結果画面と成績へ渡す）と、養成所の授業 ----------
 // 年間キャリア・チャレンジ・単発の中身は変えない。使うのは、出走表ができた時点のレース R と、2D版の結果画面（showResult → record）だけ
 const R3D = (() => {
-  const SRC = 'r3/index.html?v=cb261487', LIMIT = 40000, TAC = { nige: 'sen', sashi: 'sashi', makuri: 'makuri' };
+  const SRC = 'r3/index.html?v=836d164b', LIMIT = 40000, TAC = { nige: 'sen', sashi: 'sashi', makuri: 'makuri' };
   const css = document.createElement('style');
-  css.textContent = '.r3trk{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}.r3trk .btn{min-height:44px;padding:8px 6px;font-size:14px}.r3trk p,.r3trk textarea{grid-column:1/-1;margin:0}.r3trk textarea{height:110px;font-size:12px}.r3trk [hidden],.r3trk p:empty{display:none}#r3Box{position:fixed;inset:0;z-index:200;background:#062b3b;color:#fff}#r3Box iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#r3Box div{position:absolute;inset:0;display:grid;place-content:center;gap:14px;text-align:center;font-weight:700;padding:20px}';
+  css.textContent = '.r3trk{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}.r3trk .btn{min-height:44px;padding:8px 6px;font-size:14px}.r3trk p,.r3trk textarea{grid-column:1/-1;margin:0}.r3trk textarea{height:110px;font-size:12px}.ral{border-top:1px solid #5f3dc433;padding-top:6px;margin-top:6px}.ral.good p{color:#1f6b3a}.ral .btn{min-height:44px;padding:6px 12px;font-size:14px}.r3trk [hidden],.r3trk p:empty{display:none}#r3Box{position:fixed;inset:0;z-index:200;background:#062b3b;color:#fff}#r3Box iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#r3Box div{position:absolute;inset:0;display:grid;place-content:center;gap:14px;text-align:center;font-weight:700;padding:20px}';
   document.head.append(css);
   let on = null, no = 0;
   // 選手1人の能力 → 3D版の形
@@ -17,8 +17,15 @@ const R3D = (() => {
     return { ids: R.boats.map(b => b.waku), nos: R.boats.map(b => b.motorNo), opt: { n: 5, start: true, pit: true, fight: true, ...entSend(), wake: true, hit: true, cap: 90, seed: 1 + (R.seed >>> 0) % 1e6,
       env: { ws: c.dir === 'calm' ? 0 : c.ws, dir: c.ws ? c.dir : 'calm', wave: c.wave, stab: !!c.stab, rain: rainOf(R), cloud: c.weather === '曇り' ? 1 : 0, ph: (R.seed >>> 0) % 1000 / 10 },
       venue: v ? v.venue : null, sun: v ? v.sun : null,
+      crowd: SC.grad ? 0.3 : { g: SC.grade, r: SC.rno },   // スタンドの混み具合：格とレース番号で決まる（3D版の crowd_draw.js）。卒業記念は0.3（仮）
       mot: L.map(({ b }) => ({ no: b.motorNo, burst: b.motor.burst, start: b.motor.start, power: b.motor.power })), ab: L.map(x => ab(x.b)), tune: L.map(({ b }) => ({ tilt: b.tilt, prop: 'bal' })),
-      meFr: P.waku, meSt: me.st, mePr: me.pr, st: rv.map(x => x.st), pr: rv.map(x => x.pr) } };
+      meFr: P.waku, meSt: me.st, mePr: me.pr, st: rv.map(x => x.st), pr: rv.map(x => x.pr) }, vic: vicOf(P.name) };
+  }
+  // 優勝戦：1着ならウイニングラン（3D版の victory.js）。帯の文字は格で決まる（一般は帯なし）
+  const VIC_RIB = { G3: 'G3 優勝', G2: 'G2 優勝', G1: 'G1 制覇', SG: 'SG 制覇' };
+  function vicOf(name) {
+    if (!/優勝戦$/.test(SC.kind) || SC.kind === '準優勝戦') return null;
+    return { g: SC.grad ? 'G3' : SC.grade, rib: SC.grad ? '卒業記念 優勝' : VIC_RIB[SC.grade] || '', title: `${SC.meet.replace(/^(SG|G1|G2|G3|一般) /, '')}　${SC.kind}`, name };
   }
   // 3D版の結果（枠番で返る）→ R に書き込む。ここから先は2D版のレースが終わったときと同じ
   function fill(R, o) {
@@ -28,13 +35,24 @@ const R3D = (() => {
     }
     R.kimarite = o.kim; R.result = R.boats.slice().sort((a, b) => (a.place || 9) - (b.place || 9) || a.waku - b.waku); R.trifecta = o.order.length >= 3 ? o.order.slice(0, 3).join('-') : null; R.done = true; R.r3 = true; R.sty = o.sty || null;
   }
-  function finish(R0, o, trk) {
+  function finish(R0, m) {
+    const o = m.o, trk = m.trk;
     if (R !== R0 || R.done) return;
     fill(R, o); $('#resultUI').hidden = true; show('#scr-race'); showResult();
     const cut = SC && /^(予選|ドリーム戦|トライアル)/.test(SC.kind);
     const w = R.result[0], P = R.player, bad = R.boats.filter(b => b.foul3).map(b => `${b.waku}号艇${b.ov3 ? '（転覆艇の近くで追い越し）' : ''}`);
     $('#resultUI .cta').insertAdjacentHTML('beforebegin', `<p class="note" style="margin:10px 0 0">${w.time3 ? `1着 ${clkT(w.time3)}` : ''}${P.time3 && P !== w ? `　あなた ${clkT(P.time3)}` : ''}${bad.length ? `　不良航法：${bad.join('・')}${!SC || SC.grad || SC.mod !== CR ? cut ? `（得点から${KY.FOUL_PT}点引く）` : '' : `（${cut ? `得点から${KY.FOUL_PT}点引く・` : ''}事故点${CR.E.ACC.FOUL}点）`}` : ''}</p>`);
-    if (trk) track(trk);
+    replay(m.rp, m.fx); if (trk) track(trk);
+  }
+  // 俯瞰リプレイと、師匠の助言（卒業前だけ。SC.msAdv＝走る前に助言をもらっていたか）。記録はこの画面の間だけ持ち、セーブには入れない
+  function replay(D, fx) {
+    if (!D) return; const A = SC && SC.mod === CR && SC.msAdv && fx ? CR.E.msReview(CR.peek(), fx) : null, L = A ? A.items : [];
+    const marks = L.filter(i => i.t != null).map(i => ({ t: i.t, label: '★ ' + i.label, text: i.text }));
+    const line = (i, n) => `<div class="ral${i.good ? ' good' : ''}"><p>「${esc(i.text)}」</p>${i.t == null ? '' : `<button class="btn" data-ra="${n}">▶ ${esc(i.label)}を見る</button>`}</div>`;
+    const adv = !A ? '' : `<div class="msbox"><div class="msh">師匠 ${esc(A.name)}${SC.msAdv.here ? 'のアドバイス' : 'なら、こう言うはずだ'}</div>${A.auto ? '<small>自動運転で走ったレースには、走り方の助言はありません。</small>' : `<p>「${esc(A.head)}」</p>${L.map(line).join('')}`}</div>`;
+    $('#resultUI .cta').insertAdjacentHTML('beforebegin', `${adv}<button class="btn" id="rpOpen" style="width:100%;margin-top:12px">俯瞰でリプレイ</button>`);
+    const go = at => launch({ r3: 'replay', D, marks, at }, () => {}, () => {}, '結果');
+    $('#rpOpen').onclick = () => go(null); document.querySelectorAll('#resultUI [data-ra]').forEach(b => b.onclick = () => go(L[+b.dataset.ra].t));
   }
   // 航跡：要点はコピー、全部入りはファイル保存（claude.ai では downloads の機能を通す）。できない画面では枠に出す
   let saver = null; if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { saver = d; }, () => {});
@@ -57,14 +75,15 @@ const R3D = (() => {
     box.id = 'r3Box'; box.innerHTML = '<div>水面へ向かっています…</div>'; fr.title = 'レース'; fr.allow = 'fullscreen; screen-wake-lock'; fr.src = SRC; let re = 0; fr.onload = () => { let ok = 0; try { ok = fr.contentWindow.R3LD; } catch (e) { /* 開けなかった */ } if (!ok && re++ < 3) setTimeout(() => { fr.src = SRC + '-' + re; }, 500 * re); }; box.append(fr); document.body.append(box); document.documentElement.style.overflow = 'hidden';
     on = { msg, end, back, bl, box, fr, key: ++no, tm: setTimeout(() => fail('レースの画面を読み込めませんでした。'), LIMIT) };
   }
-  function open() { const R0 = R; if (R0 && !R0.done) launch({ r3: 'race', label: SC.label, q: pack(R0) }, m => finish(R0, m.o, m.trk), () => { if (R === R0) show('#scr-card'); }, '出走表'); }
+  function open() { const R0 = R; if (R0 && !R0.done) launch({ r3: 'race', label: SC.label, q: pack(R0) }, m => finish(R0, m), () => { if (R === R0) show('#scr-card'); }, '出走表'); }
   // 養成所の授業：L＝同期6人の能力（先頭が自分）。end(r)＝結果（途中でやめたら null）
   function drill(kind, tc, L, end, std, h) { const A = L.map(a => ({ ...ab({ ab: a, cls: a.cls, rid: a.id, name: a.name }), ftac: a.ftac, style: a.style })); launch({ r3: 'drill', kind, tc, me: A[0], cls: A.slice(1), std, h }, m => end(m.res), () => end(null), '授業'); }
   addEventListener('message', e => {
     if (!on || e.source !== on.fr.contentWindow || !e.data) return; const m = e.data;
     if (m.r3 === 'ready') { clearTimeout(on.tm); on.box.querySelector('div').remove(); on.fr.contentWindow.postMessage({ ...on.msg, key: on.key, set: OPT3.get() }, '*'); on.fr.focus(); }
     else if (m.r3 === 'ng') { clearTimeout(on.tm); fail('レースの画面を読み込めませんでした。通信を確かめて、もう一度開いてください。'); }
-    else if ((m.r3 === 'res' || m.r3 === 'drillEnd') && m.key === on.key) { const f = on.end; close(); f(m); }
+    else if ((m.r3 === 'res' || m.r3 === 'drillEnd' || m.r3 === 'replayEnd') && m.key === on.key) { const f = on.end; if (!m.more) close(); f(m); }
+    else if (m.r3 === 'bye' && m.key === on.key) close();   // ウイニングランが終わった。結果の画面は、もう後ろに出ている
   });
   $('#go').onclick = open;
 
