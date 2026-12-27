@@ -13,8 +13,8 @@
       <div class="sec"><h2>格別の優勝・優出</h2></div><table class="st"><tr><th>優勝</th><td>${row('優勝', L.v)}</td></tr><tr><th>優出</th><td>${row('優出', L.yu)}</td></tr></table>
       ${festLog()}${L.gen && L.gen.length ? `<div class="sec"><h2>家系</h2></div><table class="st">${L.gen.map(g => `<tr><td>${g.n}代目</td><td class="nm">${esc(g.name)}</td><td class="num">${g.sum.years}年・${g.sum.n}走・優勝${g.sum.vAll}</td><td class="nm">→ ${esc(g.to)}</td></tr>`).join('')}<tr><td>${L.gen.length + 1}代目</td><td class="nm">${esc(L.name)}</td><td class="num">${L.n}走・優勝${L.vAll}</td><td></td></tr></table>` : ''}
       ${L.from && (L.from.y > 1 || L.from.m > 1) ? `<p class="note">出走・着順・STの通算は ${L.from.y}年目${L.from.m}月から数えています（それより前の保存データには記録がないため）。</p>` : ''}
-      <div class="cta" style="margin-top:18px"><button class="btn primary" id="crSetup">トップへ</button></div>`;
-    $('#crBody').innerHTML = h;
+      <div class="cta" style="margin-top:18px"><button class="btn" id="crRoom">マイルーム</button><button class="btn primary" id="crSetup">トップへ</button></div>`;
+    $('#crBody').innerHTML = h; $('#crRoom').onclick = () => roomView();
     $('#crSetup').onclick = () => { goTop(); };
     show('#scr-career');
   }

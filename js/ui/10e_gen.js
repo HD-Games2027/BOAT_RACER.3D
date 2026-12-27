@@ -205,7 +205,7 @@
     const old = C.racers[0], k = kid.id, n = (C.gen || []).length + 1;
     if (C.kidPol && !C.kidPol.done) kidPolClose(C, kid);   // ⑦c2：成長方針の期を締める（記録は C.kidPolH に残る）
     const endY = C.ff ? C.ff.y - 1 : C.year - 1;   // 元のあなたの最後の年（早送りなら定年の年）
-    const rec = { n, name: old.name, sex: old.sex, to: K.name, y: endY, sum: lifeSum(C), love: C.love, kid: { ...K }, ms: C.ms ? { name: C.ms.name } : null };
+    const rec = { n, name: old.name, sex: old.sex, to: K.name, y: endY, sum: lifeSum(C), love: C.love, kid: { ...K }, ms: C.ms ? { name: C.ms.name } : null, mr: mrArc(C, endY) };
     Object.assign(rec.sum, { y: endY, years: endY - (old.dy ?? 1) + 1, age: endY - (old.b ?? 0) }); (C.gen = C.gen || []).push(rec);
     const retired = !!C.ff || (old.b != null && C.year - old.b > 55);
     // 前の師匠の印を外す

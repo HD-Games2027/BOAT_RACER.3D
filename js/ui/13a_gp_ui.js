@@ -160,10 +160,10 @@
         Rr.xpNote = (Rr.xpNote || '') + `　<b>トップスタート${up ? '：スタート↑' : ''}</b>`;
       }
     } catch (e) {}
-    // 性格：この走りの攻め具合（0〜100）へ、測れた割合×1%だけ近づける。小数のまま残し、表示は整数。自動運転・「結果だけ」では動かない
+    // 性格：この走りの攻め具合（0〜100）へ、測れた割合×1%だけ近づける。小数のまま残し、画面に出すのはことばだけ（数値の増減は出さない、2026-12-27 決定）。自動運転・「結果だけ」では動かない
     if (Rr.sty) {
       const ab = racer(0).ab, v = ab.style ?? 50; ab.style = Math.round((v + (Rr.sty.s - v) * STY_RATE * Rr.sty.w) * 1000) / 1000;
-      Rr.xpNote += `　走りの攻め具合 <b>${Math.round(Rr.sty.s)}</b>（性格 ${Math.round(ab.style)}・${styleLbl(ab.style)}${Math.abs(ab.style - v) < 0.005 ? '' : ab.style > v ? ' ↑強気へ' : ' ↓慎重へ'}）`;
+      Rr.xpNote += `　この走り：<b>${styleLbl(Rr.sty.s)}</b>${Math.abs(ab.style - v) < 0.005 ? '' : `（性格は少し${ab.style > v ? '強気' : '慎重'}へ）`}`;
     }
     Rr.talk = raceTalk(race, 'post'); save();
     try { NOTES.add(NOTES.fromRace(Rr, { y: C.year, m: C.month, grade: meet.grade, kind: race.kind })); } catch (e) {}

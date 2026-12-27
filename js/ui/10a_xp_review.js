@@ -50,7 +50,7 @@
     A.gotL = A.got.map(k => LBL[k]);
     A.xp = null; if (A.pts) C.bonusPts = (C.bonusPts || 0) + A.pts;   // 表彰ポイントは成績ポイントとして（能力調整でどの能力にも使える）
     C.awardLog = C.awardLog || [];
-    C.awardLog.push({ year: Y, got: A.gotL, mvp: A.mvp ? A.mvp.name : '' });
+    C.awardLog.push({ year: Y, got: A.gotL, mvp: A.mvp ? A.mvp.name : '', ...(A.got.length ? { me: [Math.round(A.me.rate * 100) / 100, A.me.w1, A.me.v, Math.round(A.me.prize)] } : {}) });
     return A;
   }
   // 表彰画面を閉じて後期の級別審査へ（年間の集計はここでリセット）
