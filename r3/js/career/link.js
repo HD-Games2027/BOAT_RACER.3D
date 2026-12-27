@@ -51,7 +51,7 @@ var R3L = (function () {
   function load(m) {
     if (cur) return; cur = m; var o = m.q.opt; put(m.q);
     wt = CRB.watch(race); sy = STY.watch(race);
-    var p = document.createElement('p'); p.id = 'r3Info'; p.textContent = m.label + '　' + o.meFr + '号艇　' + ENV.text(o.env) + FLOWV.text(o.flow); document.getElementById('stGo').prepend(p);
+    var p = document.createElement('p'); p.id = 'r3Info'; p.textContent = m.label + '　' + o.meFr + '号艇　' + ENV.text(o.env, o.month) + FLOWV.text(o.flow); document.getElementById('stGo').prepend(p);
     requestAnimationFrame(watch);
   }
   function done() { if (sent || !race.over) return; sent = true; var o = CRB.res(race, wt, cur.q.ids), s = STY.score(sy.m); if (s) o.sty = s; var v = cur.q.vic, me = cur.q.opt.meFr, win = !!v && o.order[0] === me && !o.flags[me], D = null, fx = null; try { D = MODE.replay(); fx = D ? RVW.facts(D) : null; } catch (e) { cur.rpe = String(e.message || e); } send({ r3: 'res', rpe: cur.rpe, key: cur.key, o: o, trk: track(), rp: D, fx: fx, more: win }); if (win) victory(v, o); }   // sty＝自分の走りの攻め具合（性格を動かす材料。自動運転を使ったら付けない）
@@ -77,6 +77,6 @@ var R3L = (function () {
     try { if (m.r3 === 'race' || m.r3 === 'drill') opts(m.set); if (m.r3 === 'race') load(m); if (m.r3 === 'replay') replay(m); } catch (x) { send({ r3: 'bad', key: m.key, e: String(x.message || x) }); throw x; }
     requestAnimationFrame(function () { requestAnimationFrame(function () { send({ r3: 'shown', key: m.key }); }); });   // 中身を描き終えた。親はここで準備の幕を外す
   });
-  addEventListener('load', function () { send({ r3: 'ready', v: '12/27 22:06', q: '0a308fe1' }); });   // drill.js まで読み終えてから知らせる
+  addEventListener('load', function () { send({ r3: 'ready', v: '12/27 22:47', q: 'f7fa7b9f' }); });   // drill.js まで読み終えてから知らせる
   return { put: put, send: send, stay: function () { return stay; } };
 })();

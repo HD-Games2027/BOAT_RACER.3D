@@ -434,7 +434,7 @@ body.topv #mapWrap { top: calc(64px + env(safe-area-inset-top)); }
   <select id="evDir"><option value="tail">追い風（ホームで1マークへ）</option><option value="head">向かい風</option><option value="left">左横風</option><option value="right">右横風</option></select></div>
   <label>天気</label><select id="evRain"></select>
   <label>日差し（晴れの日だけ）</label><select id="evSun"></select>
-  <small>雨が強いほど、遠くが見えにくくなり、ヘルメットに当たる雨粒が増えます。晴れの日だけ太陽が出ます。艇の走りは変わりません。</small>
+  <small>雨が強いほど、遠くが見えにくくなり、ヘルメットに当たる雨粒が増えます。12〜2月の開催では、雨が雪に変わります。晴れの日だけ太陽が出ます。艇の走りは変わりません。</small>
   <small>抽選：0〜5mが9割、6〜8mはまれ。波は風が強いほど高くなります。追い風はホームが速く、強いと差しが入りやすくなります。向かい風は起こしからの加速が鈍く、バックが速くなります。波が高いほど速さと横の踏ん張りが落ち、パワーのあるモーターほど影響が小さくなります。風7m以上か波8cm以上では、全艇に安定板が付きます（揺れにくい代わりに最高速が下がる）。走っている間は次のレースから変わります。</small>
   <label>自動で走る艇の数（自分のほかに）</label>
   <div id="rvN" style="display:flex;gap:5px;margin:4px 0 8px"></div>
@@ -506,7 +506,7 @@ window.R3LD = 1;
   addEventListener('load', function () { late = true; });
   function next() {
     if (i === L.length) { if (late) dispatchEvent(new Event('load')); return; }   // 取り直しで遅れたときは、読み終わりの合図をもう一度出す
-    var s = document.createElement('script'); s.src = L[i][0] + '?v=0a308fe1' + (n ? '-' + n : ''); s.onerror = again;
+    var s = document.createElement('script'); s.src = L[i][0] + '?v=f7fa7b9f' + (n ? '-' + n : ''); s.onerror = again;
     s.onload = function () { if (!window[L[i][1]]) return again(); i++; n = 0; next(); }; document.body.appendChild(s);
   }
   function again() {

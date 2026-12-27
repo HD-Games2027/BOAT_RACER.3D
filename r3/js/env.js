@@ -20,6 +20,11 @@ var ENV = (function () {
   };
   // 雨（122回目、ユーザーの希望）：強さの段階と1時間の雨量 mm。「強い雨」20〜30mm・「激しい雨」30〜50mm は気象庁の区分、その真ん中あたりの値。見え方だけに使う（rain_draw.js）。艇の走りには効かない
   var RAIN = [{ n: 'なし', mm: 0 }, { n: '小雨', mm: 2 }, { n: '雨', mm: 8 }, { n: '強い雨', mm: 25 }, { n: '激しい雨', mm: 45 }];
+  // 冬の雪（145回目、ユーザーの希望）：開催の月が12・1・2月なら、雨の段階をそのまま雪として見せる。mm は1時間に降る量（水に直した値）で、降雪量 cm/h とほぼ同じ数になる（新雪の密度を約100kg/m³とみて）
+  // 「弱い雪」1cm/h 未満・「強い雪」3cm/h 以上は気象庁の用語。いちばん上の段の名前と、量の値は仮。月が渡されなければ雨のまま
+  var SNOW = [{ n: 'なし', mm: 0 }, { n: '弱い雪', mm: 0.5 }, { n: '雪', mm: 2 }, { n: '強い雪', mm: 4 }, { n: 'とても強い雪', mm: 6 }];
+  function winter(m) { return m === 12 || m === 1 || m === 2; }
+  function falls(m) { return winter(m) ? SNOW : RAIN; }
   // 雨の抽選：雨の日の割合は2D版の天候と同じ（風5m以上は1/3、ほかは1/4）。雨の日の強さは 小雨50・雨30・強い雨15・激しい雨5%（仮）
   function drawRain(rnd, ws) { if (rnd() >= (ws >= 5 ? 1 / 3 : 1 / 4)) return 0; var r = rnd(); return r < 0.5 ? 1 : r < 0.8 ? 2 : r < 0.95 ? 3 : 4; }
   // 曇り（126回目）：2D版の天候と同じく、雨でない日は、風5m以上なら曇り、ほかは1/3が曇り。見え方だけに使う（sun_draw.js・rain_draw.js）
@@ -52,7 +57,8 @@ var ENV = (function () {
     var a = 1.9 * s.x + 1.3 * s.z, b = 0.83 * s.x - 1.7 * s.z; o.mx += K.WM * s.eH * pl * (0.6 * Math.sin(a * 0.5 + 2.1 * t) + 0.4 * Math.sin(b * 0.7 + 3.3 * t));
     return o;
   }
-  function text(c) { return !c ? '無風・波なし' : (c.ws ? DIR[c.dir] + ' ' + c.ws + 'm' : '無風') + (c.ws || c.wave ? '・波 ' + c.wave + 'cm' : '・波なし') + (c.rain ? '・' + RAIN[c.rain].n : c.cloud ? '・曇り' : '') + (c.stab ? '・安定板' : ''); }
-  return { K: K, DIR: DIR, RAIN: RAIN, drawRain: drawRain, drawCloud: drawCloud, cond: cond, waveOf: waveOf, draw: draw, apply: apply, grip: grip, force: force, text: text };
+  function text(c, m) {   // m 開催の月（なくてもよい）
+    return !c ? '無風・波なし' : (c.ws ? DIR[c.dir] + ' ' + c.ws + 'm' : '無風') + (c.ws || c.wave ? '・波 ' + c.wave + 'cm' : '・波なし') + (c.rain ? '・' + falls(m)[c.rain].n : c.cloud ? '・曇り' : '') + (c.stab ? '・安定板' : ''); }
+  return { K: K, DIR: DIR, RAIN: RAIN, winter: winter, falls: falls, drawRain: drawRain, drawCloud: drawCloud, cond: cond, waveOf: waveOf, draw: draw, apply: apply, grip: grip, force: force, text: text };
 })();
 if (typeof module !== 'undefined') module.exports = ENV;

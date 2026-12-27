@@ -83,7 +83,7 @@
       const pos = next.lineup.indexOf(0) + 1, c = meet.conds[next.day - 1];
       const rvIn = next.lineup.filter(id => rvOf(id));
       $('#srNext').innerHTML = `<div class="nextcard"><div><div class="t">あなたの次のレース</div><div class="h">${next.day}日目 ${meet.grad ? '' : next.rno + 'R '}${next.kind}</div>
-        <div class="s">${meet.venue == null ? '' : VN.race({ v: meet.venue, month: C.month, rno: next.rno }).time + '発走　'}${pos}号艇　${c.weather}・${c.ws ? dirLbl[c.dir] + c.ws + 'm' : '無風'}・波${c.wave}cm</div>${rvIn.length && !meet.grad ? `<div class="s" style="font-weight:900;color:#c2255c">ライバル対決：${rvIn.map(id => `${next.lineup.indexOf(id) + 1}号艇 ${esc(racer(id).name)}`).join('・')}</div>` : ''}</div>
+        <div class="s">${meet.venue == null ? '' : VN.race({ v: meet.venue, month: C.month, rno: next.rno }).time + '発走　'}${pos}号艇　${VN.wx(c.weather, meet.venue == null ? 0 : C.month)}・${c.ws ? dirLbl[c.dir] + c.ws + 'm' : '無風'}・波${c.wave}cm</div>${rvIn.length && !meet.grad ? `<div class="s" style="font-weight:900;color:#c2255c">ライバル対決：${rvIn.map(id => `${next.lineup.indexOf(id) + 1}号艇 ${esc(racer(id).name)}`).join('・')}</div>` : ''}</div>
         </div>${planHtml}<div class="cta" style="margin:8px 0 0"><button class="btn primary" id="crPlay">出走表へ</button></div>`;   // 当日の予定は出走表へのボタンの上
       $('#crPlay').onclick = () => { if (!meet.grad) E.applyPlan(C, meet, next.day, next.rno); save(); play(next); };
       bindPlan(meet);

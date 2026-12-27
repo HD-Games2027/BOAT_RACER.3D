@@ -226,7 +226,7 @@ const CH = (() => {
     if (next) {
       const c = m.conds[next.day - 1], rvIn = next.lineup.filter(id => id && rc(ch, id).rvc);
       $('#srNext').innerHTML = `<div class="nextcard"><div><div class="t">あなたの次のレース</div><div class="h">${next.day}日目 ${next.rno}R ${next.kind}</div>
-        <div class="s">${VN.race({ v: m.venue, month: monOf(m), rno: next.rno }).time}発走　${next.lineup.indexOf(0) + 1}号艇　${c.weather}・${c.ws ? dirLbl[c.dir] + c.ws + 'm' : '無風'}・波${c.wave}cm</div>${rvIn.length ? `<div class="s" style="font-weight:900;color:#c2255c">ライバル対決：${rvIn.map(id => `${next.lineup.indexOf(id) + 1}号艇 ${esc(rc(ch, id).name)}`).join('・')}</div>` : ''}</div>
+        <div class="s">${VN.race({ v: m.venue, month: monOf(m), rno: next.rno }).time}発走　${next.lineup.indexOf(0) + 1}号艇　${VN.wx(c.weather, monOf(m))}・${c.ws ? dirLbl[c.dir] + c.ws + 'm' : '無風'}・波${c.wave}cm</div>${rvIn.length ? `<div class="s" style="font-weight:900;color:#c2255c">ライバル対決：${rvIn.map(id => `${next.lineup.indexOf(id) + 1}号艇 ${esc(rc(ch, id).name)}`).join('・')}</div>` : ''}</div>
         <button class="btn primary" id="chPlay">出走表へ</button></div>`;
       $('#chPlay').onclick = () => play(next);
     } else {

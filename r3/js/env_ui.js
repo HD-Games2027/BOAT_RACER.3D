@@ -19,11 +19,12 @@ var ENVUI = (function () {
     var c = world.opt.env, a = !c || !c.ws ? 0.6 : c.dir === 'tail' ? 0 : c.dir === 'head' ? Math.PI : c.dir === 'left' ? Math.PI / 2 : -Math.PI / 2;
     U.uWv.value.set(Math.cos(a), Math.sin(a), c ? c.wave / 100 : 0, c ? Math.max(0, Math.min(1, (c.ws - 4) / 4)) : 0); RAINV.set(c); SUNV.set(c, world.opt.sun);
   }
-  function text() { return ENV.text(world.opt.env) + FLOWV.text(world.opt.flow); }
+  function text() { return ENV.text(world.opt.env, world.opt.month) + FLOWV.text(world.opt.flow); }
   function show() { el('envTx').textContent = text(); pick(); }
   // 出走前の画面：風と波の欄をタップすると開き、その場で選べる。開いている間は、下の機力・選手の表をしまう
   var open = false;
   function pick() {
+    names();
     var on = st.m === 'set' ? st.dir : st.m; el('envPick').hidden = !open; el('motTb').hidden = open; el('envLine').setAttribute('aria-expanded', open); el('envOp').textContent = open ? '閉じる ▲' : '変える ▼';
     el('envDirs').querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.d === on); });
     el('envWs').classList.toggle('off', st.m !== 'set'); el('envWsV').textContent = '風速 ' + st.ws + 'm'; el('envRain').value = st.rn; el('envSun').value = st.sn;
@@ -31,7 +32,13 @@ var ENVUI = (function () {
   el('envLine').addEventListener('click', function () { open = !open; pick(); });
   el('envDirs').addEventListener('click', function (e) { var d = e.target.dataset.d; if (!d) return; if (d === 'draw' || d === 'calm') st.m = d; else { st.m = 'set'; st.dir = d; if (!st.ws) st.ws = 1; } change(); });
   el('envWs').addEventListener('click', function (e) { var q = +e.target.dataset.s; if (!q) return; st.ws = Math.max(1, Math.min(8, st.ws + q)); st.m = 'set'; change(); });
-  ['envRain', 'evRain'].forEach(function (id) { el(id).innerHTML = '<option value="-1">レースごとに抽選</option>' + [0, CL, 1, 2, 3, 4].map(function (i) { return '<option value="' + i + '">' + (i === CL ? '曇り' : i ? ENV.RAIN[i].n : '晴れ') + '</option>'; }).join(''); el(id).addEventListener('change', function (e) { st.rn = +e.target.value; change(); }); });
+  // 天気の選択肢。冬の開催（world.opt.month）では、雨の名前を雪に替える
+  var wn = null;
+  function names() {
+    var w = ENV.winter(world.opt.month); if (w === wn) return; wn = w; var F = ENV.falls(world.opt.month);
+    ['envRain', 'evRain'].forEach(function (id) { el(id).innerHTML = '<option value="-1">レースごとに抽選</option>' + [0, CL, 1, 2, 3, 4].map(function (i) { return '<option value="' + i + '">' + (i === CL ? '曇り' : i ? F[i].n : '晴れ') + '</option>'; }).join(''); el(id).value = st.rn; });
+  }
+  names(); ['envRain', 'evRain'].forEach(function (id) { el(id).addEventListener('change', function (e) { st.rn = +e.target.value; change(); }); });
   ['envSun', 'evSun'].forEach(function (id) { el(id).innerHTML = SN.map(function (q, i) { return '<option value="' + i + '">' + q[0] + '</option>'; }).join(''); el(id).addEventListener('change', function (e) { st.sn = +e.target.value; change(); }); });
   function apply() { el('evBody').hidden = st.m !== 'set'; el('evM').value = st.m; el('evWs').value = st.ws; el('evWsV').textContent = st.ws + 'm'; el('evDir').value = st.dir; el('evRain').value = st.rn; el('evSun').value = st.sn; }
   function change() { save(); apply(); if (!world.go) { draw(); WLD.setFrame(world, world.me.fr); show(); MOTUI.table(); } }   // 走っている間は次のレースから
