@@ -20,7 +20,7 @@ var WLD = (function () {
   };
   function cfgOf(k) { var c = STRAT[k]; return { ST: k, LANE: c.LANE, LANE2: c.LANE2, LOOK: 40, TRIG: c.TRIG, DROP_LEV: c.DROP_LEV, DROP_T: c.DROP_T, RG: c.RG, CUT: 90, EXIT: 155, EXIT_LIM: 25, GAP: 3.5 }; }
   // 設定の初期値。st・pr は相手ごとの戦法・性格（0＝慎重〜1＝強気）、meSt は自分の自動運転の戦法（null＝共通の設定 AP.C）、seed は好みの線の乱数（null＝毎回ちがう）
-  function defOpt() { return { n: 1, st: ['sen', 'sashi', 'makuri', 'sen', 'makuri'], pr: [0.5, 0.5, 0.5, 0.5, 0.5], wake: true, hit: true, cap: 90, meFr: 4, meSt: null, mePr: 0.5, seed: null, start: false, pit: false, mot: null, ab: null, env: null, tune: null, fight: false, fav: null, cmin: null, fixed: false };   // fight：ピット離れからのとき、進入争いをする（93回目・lineup.js）。fav：枠番の順の得意戦法（なければ ab.tac、それもなければ st） // pit：start のとき、ピット離れから始める（33回目l）。
+  function defOpt() { return { n: 1, st: ['sen', 'sashi', 'makuri', 'sen', 'makuri'], pr: [0.5, 0.5, 0.5, 0.5, 0.5], wake: true, hit: true, cap: 90, meFr: 4, meSt: null, mePr: 0.5, seed: null, start: false, pit: false, mot: null, ab: null, env: null, tune: null, fight: false, fav: null, cmin: null, fixed: false, venue: null };   // fight：ピット離れからのとき、進入争いをする（93回目・lineup.js）。fav：枠番の順の得意戦法（なければ ab.tac、それもなければ st） // pit：start のとき、ピット離れから始める（33回目l）。
     // start：待機位置から大時計でスタートする（レース）。false＝横一線で待ち、握ると走り出す（練習）
   }
 
@@ -48,7 +48,7 @@ var WLD = (function () {
     b.S = newS(w, b); b.A = newA(w, b); return b;
   }
   function make(opt) {
-    var o = defOpt(); for (var k in opt) o[k] = opt[k];
+    var o = defOpt(); for (var k in opt) o[k] = opt[k]; _C.setVenue(o.venue);   // 場の形（null＝今までのコース）
     var w = { t: 0, t0: 0, go: false, opt: o, me: null, rivals: [], inp: { th: 0, thr: 0, on: false }, ev: { hitT: 0, hitJ: 0, hitN: 0, jRow: 0, who: 0, mkT: 0, mkN: 0, mkRow: 0, foul: null, foulT: 0 }, wmap: _WM.make(), onStart: null, onHit: null, onMark: null, onWall: null, onFoul: null, motOf: null, tuneOf: null, _all: [], _src: [] };
     w.waveOf = function (b) { return waveQ(w, b.W); }; _FL.reset(w);
     w.me = newBoat(w, -1, o.meFr); place(w.me.S, _C.START.x, _C.START.z, _C.START.psi);
@@ -84,7 +84,7 @@ var WLD = (function () {
   // ---- 並べる・スタート・やり直し ----
   // 複数艇のときは横一直線（内から枠番の順）。相手は自分がスタートするまで止まって待つ
   function lineUp(w) {
-    if (w.go) return;
+    if (w.go) return; _C.setVenue(w.opt.venue);
     if (w.opt.start) { // 待機位置（start.js）
       w.sg = { t0: null }; [w.me].concat(w.rivals).forEach(function (b) { b.S = newS(w, b); b.W.pts.length = 0; b.A = newA(w, b); b.wall.side = 1; b.pt = null; b.co = b.fr; b.sl = null; _SG.put(w, b, b.i < 0 ? w.opt.mePr : w.opt.pr[b.i]); if (w.opt.pit) _PT.put(w, b); }); _LU.plan(w); return;
     }

@@ -30,7 +30,7 @@
       ${R.lines.map(x => sayH(x.id, x.text)).join('')}
       ${R.old != null ? `<p class="note" style="margin:4px 0 0">${nm(R.old)}とは別れた。</p>` : ''}
       <div class="cta" style="margin:12px 0 0"><button class="btn primary" id="lvOk">閉じる</button></div>`;
-    const done = R => { save(); el.querySelector('div').innerHTML = resH(R); el.querySelector('#lvOk').onclick = () => { el.remove(); if (R.k === 'wed' || R.k === 'kid' || R.k === 'p30' || R.k === 'rem') hub(); modalNext(); }; };   // 結婚は名前が変わるので画面を描き直す
+    const done = R => { save(); el.querySelector('div').innerHTML = resH(R); el.querySelector('#lvOk').onclick = () => { el.remove(); if (R.k === 'wed' || R.k === 'kid' || R.k === 'p30' || R.k === 'rem') keepScroll(hub); modalNext(); }; };   // 結婚は名前が変わるので画面を描き直す
     let html;
     const infoBtn = '<div class="cta" style="margin:12px 0 0"><button class="btn primary" id="famOk">閉じる</button></div>';
     if (q.k === 'kpol') {   // ⑦c2：子供の成長方針（前期・後期の初め）

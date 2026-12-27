@@ -47,7 +47,7 @@ store.onApply(keys => {
   if (!$('#scr-setup').hidden) buildSetup();
   else if (!$('#scr-ab').hidden) CR.hub();
   else if (!$('#scr-title').hidden) goTop();
-  else if (!$('#scr-career').hidden && keys.includes('hagashira.career.s2')) CR.hub();
+  else if (!$('#scr-career').hidden && keys.includes('hagashira.career.s2')) { const y = window.scrollY; CR.hub(); window.scrollTo(0, y); }   // 読んでいる途中で上へ戻さない
 });
 store.onStatus(st => {
   const el = $('#syncInfo'); if (!el) return;

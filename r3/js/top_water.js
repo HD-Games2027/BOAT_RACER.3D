@@ -56,10 +56,15 @@ var TOPW = (function () {
   }
 
   // ---------- 岸・ピット（水面の上にかぶせる） ----------
+  // 場の形（CRS.V）。lineB＝スタートラインの所の岸。skew＝ラインの絵を、傾いたラインと岸に合わせてずらす（z0 の高さの x は動かさない）
+  function lineB() { return CRS.V.tilt ? CRS.standZ(CRS.lineX(50)) + 1.2 : B; }
+  function skew(c, z0) { var t = CRS.V.tilt, q; if (!t) return; q = (lineB() - Z0) / (B - Z0); c.transform(1, 0, t * q, q, t * (Z0 * (1 - q) - (z0 || 0)), Z0 * (1 - q)); }
+  function basin(c) { if (!CRS.V.tilt) return round(c, L, T0, R - L, B - T0, 14); c.moveTo(L, CRS.bankZ(L)); c.lineTo(R, CRS.bankZ(R)); c.lineTo(R, CRS.standZ(R) + 1.2); c.lineTo(L, CRS.standZ(L) + 1.2); c.closePath(); }
   function shore(c, V) {
-    c.fillStyle = '#1a2c33'; c.beginPath(); c.rect(V.x0 - 5, V.y0 - 5, V.w + 10, V.h + 10); round(c, L, T0, R - L, B - T0, 14); c.fill('evenodd');
-    c.beginPath(); round(c, L, T0, R - L, B - T0, 14); c.strokeStyle = 'rgba(190,235,250,.22)'; c.lineWidth = 0.8; c.stroke();
-    if (V.y0 + V.h > B) { c.fillStyle = '#2a3f47'; c.fillRect(L - 60, B, R - L + 120, V.y0 + V.h - B + 5); c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(L, B, R - L, 0.5); }
+    c.fillStyle = '#1a2c33'; c.beginPath(); c.rect(V.x0 - 5, V.y0 - 5, V.w + 10, V.h + 10); basin(c); c.fill('evenodd');
+    c.beginPath(); basin(c); c.strokeStyle = 'rgba(190,235,250,.22)'; c.lineWidth = 0.8; c.stroke();
+    if (CRS.V.tilt) { var za = CRS.standZ(L) + 1.2, zb = CRS.standZ(R) + 1.2; c.fillStyle = '#2a3f47'; c.beginPath(); c.moveTo(L, za); c.lineTo(R, zb); c.lineTo(R, za + 90); c.lineTo(L, za + 90); c.fill(); }
+    else if (V.y0 + V.h > B) { c.fillStyle = '#2a3f47'; c.fillRect(L - 60, B, R - L + 120, V.y0 + V.h - B + 5); c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(L, B, R - L, 0.5); }
     if (V.x0 < -215) pit(c, V);
   }
   function pit(c, V) {
@@ -71,7 +76,7 @@ var TOPW = (function () {
   // ---------- 浮き・帯・ターンマーク ----------
   var floats = []; (function () { for (var x = -230; x <= 230; x += 20) floats.push([x, -78]); for (var z = -78; z <= 62; z += 20) { floats.push([245, z]); if (z < 20) floats.push([-258, z]); } })();   // 外側のブイ（scene.js と同じ位置）
   function buoys(c, V, T) {
-    var m = 1 / V.sc, r = Math.max(0.48, 1.2 * m); c.fillStyle = '#fbbf24'; c.beginPath(); floats.forEach(function (p) { if (hit(V, p[0], p[1], 2)) { c.moveTo(p[0] + r, p[1]); c.arc(p[0], p[1], r, 0, 7); } }); c.fill();
+    var m = 1 / V.sc, r = Math.max(0.48, 1.2 * m); c.fillStyle = '#fbbf24'; c.beginPath(); floats.forEach(function (p) { var z = CRS.V.tilt ? Math.max(CRS.bankZ(p[0]) + 5, Math.min(CRS.standZ(p[0]) - 4, p[1])) : p[1]; if (hit(V, p[0], z, 2)) { c.moveTo(p[0] + r, z); c.arc(p[0], z, r, 0, 7); } }); c.fill();
     // 小回り防止の帯（物理の当たりと同じ区間・同じ半幅）と小回り防止ブイ
     c.lineWidth = Math.max(CRS.WALL_HALF * 2, 1.5 * m); c.strokeStyle = 'rgba(255,170,110,.75)'; c.setLineDash([1.6, 1.2]); c.beginPath(); CRS.SEGS.forEach(function (g) { c.moveTo(g.a, 0); c.lineTo(g.b, 0); }); c.stroke(); c.setLineDash([]);
     c.fillStyle = '#ff6a1f'; c.beginPath(); c.arc(CRS.BUOY_X, 0, Math.max(0.6, 2 * m), 0, 7); c.fill();
@@ -95,18 +100,18 @@ var TOPW = (function () {
   function checker(c, V, T, a) {   // 1マーク側へ幅10m・2.5m角（3D版 goal_line.js と同じ位置）
     if (a <= 0 || !(V.x0 < LX + 12 && V.x0 + V.w > LX - 2)) return; var W = 10, H = B - 1.2 - Z0 + 1.2, P = 6;
     if (!ck) { var s = canvas(W * P, Math.round(H * P)), g = s.getContext('2d'); for (var i = 0; i < 4; i++) for (var j = 0; j * 2.5 < H; j++) { g.fillStyle = (i + j) % 2 ? '#0d2733' : '#eaf7ff'; g.fillRect(i * 2.5 * P, j * 2.5 * P, 2.5 * P, 2.5 * P); } ck = sunk(s, P, 40, [0.35, 0.2, 31]); }
-    var w = sway(ck, T); c.globalAlpha = 0.3 * a; c.drawImage(w, LX - ck.pad / P, Z0, w.width / P, H); c.globalAlpha = 1;
+    var w = sway(ck, T); c.save(); skew(c); c.globalAlpha = 0.3 * a; c.drawImage(w, LX - ck.pad / P, Z0, w.width / P, H); c.restore();
   }
   function goalText(c, V, T, a) {   // 「GOAL」：文字の上端がゴールライン。右へ90度回して、艇が来る側に置く
     if (a <= 0 || !(V.x0 < LX + 2 && V.x0 + V.w > LX - 24)) return; var P = 8, F = 17;
     if (!gl) { var f = '900 ' + F * P + 'px "Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif', s = canvas(8, 8), g = s.getContext('2d'); g.font = f; var m = g.measureText('GOAL'), as = m.actualBoundingBoxAscent; s.width = Math.ceil(m.width) + 8; s.height = Math.ceil(as) + 8; g = s.getContext('2d'); g.font = f; g.fillStyle = '#eaf7ff'; g.fillText('GOAL', 4, 4 + as); gl = sunk(s, P, 40, [0.55, 0.3, 9]); }
-    var w = sway(gl, T); c.save(); c.translate(LX, (Z0 + B) / 2); c.rotate(Math.PI / 2); c.globalAlpha = 0.5 * a; c.drawImage(w, -w.width / P / 2, -4 / P, w.width / P, w.height / P); c.restore();
+    var w = sway(gl, T); c.save(); skew(c); c.translate(LX, (Z0 + B) / 2); c.rotate(Math.PI / 2); c.globalAlpha = 0.5 * a; c.drawImage(w, -w.width / P / 2, -4 / P, w.width / P, w.height / P); c.restore();
   }
-  function line(c, V) { c.fillStyle = 'rgba(255,255,255,.75)'; c.fillRect(LX - Math.max(0.12, 0.6 / V.sc), Z0, Math.max(0.24, 1.2 / V.sc), B - Z0); }
+  function line(c, V) { c.fillStyle = 'rgba(255,255,255,.75)'; c.save(); skew(c); c.fillRect(LX - Math.max(0.12, 0.6 / V.sc), Z0, Math.max(0.24, 1.2 / V.sc), B - Z0); c.restore(); }
 
   // ---------- 岸の大時計・吹き流し ----------
   function clock(c, V, t) {   // 1周12秒、真上が0秒。扇＝スタート有効（0〜1秒。色は dial.js）
-    var X = LX, Y = B + 7, r = 3.6; if (!hit(V, X, Y, 8)) return; function an(s) { return -Math.PI / 2 + s / 6 * Math.PI; }
+    var Y = lineB() + 7, X = CRS.lineX(CRS.V.tilt ? Y : 0), r = 3.6; if (!hit(V, X, Y, 8)) return; function an(s) { return -Math.PI / 2 + s / 6 * Math.PI; }
     c.save(); c.translate(X, Y); c.rotate(-V.rot || 0); X = Y = 0; c.fillStyle = '#10181c'; c.fillRect(X - 6, Y - 5, 12, 10); c.fillStyle = '#05090b'; c.strokeStyle = '#fff'; c.lineWidth = 0.35; c.beginPath(); c.arc(X, Y, r, 0, 7); c.fill(); c.stroke();
     c.fillStyle = DIAL.band('rgba(34,211,107,.6)', .85); c.beginPath(); c.moveTo(X, Y); c.arc(X, Y, r - 0.35, an(0), an(1)); c.fill();
     for (var i = 0; i < 12; i++) { var a = an(i), l = i % 3 ? 0.75 : 1.1; c.strokeStyle = i ? 'rgba(230,240,245,.9)' : '#ff6a1f'; c.lineWidth = i ? 0.22 : 0.45; c.beginPath(); c.moveTo(X + Math.cos(a) * (r - 0.3), Y + Math.sin(a) * (r - 0.3)); c.lineTo(X + Math.cos(a) * (r - l), Y + Math.sin(a) * (r - l)); c.stroke(); }
@@ -118,6 +123,6 @@ var TOPW = (function () {
     for (var i = 0; i < 5; i++) { var a = i / 5, b = a + 0.2, xa = 0.4 + a * len, xb = 0.4 + b * len, wa = 0.375 - 0.175 * a, wb = 0.375 - 0.175 * b, ya = Math.sin(T * fq - a * 4) * fl * a * 1.6, yb = Math.sin(T * fq - b * 4) * fl * b * 1.6; c.fillStyle = i % 2 ? '#f4f4f4' : '#e8402a'; c.beginPath(); c.moveTo(xa, ya - wa); c.lineTo(xb, yb - wb); c.lineTo(xb, yb + wb); c.lineTo(xa, ya + wa); c.fill(); }
     c.restore();
   }
-  function socks(c, V, T, e) { [[LX - 12, B + 5], [-207, T0 - 3], [185, T0 - 3]].forEach(function (p) { if (hit(V, p[0], p[1], 9)) sock(c, T, e, p[0], p[1], 1.5); }); }
-  return { L: L, R: R, T: T0, B: B, Z0: Z0, hit: hit, water: water, shore: shore, buoys: buoys, checker: checker, goalText: goalText, line: line, clock: clock, sock: sock, socks: socks, fonts: function () { gl = null; } };
+  function socks(c, V, T, e) { [[CRS.lineX(CRS.V.tilt ? 50 : 0) - 12, lineB() + (CRS.V.tilt ? 6 : 5)], [-207, (CRS.V.tilt ? CRS.bankZ(-207) : T0) - 3], [185, (CRS.V.tilt ? CRS.bankZ(185) : T0) - 3]].forEach(function (p) { if (hit(V, p[0], p[1], 9)) sock(c, T, e, p[0], p[1], 1.5); }); }
+  return { skew: skew, L: L, R: R, T: T0, B: B, Z0: Z0, hit: hit, water: water, shore: shore, buoys: buoys, checker: checker, goalText: goalText, line: line, clock: clock, sock: sock, socks: socks, fonts: function () { gl = null; } };
 })();

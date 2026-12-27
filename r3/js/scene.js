@@ -93,17 +93,18 @@ for (var z = -78; z <= 62; z += 20) { buoys.push([245, z]); if (z < 20) buoys.pu
 var bInst = new THREE.InstancedMesh(bg, bm, buoys.length), mtx = new THREE.Matrix4();
 buoys.forEach(function (b, i) { mtx.makeTranslation(b[0], 0.15, b[1]); bInst.setMatrixAt(i, mtx); });
 scene.add(bInst);
-// スタンド
+// スタンド（SHORE_G＝スタンド側の物をまとめた親。場の形に合わせて venue_draw.js が動かす）
+var SHORE_G = new THREE.Group(); scene.add(SHORE_G);
 var st = new THREE.Group(), gm = new THREE.MeshLambertMaterial({ color: 0x9aa3a8 }), gm2 = new THREE.MeshLambertMaterial({ color: 0x6f7a80 });
 for (var r = 0; r < 6; r++) { var s1 = new THREE.Mesh(new THREE.BoxGeometry(420, 2.2, 6), r % 2 ? gm : gm2); s1.position.set(0, 1.1 + r * 2.2, 78 + r * 5); st.add(s1); }
 var roof = new THREE.Mesh(new THREE.BoxGeometry(430, 1.2, 40), new THREE.MeshLambertMaterial({ color: 0xe8ecef })); roof.position.set(0, 19, 95); st.add(roof);
 var wall = new THREE.Mesh(new THREE.BoxGeometry(520, 1.0, 1.5), new THREE.MeshLambertMaterial({ color: 0x324048 })); wall.position.set(0, 0.3, 70); st.add(wall);
-scene.add(st);
+SHORE_G.add(st);
 // 大時計
 var ck = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 0.6, 40), new THREE.MeshLambertMaterial({ color: 0xffffff }));
-ck.rotation.x = Math.PI / 2; ck.position.set(-40, 14, 68); scene.add(ck);
-var ckp = new THREE.Mesh(new THREE.BoxGeometry(0.6, 9, 0.6), gm2); ckp.position.set(-40, 4.5, 68.5); scene.add(ckp);
+ck.rotation.x = Math.PI / 2; ck.position.set(-40, 14, 68); SHORE_G.add(ck);
+var ckp = new THREE.Mesh(new THREE.BoxGeometry(0.6, 9, 0.6), gm2); ckp.position.set(-40, 4.5, 68.5); SHORE_G.add(ckp);
 // 標識ポール
-[[-20, 62], [20, 62], [60, 62]].forEach(function (p) { var pl = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 8, 8), new THREE.MeshLambertMaterial({ color: 0xf2f2f2 })); pl.position.set(p[0], 4, p[1]); scene.add(pl); });
+[[-20, 62], [20, 62], [60, 62]].forEach(function (p) { var pl = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 8, 8), new THREE.MeshLambertMaterial({ color: 0xf2f2f2 })); pl.position.set(p[0], 4, p[1]); SHORE_G.add(pl); });
 // 遠くの陸
 var land = new THREE.Mesh(new THREE.BoxGeometry(1600, 14, 40), new THREE.MeshLambertMaterial({ color: 0x5f7f62 })); land.position.set(0, 5, -470); scene.add(land);

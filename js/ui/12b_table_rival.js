@@ -146,7 +146,7 @@
     return t ? `<span class="lvtag ${k}">${t}</span>` : '';
   }
   function likeBind() {
-    document.querySelectorAll('[data-like]').forEach(b => b.onclick = () => { if (E.loveLike(C, +b.dataset.like)) { save(); hub(); } });
+    document.querySelectorAll('[data-like]').forEach(b => b.onclick = () => { if (E.loveLike(C, +b.dataset.like)) { save(); keepScroll(hub); } });
   }
   function rvCmpBox() {
     const cmp = C.rvCmp; if (!cmp) return '';

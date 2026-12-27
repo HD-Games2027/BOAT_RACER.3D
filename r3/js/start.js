@@ -60,7 +60,7 @@ var STG = (function () {
   function bowX(S) { return S.x + (_PH.P.hullC + 1.5) * Math.cos(S.psi); } // 切っ先の x
   // 起こす位置の目安 [m]。sl＝スローか（省くと3コースまでスロー）。98回目：4コースのスローと、3コースのダッシュ（カド）
   function runOf(co, sl) { var s0 = co <= 3; if (sl == null || !!sl === s0) return K.RUN[co]; return sl ? K.RUN[3] + 5 * (co - 3) : K.RUN[4] - 8 * (4 - co); }
-  function togo(S) { return _C.LINE_X - bowX(S); }                          // 切っ先からラインまで [m]
+  function togo(S) { var t = _C.V.tilt; if (!t) return _C.LINE_X - bowX(S); var a = Math.atan(S.hs || 0); return (_C.lineX(S.z) - S.x) / (Math.cos(a) + t * Math.sin(a)) - (_PH.P.hullC + 1.5) * Math.cos(S.psi - a); }                          // 切っ先からラインまで [m]
   function clock(w) { return w.sg && w.sg.t0 != null ? w.t - w.sg.t0 : null; } // 大時計の秒（0秒前は負）。動いていなければ null
   // 今の距離 d・速さ u で流れ続けるとき、起こせば ST が aim になる時刻（大時計の秒）。t＝今の大時計の秒
   function tapAt(t, d, aim, S) { var ui = table(eS(S)).idle; for (var q = t; q < 0; q += 0.02) if (q + need(ui, d - ui * (q - t), S) >= aim) return q; return 0; }
@@ -74,24 +74,28 @@ var STG = (function () {
   function aimAb(ab, pers, seed) { function r(k) { return rnd(seed == null ? null : seed * 1.37 + k); } return _SK.aim(ab, pers, r(0.11), r(0.53), r(0.79)); }
   function put(w, b, pers) {
     var S = b.S, ui = table(eS(S)).idle, run = runOf(b.co, b.sl);
-    S.x = _C.LINE_X - run - ui * Math.max(0, K.LEAD - need(ui, run, eS(S))) - (_PH.P.hullC + 1.5); S.z = _C.lineZ(b.co); S.psi = 0; S.u = ui; S.thr = K.IDLE;
-    b.sg = { z0: S.z, ovT: null, aim: (b.ab ? aimAb.bind(null, b.ab) : aimOf)(pers, w.opt.seed == null ? null : w.opt.seed * 7.13 + b.fr * 1.71), oko: null, over: false, free: false };
+    S.x = _C.LINE_X - run - ui * Math.max(0, K.LEAD - need(ui, run, eS(S))) - (_PH.P.hullC + 1.5); S.z = _C.lineZ(b.co); S.psi = 0; tilt(b); S.u = ui; S.thr = K.IDLE;
+    b.sg = { z0: _C.lineZ(b.co), ovT: null, aim: (b.ab ? aimAb.bind(null, b.ab) : aimOf)(pers, w.opt.seed == null ? null : w.opt.seed * 7.13 + b.fr * 1.71), oko: null, over: false, free: false };
     // 60回目：風の読み違い。風で変わる助走の時間を、選手が割合 WE0−WE1×スタート能力（標準偏差）だけ読み違える。読み違いだけではフライングしない（WEM まで）
     if (S.eT != null) { var sd = w.opt.seed == null ? null : w.opt.seed * 3.71 + b.fr * 2.93, a1 = Math.max(1e-9, rnd(sd)), z1 = Math.sqrt(-2 * Math.log(a1)) * Math.cos(2 * Math.PI * rnd(sd == null ? null : sd + 0.41)), er = z1 * (K.WE0 - K.WE1 * (b.ab ? b.ab.start : 80) / 100) * Math.abs(need(ui, run, S) - need(table().idle, run)); if (b.sg.aim > K.WEM) b.sg.aim = Math.max(K.WEM, b.sg.aim + er); }
     hold(b);
   }
+  // 振りのあるコース：助走の向き S.hs を決め（course.js の headOf）、ラインまでの道のりを変えずに、その線の上へ置き直す（S.z＝ラインを越えるときの z）
+  function slow(b) { return b.sl == null ? b.co <= 3 : !!b.sl; }
+  function headFor(co, sl) { return _C.headOf(_C.lineZ(sl ? 1 : Math.min(4, co))); }   // 組のいちばん内：スローは1コース、ダッシュは4コース（3コースのカドは自分）
+  function tilt(b) { var S = b.S; if (!_C.V.tilt) return; S.hs = headFor(b.co, slow(b)); var a = Math.atan(S.hs), d = _C.LINE_X - S.x, z = S.z; S.x = _C.lineX(z) - d * Math.cos(a); S.z = z + d * Math.sin(a); S.psi = a; }
   function hold(b) { b.A.pre = true; b.A.hold = b.S.z; } // ラインを越えるまで、自分の進路をまっすぐ（自動運転が最初のコマで進路を決めないよう、置いた時点で印を付ける）
   function begin(w) { w.sg.t0 = w.t + K.LEAD; }
   // 位置どりを飛ばしたあと（119回目、ユーザー決定 2026-12-27）：いちばん先に起こす艇（ふつうはダッシュ）の起こしまで、最低 SKIP 秒あける。
   //  足りない秒数だけ全艇を微速で流れる分うしろへ下げ、大時計も同じだけ戻す（起こす位置・助走・STは変わらない）
   function wait(w) {
     var t = clock(w), bs = [w.me].concat(w.rivals), ex = K.SKIP - (Math.min.apply(null, bs.map(function (b) { return tapAt(t, togo(b.S), b.sg.aim, b.S); })) - t);
-    if (ex > 0) { bs.forEach(function (b) { b.S.x -= table(eS(b.S)).idle * ex; }); w.sg.t0 += ex; }
+    if (ex > 0) { bs.forEach(function (b) { var dx = table(eS(b.S)).idle * ex, t = b.S.hs || 0; if (t) { dx /= Math.sqrt(1 + t * t); b.S.z += t * dx; } b.S.x -= dx; }); w.sg.t0 += ex; }
   }
   // ラインを越えるまでのレバー。thr＝自分の入力か自動運転が出したレバー
   function lever(w, b, thr) {
     var g = b.sg, t = clock(w), S = b.S; if (!g || g.over) return thr;
-    var d = togo(S); if (d <= 0) { g.over = true; g.ovT = w.t; b.A.pre = false; return thr; }
+    var d = togo(S); if (d <= 0) { g.over = true; g.ovT = w.t; b.A.pre = false; if (S.hs) b.A.ei = 0; return thr; }   // S.hs：斜めの助走の間にたまった「向きのずれ」（自動運転の積分）は、越えたら忘れる
     if (b.auto || b.wd != null) { // 56回目b：欠場の手動の艇も自動で起こす
       b.A.pre = true; if (b.A.hold == null) b.A.hold = S.z;      // 越えるまでは自分の進路をまっすぐ
       // 38回目：起こす前（微速）は速さを微速の値として見積もる。隣の波で微速が少し速くなると、表の「全開で加速し始めた所」と取り違えて、残りの時間を短く見ていた（3号艇が2号艇の波で約0.03秒遅れた）
@@ -106,14 +110,14 @@ var STG = (function () {
   function locked(w, b) { return !!(w.sg && b.sg && !b.sg.over && !(b.pt && !b.pt.set)); } // ピット離れ〜コースに入るまで（pit.js）は動かせる
   // ラインまで自分の進路 z0 を保つモーター角 [rad]（波などで流されたときだけ、最大5°で戻す）
   function keep(b) {
-    var S = b.S, e = Math.atan2(S.z - b.sg.z0, 40) - S.psi - Math.atan2(S.v, Math.max(1, S.u)), lim = (S.u < 3 && Math.abs(S.z - b.sg.z0) > 0.5 ? 14 : 5) * _PH.D;   // 60回目：微速で0.5m以上ずれているとき（ピット離れから入った直後）は14°まで
+    var S = b.S, hs = S.hs || 0, dz = _C.zLine(S.x, S.z, hs) - b.sg.z0, e = Math.atan2(dz, 40) + (hs ? Math.atan(hs) : 0) - S.psi - Math.atan2(S.v, Math.max(1, S.u)), lim = (S.u < 3 && Math.abs(dz) > 0.5 ? 14 : 5) * _PH.D;   // 60回目：微速で0.5m以上ずれているとき（ピット離れから入った直後）は14°まで
     return Math.max(-lim, Math.min(lim, 1.6 * e - 0.35 * S.r));
   }
   // 越えたあと：自分のハンドルの効き 0〜1（FREE_T 秒でなめらかに戻る）
   function ease(w, b) { var g = b.sg; if (!w.sg || !g || g.ovT == null) return 1; var x = (w.t - g.ovT) / K.FREE_T; return x >= 1 ? 1 : x * x * (3 - 2 * x); }
   // 起こした後の ST0 のバー：今の速さから全開で残り時間を走ると、ちょうど0秒にラインへ着く位置の x。なければ null
-  function barX(w, b) { var t = clock(w), g = b.sg; return !g || g.oko == null || g.over || t >= 0 ? null : _C.LINE_X - dist(b.S.u, -t, b.S); }
+  function barX(w, b) { var t = clock(w), g = b.sg; return !g || g.oko == null || g.over || t >= 0 ? null : _C.lineX(b.S.z) - dist(b.S.u, -t, b.S); }
   function stText(st, dq) { return dq === 'L' ? 'L' : st == null ? '—' : (dq === 'F' ? 'F' : '') + '.' + ('0' + Math.min(99, Math.floor(Math.abs(st) * 100 + 1e-6))).slice(-2); } // ST の書き方：.15／F.03／L
-  return { K: K, runOf: runOf, table: table, need: need, bowX: bowX, togo: togo, clock: clock, tapAt: tapAt, put: put, hold: hold, begin: begin, wait: wait, lever: lever, locked: locked, keep: keep, ease: ease, barX: barX, stText: stText };
+  return { K: K, headFor: headFor, runOf: runOf, table: table, need: need, bowX: bowX, togo: togo, clock: clock, tapAt: tapAt, put: put, hold: hold, begin: begin, wait: wait, lever: lever, locked: locked, keep: keep, ease: ease, barX: barX, stText: stText };
 })();
 if (typeof module !== 'undefined') module.exports = STG;

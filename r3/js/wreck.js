@@ -52,7 +52,7 @@ var WRK = (function () {
     for (var t = 0; t < K.PRE; t += K.H) {
       PH.step(a, io, K.H); PH.step(b, io, K.H); q = Math.hypot(a.x - b.x, a.z - b.z); g = Math.min(g, q);
       if (PH.markGap(a, m.x, m.z) < Math.min(0.05, mk - 0.05)) g = Math.min(g, 1);
-      if (Math.abs(a.x) < 150 && a.z * S.z < 0 && Math.abs(S.z) > 0.8 || Math.abs(a.z) > _C.STAND_Z - 2) g = Math.min(g, 1.5);
+      if (Math.abs(a.x) < 150 && a.z * S.z < 0 && Math.abs(S.z) > 0.8 || Math.abs(a.z) > _C.standZ(a.x) - 2) g = Math.min(g, 1.5);
     }
     return q0 < K.CLR && g > K.HIT ? Math.min(g + 0.3 * (q - q0), K.CLR + q) : g;   // もう近くにいるときは、当たらずに離れていくほど良い
   }

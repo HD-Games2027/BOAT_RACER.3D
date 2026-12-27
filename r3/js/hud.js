@@ -19,10 +19,10 @@ function drawMini() {
   mc.clearRect(0, 0, w, h);
   mc.fillStyle = 'rgba(16,50,64,.72)'; mc.fillRect(0, 0, w, h);
   function X(x) { return w / 2 + x * sc; } function Y(z) { return h / 2 + (z - (-8)) * sc; }
-  mc.fillStyle = '#556'; mc.fillRect(X(-260), Y(70), 520 * sc, 4);
+  mc.fillStyle = '#556'; mc.save(); mc.translate(X(0), Y(CRS.standZ(0) + 4)); mc.rotate(-Math.atan(CRS.V.tilt)); mc.fillRect(-260 * sc, 0, 520 * sc, 4); mc.restore();
   mc.strokeStyle = 'rgba(255,255,255,.35)'; mc.setLineDash([3, 3]); mc.beginPath(); CRS.SEGS.forEach(function (g) { mc.moveTo(X(g.a), Y(0)); mc.lineTo(X(g.b), Y(0)); }); mc.stroke(); mc.setLineDash([]); // 小回り防止の帯（切れ目＝スタートの通り道）
   mc.fillStyle = '#ff7a2a'; mc.fillRect(X(CRS.BUOY_X) - 1.5, Y(0) - 1.5, 3, 3); // 小回り防止ブイ
-  mc.fillStyle = 'rgba(255,255,255,.6)'; mc.fillRect(X(CRS.LINE_X) - 1, Y(0), 2, 66 * sc); // スタート・ゴールライン
+  mc.fillStyle = 'rgba(255,255,255,.6)'; mc.save(); mc.transform(1, 0, CRS.V.tilt, 1, X(CRS.LINE_X) - CRS.V.tilt * Y(0), 0); mc.fillRect(-1, Y(0), 2, CRS.standZ(CRS.LINE_X) * sc); mc.restore(); // スタート・ゴールライン
   mc.strokeStyle = 'rgba(255,255,255,.7)'; mc.lineWidth = 1; mc.beginPath();
   trail.forEach(function (p, i) { if (i) mc.lineTo(X(p[0]), Y(p[1])); else mc.moveTo(X(p[0]), Y(p[1])); }); mc.stroke();
   [M1, M2].forEach(function (m) { mc.fillStyle = '#ff7a2a'; mc.beginPath(); mc.arc(X(m.x), Y(m.z), 3.2, 0, 7); mc.fill(); });

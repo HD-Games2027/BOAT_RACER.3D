@@ -20,7 +20,7 @@ var RACE = (function () {
   function sAt(x, z) {
     if (x > X1) return X1 - LX + K.R0 * Math.atan2(x - X1, z);
     if (x < X2) return (X1 - LX) + Math.PI * K.R0 + (X1 - X2) + K.R0 * Math.atan2(X2 - x, -z);
-    return z >= 0 ? x - LX : (X1 - LX) + Math.PI * K.R0 + (X1 - x);
+    return z >= 0 ? _C.V.tilt ? x - LX - _C.V.tilt * z * Math.max(0, Math.min(1, (X1 - x) / (X1 - LX), (x - X2) / 80)) : x - LX : (X1 - LX) + Math.PI * K.R0 + (X1 - x);
   }
   function bow(S) { return (_P.hullC + 1.5) * Math.cos(S.psi); } // 切っ先が重心より前に出ている分（ラインは切っ先で判定）
   function make(w, o) {

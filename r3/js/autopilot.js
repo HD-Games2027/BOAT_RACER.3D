@@ -164,8 +164,13 @@ var AP = (function () {
     if (!e || e.k !== A.k) return A.hold != null ? A.hold : (A.cfg || C0).LANE;
     if (s <= e.s0) return e.d0;
     var se = e.sm != null ? e.sm : e.s1;
-    return e.d0 + (e.eT - e.d0) * flowS((s - e.s0) / Math.max(1, se - e.s0));
+    return e.d0 + (e.eT - e.d0) * flowS((s - e.s0) / Math.max(1, se - e.s0)) + (e.m0 ? lean(e.m0, s, e.s0, se) : 0);
   }
+  // 振りのあるコースの、スタートから1Mまで：ダッシュの艇はスタンドに平行＝中央線に斜めに走っている。その向きを引き継ぐ
+  //  slope＝進み1mあたりに外へ動く量。lean＝決めた進路（flowS は横の動き0から始まる）に足す、今の向きから始めるための分
+  var CV_ = null;   // 場の形（course.js の V。読み込みの順が後なので、使うときに取る）
+  function slope(A, S) { if (!CV_) CV_ = (typeof module !== 'undefined' && typeof require !== 'undefined' ? require('./course.js') : CRS).V; if (A.k !== 0 || !CV_.tilt) return 0; var x = S.u * Math.cos(S.psi) - S.v * Math.sin(S.psi), z = -S.u * Math.sin(S.psi) - S.v * Math.cos(S.psi); return x > 3 ? clamp(z / x, -0.2, 0.2) : 0; }
+  function lean(m, s, s0, se) { var L = Math.max(1, se - s0), u = clamp((s - s0) / L, 0, 1); return m * L * u * (1 - u) * (1 - u); }
   // 引き波の高さ：横位置 dd（自分の直線の座標）で、前 5・15・25m の一番高いところ（2D版 wakeAhead）。A._wq は sense で渡す
   function wakeAt(A, S, dd) {
     if (!A._wq) return 0;
@@ -259,21 +264,22 @@ var AP = (function () {
     var same = Math.cos(O.psi) * dir > 0.3 && O.z * dir > -2;  // 同じ直線を同じ向きに走っている
     var rl = (O.x - S.x) * dir, od = dOf(A, O.z);
     var planned = !!(oA && oA.ep && oA.mode === 'straight' && oA.next === A.next && oA.ep.k === oA.k);
-    return { O: O, A: oA, same: same, rl: rl, d: od, slot: planned ? oA.ep.eT : od, planned: planned };
+    var m = same ? slope(A, O) : 0;
+    return { O: O, A: oA, same: same, rl: rl, d: od, m: m, slot: planned ? oA.ep.eT : m ? Math.max(K.LO, od + m * Math.max(0, 150 - K.APPROACH - sOf(A, O.x))) : od, planned: planned };   // m：斜めに走っている艇（まだ決めていない）は、そのまま行った先を見る
   }
   // entryPlan（2D版 15_guard と同じ決め方）：次のマークの回り始めの位置（APPROACH m 手前の横位置）eT を1回だけ決める
   //  候補：戦法の線＋好み／今の位置／近くの艇の決めた位置（まだなら今の位置）の内外 SEP＋EP_GAP
   //  罰点：基準からの差×EP_WI＋横へ動く量×EP_WM＋前の艇の引き波（進路6点で重なる割合×EP_WK×近さ）＋横に並ぶ艇と同じ位置・前を横切る（不可）
   function entryPlan(A, S, OS) {
     var r = evalPlan(A, S, OS);
-    A.ep = { k: A.k, eT: r.c, s0: r.s0, d0: r.d0, s1: r.s1, sm: r.sm, cost: r.cost }; A.epT = A.tt;
+    A.ep = { k: A.k, eT: r.c, s0: r.s0, d0: r.d0, s1: r.s1, sm: r.sm, cost: r.cost, m0: r.m0 }; A.epT = A.tt;
   }
   // 前の艇（同じ直線・前 1.5〜XLOOK m）：横切る損に使う。lane(s)＝その艇の決めた線（まだなら今の位置）
   function fronts(A, S, OS) {
     var a = [];
     for (var i = 0; OS && i < OS.length; i++) {
       var O = OS[i]; if (!O || O === S) continue; var q = other(A, S, O); if (!q.same || q.rl <= 1.5) continue;
-      (function (q) { a.push({ rl: q.rl, U: Math.hypot(q.O.u, q.O.v), lane: q.planned ? function (ss) { return laneAt(q.A, ss); } : function () { return q.d; } }); })(q);
+      (function (q) { a.push({ rl: q.rl, U: Math.hypot(q.O.u, q.O.v), lane: q.planned ? function (ss) { return laneAt(q.A, ss); } : q.m ? function (ss) { return q.d + q.m * Math.max(0, ss - sOf(A, q.O.x)); } : function () { return q.d; } }); })(q);
     }
     return a;
   }
@@ -286,25 +292,26 @@ var AP = (function () {
     if (!A.fin && lead && leadChased(A, S) && C.ST !== 'sashi') { ei = Math.min(ei, innerLine(A, S, d)); A.shimeK = A.k; }   // 迫られている先頭は内の線を保つ（2D版と同じ）
     var near = [];
     for (var i = 0; OS && i < OS.length; i++) { var O = OS[i]; if (!O || O === S) continue; var q = other(A, S, O); if (q.same && Math.abs(q.rl) < K.EP_LOOK) near.push(q); }
-    var cands = [ei, d];
+    var m0 = A.fin ? 0 : slope(A, S), dg = m0 ? Math.max(K.LO, d + m0 * (s1 - s)) : d;   // dg：舵を切らずに行った先（向きが中央線に平行なら今の位置）
+    var cands = [ei, dg];
     if (P_) { var vd = sgn(A) * (-S.u * Math.sin(S.psi) - S.v * Math.cos(S.psi)); cands.push(d + vd * P_.K.HOLD_T); }   // 14回目：今の横の動きのまま止まる位置（動いている途中で止めると戻りが出るため）
     near.forEach(function (q) { cands.push(q.slot + K.SEP + K.EP_GAP, q.slot - K.SEP - K.EP_GAP); });
     var shapes = [s1];
     if (P_ && s + P_.K.SHORT < s1 - 5) shapes.push(s + P_.K.SHORT);   // 早めに一気に移る形
     var FR = P_ ? fronts(A, S, OS) : null, ww = P_ ? P_.wWave(A) : 1;
     function costOf(c, sm) {
-      var cost = wi * Math.abs(c - ei) + wm * Math.abs(c - d), wk = 0;
-      var my = function (ss) { return ss >= sm ? c : d + (c - d) * flowS((ss - s) / Math.max(1, sm - s)); };
+      var cost = wi * Math.abs(c - ei) + wm * Math.abs(c - dg), wk = 0;
+      var my = function (ss) { return ss >= sm ? c : d + (c - d) * flowS((ss - s) / Math.max(1, sm - s)) + (m0 ? lean(m0, ss, s, sm) : 0); };
       for (var j = 0; j < near.length; j++) {
         var q = near[j];
         if (Math.abs(q.rl) < K.OVL + K.EP_SIDE && Math.abs(c - q.slot) < K.SEP + 0.5) cost += 1000;   // 横に並ぶ艇と同じ位置
-        if (Math.abs(q.rl) < K.OVL + 1 && (q.d - d) * (q.d - c) < 0) cost += 1000;                  // 横に並ぶ艇の前を横切る
+        if (Math.abs(q.rl) < K.OVL + 1 && (q.d - d) * ((q.m && !q.planned ? q.slot : q.d) - c) < 0) cost += 1000;                  // 横に並ぶ艇の前を横切る
         if (q.rl > 1.5 && q.rl < K.EP_WKL) {                                                        // 前の艇の引き波の筋に乗る
           var hit = 0;
           for (var m = 1; m <= 6; m++) {
             var sj = s + (s1 - s) * m / 6, mm = my(sj);
             var od = q.planned && sj >= q.A.ep.s0 ? laneAt(q.A, Math.min(sj, s + q.rl)) : q.d;
-            if (Math.abs(mm - od) < K.EP_WW) hit++;   // 84回目：真後ろの泡の筋だけ（2m横では損は0。検証/calib.js）。EP_WK も測った値（約90m付いて走ると、間10mで2.1m・20mで1.1m）
+            if (Math.abs(mm - (q.m && !q.planned ? od + q.m * Math.max(0, sj - sOf(A, q.O.x)) : od)) < K.EP_WW) hit++;   // 84回目：真後ろの泡の筋だけ（2m横では損は0。検証/calib.js）。EP_WK も測った値（約90m付いて走ると、間10mで2.1m・20mで1.1m）
           }
           wk += K.EP_WK * (1 - q.rl / K.EP_WKL) * hit / 6;
         }
@@ -320,7 +327,7 @@ var AP = (function () {
     if (!P_ && !lead) best = outStop(A, S, d, best);   // 13回目まで：外へ移る途中の引き波は越えない（2D版 outStop）
     var kc = null;
     if (keep != null) { var ksm = Math.max(s + 5, Math.min(s1, A.ep.sm != null ? A.ep.sm : s1)); kc = costOf(keep, ksm); kc = { cost: kc, sm: ksm }; }
-    return { c: best, sm: bsm, cost: bc, s0: s, d0: d, s1: s1, keep: kc };
+    return { c: best, sm: bsm, cost: bc, s0: s, d0: d, s1: s1, m0: m0, keep: kc };
   }
   // 14回目：判断し続ける（出口から RE_DT 秒ごと、見直しの区間 ADJ0 の手前まで）。今の計画より MARGIN（性格）以上よく、前の乗り換えから HOLD 秒たっていれば乗り換える
   function replan(P_, A, S, OS) {
@@ -330,7 +337,7 @@ var AP = (function () {
     var d = dOf(A, S.z), mv = sgn(A) * (-S.u * Math.sin(S.psi) - S.v * Math.cos(S.psi)), rev = mv * (r.c - d) < 0 && Math.abs(mv) > 0.3 ? P_.K.REV : 1;   // mv：今の横の速さ [m/s]
     if (r.cost < r.keep.cost - P_.margin(A) * rev && A.tt - (A.epT || -99) >= P_.K.HOLD) {
       if (A.onSw) A.onSw(d, A.ep.eT, r.c, r.keep.cost, r.cost, sOf(A, S.x));
-      A.ep = { k: A.k, eT: r.c, s0: r.s0, d0: r.d0, s1: r.s1, sm: r.sm, cost: r.cost }; A.epT = A.tt; A.swN = (A.swN || 0) + 1;
+      A.ep = { k: A.k, eT: r.c, s0: r.s0, d0: r.d0, s1: r.s1, sm: r.sm, cost: r.cost, m0: r.m0 }; A.epT = A.tt; A.swN = (A.swN || 0) + 1;
     }
   }
   // 14回目：見直し（締め・ずらす・外へ振る）で外へ移るとき、前の艇の波を横切る損が許容（性格）を超えるなら、越えない所で止める（outStop の置き換え）
@@ -428,9 +435,9 @@ var AP = (function () {
       if (A.fin && A.finD != null) { var fb = finBlock(A, S, s, d); if (fb != null) { if (A.fb0 == null) A.fb0 = A.finD; A.fbD = clamp(fb, A.fb0 - K.FB_D, A.fb0 + K.FB_D); A.fbE = A.tt + K.FB_T; } if (A.fbE > A.tt) { tgt = A.finD = A.hold = A.fbD; A.fbT = (A.fbT || 0) + dt; } }   // 100回目：最後の直線はまっすぐ。抜かれそうな後ろの艇の前へだけ動く
       for (var i = 0; A._os && i < A._os.length; i++) {
         var O = A._os[i]; if (!O || O === S) continue; var q = other(A, S, O); if (!q.same) continue;
-        var close = Math.max(0, S.u - O.u);
-        if (q.d < d && q.rl > -(K.IF_CLR + close * K.IF_TAU) && q.rl < K.CUT_CLR) lo = Math.max(lo, q.d + K.SEP + 0.2); // 内に並ぶ艇
-        if (q.d > d && Math.abs(q.rl) < K.OVL + 1) hi = Math.min(hi, q.d - K.SEP - 0.2);                                    // 外に並ぶ艇
+        var close = Math.max(0, S.u - O.u), qd = q.d + (q.m || 0) * C.LOOK / 2;   // qd：斜めに走っている艇は、約1秒先（LOOK の半分＝20m先）にいる所で見る
+        if (q.d < d && q.rl > -(K.IF_CLR + close * K.IF_TAU) && q.rl < K.CUT_CLR) lo = Math.max(lo, qd + K.SEP + 0.2); // 内に並ぶ艇
+        if (q.d > d && Math.abs(q.rl) < K.OVL + 1) hi = Math.min(hi, qd - K.SEP - 0.2);                                    // 外に並ぶ艇
       }
       // 差しの進入（2D版 08_tactic の sashi・tuck と同じ考え方）：マークの APPROACH m 手前から、
       //  内に TUCK_GAP m 以上前へ出た艇がいれば、その艇の線（艇尾の後ろ）へ寄せてくぐる。並んでいる内の艇の内へは入らない

@@ -40,16 +40,18 @@ var PIT = (function () {
   // sl：スローか（省くと3コースまでスロー）
   function path(fr, co, S0, xF, sl) {
     if (sl == null) sl = co <= 3;
-    S0 = eS(S0); var key = S0 ? [fr, co, S0.eX, Math.abs(S0.eZ), S0.eH, S0.eB, S0.mB, S0.mN, S0.mW, S0.tl || 0].join('_') : fr + '_' + co; if (xF != null) key += '_x' + xF.toFixed(1); if (sl !== (co <= 3)) key += sl ? '_s' : '_d'; if (memo[key]) return memo[key]; if (S0 && ++memoN > 40) { memo = {}; memoN = 1; }
+    S0 = eS(S0); var key = S0 ? [fr, co, S0.eX, Math.abs(S0.eZ), S0.eH, S0.eB, S0.mB, S0.mN, S0.mW, S0.tl || 0].join('_') : fr + '_' + co; if (xF != null) key += '_x' + xF.toFixed(1); if (sl !== (co <= 3)) key += sl ? '_s' : '_d'; if (_C.V.tilt) key += '_v' + _C.V.tilt + '_' + _C.V.lane; if (memo[key]) return memo[key]; if (S0 && ++memoN > 40) { memo = {}; memoN = 1; }
     var z0 = K.Z1 + (fr - 1) * K.DZ, R = K.R1 + (fr - 1) * K.DR, zl = _C.lineZ(co), ui = _SG.table(S0).idle, run = _SG.runOf(co, sl), i, n, a;
-    var xW = _C.LINE_X - run - ui * Math.max(0, _SG.K.LEAD - _SG.need(ui, run, S0)) - (_PH.P.hullC + 1.5), bx = _C.BUOY_X, xA = xF != null ? xF : sl ? K.XS[1] : xW - K.BK, p = [], R2 = (R + zl) / 2;
+    var xW = _C.LINE_X - run - ui * Math.max(0, _SG.K.LEAD - _SG.need(ui, run, S0)) - (_PH.P.hullC + 1.5), bx = _C.BUOY_X, hs = 0, xl = _C.LINE_X;
+    if (_C.V.tilt) { hs = _SG.headFor(co, sl); xl = _C.lineX(zl); xW = xl - (_C.LINE_X - xW) / Math.sqrt(1 + hs * hs); }   // 振りのあるコース：助走は向き hs の線の上（start.js）
+    var xA = xF != null ? xF : sl ? K.XS[1] : xW - K.BK, zA = hs ? zl + hs * (xl - xA) : zl, p = [], R2 = (R + zA) / 2;
     function ln(x0, z0, x1, z1) { n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0))); for (i = 0; i < n; i++) p.push([x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n]); }
     function half(cx, cz, r, dir) { n = Math.round(Math.PI * r); for (i = 0; i < n; i++) { a = Math.PI * i / n; p.push([cx + dir * r * Math.sin(a), cz + dir * r * Math.cos(a)]); } } // 左回りの半円。dir 1＝右側（+x）を回る、−1＝左側
     var x1 = K.X + 14, x2 = bx - 8; ln(K.X, z0, x1, z0);
     for (i = 0; i < x2 - x1; i++) { a = i / (x2 - x1); p.push([x1 + i, z0 + (R - z0) * (1 - Math.cos(Math.PI * a)) / 2]); } // なめらかに内へ寄せる
-    ln(x2, R, bx, R); var iB = p.length; half(bx, 0, R, 1); var iC = p.length; ln(bx, -R, xA, -R); half(xA, (zl - R) / 2, R2, -1); var iA = p.length; ln(xA, zl, _C.LINE_X, zl);
+    ln(x2, R, bx, R); var iB = p.length; half(bx, 0, R, 1); var iC = p.length; ln(bx, -R, xA, -R); half(xA, (zA - R) / 2, R2, -1); var iA = p.length; ln(xA, zA, xl, zl);
     var S = [0]; for (i = 1; i < p.length; i++) S.push(S[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
-    var P = { fr: fr, co: co, sG: S[iC] + bx - _LU.K.GX, p: p, S: S, L: S[S.length - 1], sB: S[iB], sC: S[iC], sA: S[iA], zl: zl, xW: xW, xA: xA, R: R };
+    var P = { fr: fr, co: co, sG: S[iC] + bx - _LU.K.GX, p: p, S: S, L: S[S.length - 1], sB: S[iB], sC: S[iC], sA: S[iA], zl: zl, hs: hs, xW: xW, xA: xA, R: R };
     // 目安の速さで A点まで残り何秒か（点ごと）。A点に着いてほしい時刻 tA＝そこから微速で流れて、0秒の LEAD 秒前にちょうど待機位置
     var T = new Array(p.length).fill(0); for (i = iA - 1; i >= 0; i--) T[i] = T[i + 1] + (S[i + 1] - S[i]) / vAt(P, S[i]); P.T = T;
     P.tA = -_SG.K.LEAD - Math.max(0, xW - xA - 6) / ui; P.late = Math.min(K.LATE, -_SG.need(ui, run, S0) - 0.7); return memo[key] = P; // late：この時刻までに向き直れなければ待機位置へ移す（向かい風で助走の長いダッシュは早める）。 6m＝着いてから微速に落ちるまでに余分に進む分
@@ -80,7 +82,7 @@ var PIT = (function () {
     var all = [w.me].concat(w.rivals).filter(function (o) { return o !== b && o.pt; }).sort(function (x, y) { return x.co - y.co; }), used = {}, k, best = 0, near = 0, d, bd = 1e9, nd = 1e9;
     all.forEach(function (o) { if (o.pt.set) used[o.co] = 1; });
     if (b.lu && b.lu.cm > 1) for (k = 1; k < b.lu.cm; k++) used[k] = 1;   // 103回目：新人の進入制限のコースには入れない
-    for (k = 1; k <= Math.max(all.length + 1, b.co); k++) { d = Math.abs(_C.lineZ(k) - b.S.z); if (d < nd) { nd = d; near = k; } if (!used[k] && d < bd) { bd = d; best = k; } }
+    for (k = 1; k <= Math.max(all.length + 1, b.co); k++) { d = Math.abs(_C.V.tilt ? _C.lineZ(k) - _C.zLine(b.S.x, b.S.z, _SG.headFor(k, k <= 3)) : _C.lineZ(k) - b.S.z); if (d < nd) { nd = d; near = k; } if (!used[k] && d < bd) { bd = d; best = k; } }
     b.pt.full = best !== near; if (!best || b.pt.full && !(force && bd < K.NEARZ)) return false;   // full：いる所のコースにもう艇が入っている（画面で知らせる）
     if (best !== b.co) {
       var free = []; for (k = 1; k <= 6; k++) if (!used[k] && k !== best) free.push(k);
@@ -89,7 +91,7 @@ var PIT = (function () {
     }
     b.sl = slowAt(w, b); reP(b);
     if (w.lu) { b.lu.done = true; w.lu.line.sort(function (x, y) { return x.co - y.co; }); }
-    fix(b); if (b.S.z > b.pt.P.zl && best === 6) b.sg.z0 = b.A.hold = b.S.z;   // 6コースより外は空いているので、入った所のまま
+    fix(b); if (zl(b) > b.pt.P.zl && best === 6) b.sg.z0 = b.A.hold = zl(b);   // 6コースより外は空いているので、入った所のまま
     return true;
   }
   function on(b) { return !!(b.pt && !b.pt.set); }
@@ -100,11 +102,12 @@ var PIT = (function () {
     return _SG.togo(b.S) - ui * Math.max(0, -_SG.clock(w) - _SG.need(ui, run, eS(b.S))) < 150;
   }
   // 待機位置に入って、あとは start.js（微速 → 起こし → ラインまで直進）
-  function fix(b) { b.pt.set = true; b.pt.man = false; b.S.psi = Math.atan2(Math.sin(b.S.psi), Math.cos(b.S.psi)); b.sg.z0 = b.pt.P.zl; b.A.next = 0; _SG.hold(b); b.A.hold = b.pt.P.zl; }
+  function zl(b) { return _C.zLine(b.S.x, b.S.z, b.pt.P.hs); }   // いまの線のまま進むと、ラインを越えるときの z
+  function fix(b) { if (_C.V.tilt) b.S.hs = b.pt.P.hs; b.pt.set = true; b.pt.man = false; b.S.psi = Math.atan2(Math.sin(b.S.psi), Math.cos(b.S.psi)); b.sg.z0 = b.pt.P.zl; b.A.next = 0; _SG.hold(b); b.A.hold = b.pt.P.zl; }
   // 間に合わなかった：いまの時刻にいるはずの待機位置へ移す
   function late(w, b, out) {
     var P = b.pt.P, u = _SG.table(eS(b.S)).idle, N = _PH.make(), k; for (k in N) b.S[k] = N[k];
-    b.S.x = P.xW + u * (_SG.clock(w) + _SG.K.LEAD); b.S.z = P.zl; b.S.u = u; b.S.thr = _SG.K.IDLE; b.W.pts.length = 0; b.wall.side = 1; b.pt.late = true; fix(b); out.thr = _SG.K.IDLE; out.delta = 0;
+    var a = Math.atan(P.hs); b.S.x = P.xW + u * (_SG.clock(w) + _SG.K.LEAD) * Math.cos(a); b.S.z = P.hs ? P.zl + P.hs * (_C.lineX(P.zl) - b.S.x) : P.zl; b.S.psi = a; b.S.u = u; b.S.thr = _SG.K.IDLE; b.W.pts.length = 0; b.wall.side = 1; b.pt.late = true; fix(b); out.thr = _SG.K.IDLE; out.delta = 0;
   }
   // 通り道の追い方（57回目：ピットへ戻る艇 retire.js と共用）。look 追う点までの距離、err その点への向きのずれ、steer モーター角 [rad]、lever 速さ v にするレバー
   function look(S) { return K.LOOK + K.LOOKT * Math.max(0, S.u); }
@@ -127,7 +130,7 @@ var PIT = (function () {
     if (S.x < K.X - 1 && S.z > K.Z1 - K.DZ / 2 - 2) { S.x = K.X - 1; if (Math.cos(S.psi) * S.u < 0) S.u *= 0.5; } // 桟橋より奥へは行けない（36回目f：桟橋のある所 z≧約22 だけ。ダッシュは2Mとピットの間で向き直るので、桟橋の手前の水面は奥まで回れる）
     for (i = i0; i < P.p.length && P.S[i] < g.s + 25; i++) { d = Math.hypot(P.p[i][0] - S.x, P.p[i][1] - S.z) + Math.abs(P.S[i] - g.s) * 0.02; if (d < best) { best = d; bi = i; } } // いちばん近い点（近くだけを見る）
     g.s = P.S[bi]; var ru = _LU.tick(w, b); P = b.pt.P; var last = g.s >= P.sA;
-    if (Math.cos(S.psi) > 0 && (last && Math.abs(Math.sin(S.psi)) < 0.08 && Math.abs(S.z - P.zl) < 2.5 && Math.abs(S.r) < 0.15 || g.mv && g.s >= P.sA - 10 && Math.abs(Math.sin(S.psi)) < 0.2)) { fix(b); out.thr = _SG.K.IDLE; out.delta = _SG.keep(b); return; } // 36回目f：0.05・0.5・0.08 → 0.08・2.5・0.15（深い起こしの外の艇は桟橋の手前で回るので、残りのずれは start.js の進路の保持で直す）
+    if (Math.cos(S.psi) > 0 && (last && Math.abs(Math.sin(P.hs ? S.psi - Math.atan(P.hs) : S.psi)) < 0.08 && Math.abs(zl(b) - P.zl) < 2.5 && Math.abs(S.r) < 0.15 || g.mv && g.s >= P.sA - 10 && Math.abs(Math.sin(S.psi)) < 0.2)) { fix(b); out.thr = _SG.K.IDLE; out.delta = _SG.keep(b); return; } // 36回目f：0.05・0.5・0.08 → 0.08・2.5・0.15（深い起こしの外の艇は桟橋の手前で回るので、残りのずれは start.js の進路の保持で直す）
     if (!b.auto && inp) { g.rel = inp.on ? 0 : g.rel + h; if (g.man && g.rel >= K.REL) g.rj = true; g.man = g.rel < K.REL; if (g.man) { out.thr = inp.thr; out.delta = hd; return; } }
     if (g.t < g.dly) { out.thr = 0; out.delta = 0; return; }
     // ハンドル：少し先の点へ向かう円弧の曲がり（pure pursuit）→ モーター角

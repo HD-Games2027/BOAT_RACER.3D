@@ -11,6 +11,6 @@ var startBar = (function () {
   add(a, 'gl_FragColor=vec4(uC,q.x>0.94?0.95:0.42*q.x*q.x);');
   var b = new THREE.PlaneGeometry(L, 0.45, 32, 1); b.rotateY(Math.PI / 2); b.translate(0, 0.225, 0);  // 低い光の幕（目の高さ約1mから遠くても見えるように）
   add(b, 'float k=1.0-q.y;gl_FragColor=vec4(uC,0.12+0.6*k*k);');
-  g.position.set(0, 0, (Z0 + Z1) / 2); g.visible = false; scene.add(g);
-  return function (x, early) { g.visible = x != null; if (x == null) return; g.position.x = x; U.uC.value.setHex(early ? 0xff3322 : 0xffd21a); };
+  g.position.set(0, 0, (Z0 + Z1) / 2); g.visible = false; LINE_G.add(g); // LINE_G：venue_draw.js
+  return function (x, early) { g.visible = x != null; if (x == null) return; g.position.x = x - CRS.V.tilt * world.me.S.z; U.uC.value.setHex(early ? 0xff3322 : 0xffd21a); };
 })();

@@ -67,14 +67,14 @@ var BAR = (function () {
   }
   // 36回目：スタンドの壁（z＝z0 より向こうへ行けない。法線は −z）。小回り防止ブイ・帯と同じ力のかけ方（めり込みで押す・ぶつかる速さに抵抗・跳ね返さない・こすれ）
   //  前は重心が z0 を越えると1コマごとに 前速×0.5・横速×0.3 で、浅い角度でもほぼ一瞬で止まっていた。戻り値＝いちばん深いめり込み [m]。S.stJ＝このコマの撃力
-  function stand(S, z0, h) {
+  function stand(S, z0, h, tl) {   // tl＝壁の傾き（1mあたり。z0 は艇の重心の x での面）
     S.stJ = 0; S.stD = 0; if (S.z < z0 - 4) return 0;
-    var c = Math.cos(S.psi), sn = Math.sin(S.psi), deep = 0, P = _P, MY = P.m * _H.myOf(S);
+    var c = Math.cos(S.psi), sn = Math.sin(S.psi), deep = 0, P = _P, MY = P.m * _H.myOf(S), q = tl ? 1 / Math.sqrt(1 + tl * tl) : 1, nx = tl ? -tl * q : 0;
     for (var i = 0; i < P.hitC.length; i++) {
-      var H = P.hitC[i], rx = P.hullC + H[0], pz = S.z - sn * rx, pen = H[1] - (z0 - pz);
+      var H = P.hitC[i], rx = P.hullC + H[0], pz = S.z - sn * rx, pen = H[1] - (tl ? (z0 - tl * c * rx - pz) * q : z0 - pz);
       if (pen <= 0) continue;
       deep = Math.max(deep, pen);
-      S.stJ += force(S, i, H, rx, c, sn, 0, -1, 1, 0, pen, h, MY);
+      S.stJ += force(S, i, H, rx, c, sn, nx, -q, q, nx, pen, h, MY);
     }
     if (deep) { var d = Math.max(0, 1 - K.CT * Math.min(1, deep / K.D0) * h / P.m); S.u *= d; }
     S.stD = deep; return deep;

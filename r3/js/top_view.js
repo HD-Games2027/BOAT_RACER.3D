@@ -54,7 +54,7 @@ var TOPV = (function () {
     function guides(w, f) {
       if (f !== w.me || f.auto) return; var m = 1 / v.sc;
       if (PIT.on(f)) { var P = f.pt.P, a = true; c.strokeStyle = 'rgba(255,220,70,.85)'; c.lineWidth = Math.max(0.45, 2 * m); c.setLineDash([2.2, 1.8]); c.lineDashOffset = -v.T * 3; c.beginPath(); for (var i = 0; i < P.p.length && P.S[i] < P.sA + 8; i += 2) if (P.S[i] > f.pt.s + 3) { a ? c.moveTo(P.p[i][0], P.p[i][1]) : c.lineTo(P.p[i][0], P.p[i][1]); a = false; } c.stroke(); c.setLineDash([]); return; }
-      var x = STG.barX(w, f); if (x == null) return; var rgb = x < STG.bowX(f.S) ? '255,77,79' : '255,210,63', h = TOPW.B - TOPW.Z0, g = c.createLinearGradient(x - 9, 0, x, 0); g.addColorStop(0, 'rgba(' + rgb + ',0)'); g.addColorStop(1, 'rgba(' + rgb + ',.42)'); c.fillStyle = g; c.fillRect(x - 9, TOPW.Z0, 9, h); c.fillStyle = 'rgb(' + rgb + ')'; c.fillRect(x - m, TOPW.Z0, m * 1.5, h);
+      var x = STG.barX(w, f); if (x == null) return; var rgb = x < STG.bowX(f.S) ? '255,77,79' : '255,210,63', h = TOPW.B - TOPW.Z0, g = c.createLinearGradient(x - 9, 0, x, 0); g.addColorStop(0, 'rgba(' + rgb + ',0)'); g.addColorStop(1, 'rgba(' + rgb + ',.42)'); c.fillStyle = g; c.save(); TOPW.skew(c, f.S.z); c.fillRect(x - 9, TOPW.Z0, 9, h); c.fillStyle = 'rgb(' + rgb + ')'; c.fillRect(x - m, TOPW.Z0, m * 1.5, h); c.restore();
     }
     // ---------- 追っている艇の輪 ----------
     // 2D版の輪：やわらかい光と、ゆっくり回る破線
