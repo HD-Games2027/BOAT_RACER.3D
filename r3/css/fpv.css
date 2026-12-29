@@ -313,6 +313,6 @@ body.stg #stTag{left:auto;right:62px;transform:none;top:calc(153px + env(safe-ar
 }
 
 /* 188回目：小さい画面で、大きい札（#evTag.big）の長い文が画面の外へ出ない・2行になって自動運転の札に重ならない */
-@media (max-height:480px) and (max-width:739px){#evTag.big{left:176px!important}}
+@media (max-height:480px) and (max-width:779px){#evTag.big{left:176px!important;max-width:340px;font-size:14px;padding:7px 10px}}
 @media (max-width:374px) and (min-height:481px){#evTag.big{font-size:15px}}
 @media (max-width:340px) and (min-height:481px){#evTag.big{font-size:14px;padding:7px 10px}}

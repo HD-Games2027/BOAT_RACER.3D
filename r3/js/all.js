@@ -6946,6 +6946,8 @@ var SCNS = (function () {
     if (M.q) { var L = M.q.leaf(SCNV.rgb(col), sd, kind); if (!L[1]) return bare(M, x, z, y, h, L[0], sd); col = L[0]; }
     var c = (typeof col === 'number' ? SCNV.rgb(col) : col).map(function (q) { return q * (0.88 + 0.24 * hs(sd, 4)); }), k = c.map(function (q) { return q * 1.1; }); M.cyl(x, y, z, 0.22, 0.16, h * 0.4, 5, 0x5a4636); M.blob(x, y + h * 0.60, z, h * 0.40, 0.92, c, sd); M.blob(x + h * 0.20, y + h * 0.48, z + h * 0.1, h * 0.27, 0.85, k, sd + 2); M.blob(x - h * 0.22, y + h * 0.50, z - h * 0.05, h * 0.27, 0.85, k, sd + 5);
   }
+  // 桜のライトアップの明るさ：花の3・4月（と季節なし）はいっぱい、紅葉の10・11月は中くらい、葉だけ・枝だけの月はうっすら
+  function sakuLit(M) { return M.q ? M.q.by([0.2, 0.2, 1, 1, 0.25, 0.25, 0.25, 0.25, 0.25, 0.5, 0.8, 0.2]) : 1; }
   // 葉の落ちた木（咲き始めの桜も）：幹と太い枝に、細かい枝のかたまり
   function bare(M, x, z, y, h, c, sd) {
     var B = 0x5e4d40; M.cyl(x, y, z, 0.24, 0.13, h * 0.5, 5, B); for (var i = 0; i < 5; i++) { var a = i * 1.257 + hs(sd, 6) * 6, r = h * (0.22 + 0.1 * hs(i, sd)); M.bar([x, y + h * (0.28 + 0.05 * i), z], [x + r * Math.cos(a), y + h * (0.62 + 0.06 * i), z + r * Math.sin(a)], 0.13, B); }
@@ -6983,7 +6985,7 @@ var SCNS = (function () {
       far: function (M) { M.hz = 0.66; M.range({ a0: -200, a1: 20, r0: 640, r1: 800, H: 26, rg: 0.5, lo: 0x5f8257, hi: 0x4d7050, sd: 3, hz: 0.66, pk: [[-140, 46, 16], [-40, 40, 14]] }); },
       near: function (M) {
         levee(M, -99, 15, 6.5, -700, 700, 0x6d9448, 0xb7ac93); M.ground(-700, -450, 700, -123, 1.5, 0x7a9858); quay(M, 0x7a9558, 700); M.trees(-700, -300, 700, -300, 1, 13, 0x55784a, 4);
-        for (var x = -330, i = 0; x < 340; x += 15 + 4 * hs(i, 1), i++) tree(M, x, -121 - 3 * hs(i, 3), 6, 9 + 2.5 * hs(i, 2), 0xeab4c4, i, 'saku');   // 桜
+        var n0 = M.cnt(); for (var x = -330, i = 0; x < 340; x += 15 + 4 * hs(i, 1), i++) tree(M, x, -121 - 3 * hs(i, 3), 6, 9 + 2.5 * hs(i, 2), 0xeab4c4, i, 'saku'); M.lit(n0, sakuLit(M));   // 桜。夜はライトアップ
         houses(M, -420, 440, -165, -138, 14, 21); houses(M, -420, 440, -200, -176, 15, 33); M.cyl(-190, 1, -190, 1.4, 1.1, 30, 8, 0xb9b0a4);
         // 鉄橋：川を横切る。x＝345、橋脚と三角の骨組み
         for (i = 0; i < 5; i++) { var z0 = -178 + i * 64, z1 = z0 + 64, X = 345, R = 0xc2412c; M.box(X, -1, z0, 5, 10, 5, 0xa9a79f); [-5, 5].forEach(function (s) { M.bar([X + s, 9.5, z0], [X + s, 9.5, z1], 1.3, R); M.bar([X + s, 23, z0 + 9], [X + s, 23, z1 - 9], 1.1, R); M.bar([X + s, 9.5, z0], [X + s, 23, z0 + 9], 1, R); M.bar([X + s, 23, z1 - 9], [X + s, 9.5, z1], 1, R); for (var j = 0; j < 4; j++) { var a = z0 + 9 + j * 11.5; M.bar([X + s, 23, a], [X + s, 9.5, a + 5.75], 0.55, R); M.bar([X + s, 9.5, a + 5.75], [X + s, 23, a + 11.5], 0.55, R); } }); M.box(X, 9.2, (z0 + z1) / 2, 9, 0.8, 64, 0x6b6f70); }
@@ -6992,7 +6994,7 @@ var SCNS = (function () {
       stand: function (M) {
         tiers(M, 4, 170, 0xb8b2a4, 0x9b9587, 0x6f9c4e); M.box(0, 0, 100, 360, 8.8, 14, 0x8fae62, 4, 0, 0xb7ac93);
         for (var i = -5; i <= 5; i++) { var x = i * 30; if (!i) continue; M.cyl(x, 12.4, 102, 6, 0.1, 3.2, 4, i % 2 ? 0xf2f4f4 : 0x4f8fc0); [[-4, -4], [4, -4], [4, 4], [-4, 4]].forEach(function (q) { M.bar([x + q[0], 8.8, 102 + q[1]], [x + q[0], 12.5, 102 + q[1]], 0.2, 0xd6dadc); }); }   // 売店のテント
-        M.box(12, 8.8, 104, 22, 10, 9, 0xe6e2d6, 2, 0, 0x7d868a); M.box(12, 18.8, 103, 12, 3.4, 7, 0x4a6a7c, 2, 0, 0xd8dcde); poles(M, 170); for (x = -160, i = 50; x < 170; x += 27, i++) if (Math.abs(x - 12) > 18) tree(M, x, 118 + 6 * hs(i, 2), 0.7, 10, 0xeab4c4, i, 'saku');
+        M.box(12, 8.8, 104, 22, 10, 9, 0xe6e2d6, 2, 0, 0x7d868a); M.box(12, 18.8, 103, 12, 3.4, 7, 0x4a6a7c, 2, 0, 0xd8dcde); var n0 = M.cnt(); poles(M, 170); for (x = -160, i = 50; x < 170; x += 27, i++) if (Math.abs(x - 12) > 18) tree(M, x, 118 + 6 * hs(i, 2), 0.7, 10, 0xeab4c4, i, 'saku'); M.lit(n0, sakuLit(M));
       } },
 
     // 2 落陽：西に開けた海。防波堤の赤い灯台と沖の島、貨物船。夕日は向こう正面の海へ沈む。スタンドは白い帆のテント屋根とヤシ並木
@@ -7023,7 +7025,8 @@ var SCNS = (function () {
     { sea: [0x1f4650, 0x4b7a78], roof: V3(196, 19.5, 74), seat: { n: 6, w: 190 },
       far: function (M) {
         M.range({ a0: -190, a1: -130, r0: 660, r1: 800, H: 20, rg: 0.5, lo: 0x5f7f62, hi: 0x5a7560, sd: 6, hz: 0.68, pk: [[-160, 48, 14]] }); M.hz = 0.48; var W = 0xeef1f2, y = 24;   // 斜張橋
-        M.hz = 0.30; M.box(600, y, -120, 10, 3.2, 1000, 0xd5dadd); [-250, 20].forEach(function (z) { M.bar([594, -1, z - 1], [600, 122, z], 6, W); M.bar([606, -1, z + 1], [600, 122, z], 6, W); for (var i = 1; i <= 8; i++) { M.bar([600, 118 - i * 4, z], [600, y + 2, z + i * 16], 0.9, W); M.bar([600, 118 - i * 4, z], [600, y + 2, z - i * 16], 0.9, W); } }); for (var i = 0; i < 6; i++) M.box(-300 - i * 45, -1, -600 + i * 30, 5, 26, 6, 0xc9ced1);
+        M.hz = 0.30; var n0 = M.cnt(); M.box(600, y, -120, 10, 3.2, 1000, 0xd5dadd); [-250, 20].forEach(function (z) { M.bar([594, -1, z - 1], [600, 122, z], 6, W); M.bar([606, -1, z + 1], [600, 122, z], 6, W); for (var i = 1; i <= 8; i++) { M.bar([600, 118 - i * 4, z], [600, y + 2, z + i * 16], 0.9, W); M.bar([600, 118 - i * 4, z], [600, y + 2, z - i * 16], 0.9, W); } }); M.tag(n0, 13, function (x, y, z) { return [z / 270, y]; });   // 夜は七色のイルミネーション（色は橋の向きに流れ、明るさは上へ流れる）
+        for (var i = 0; i < 6; i++) M.box(-300 - i * 45, -1, -600 + i * 30, 5, 26, 6, 0xc9ced1);
       },
       near: function (M) {
         var i, x, R = 0xd4472f, W = 0xeef0ee; bank(M, 0x7e878a, 0x8b8d87, false, 2.6); quay(M, 0x83888a, 700); M.box(-330, -1, -120, 60, 3.6, 40, 0x7e878a);
@@ -7060,7 +7063,8 @@ var SCNS = (function () {
       far: function (M) { M.hz = 0.42; for (var i = 0; i < 58; i++) { var a = (-172 + 186 * i / 58) * Math.PI / 180, k = Math.exp(-Math.pow((i / 58 - 0.36) / 0.13, 2)) + 0.7 * Math.exp(-Math.pow((i / 58 - 0.8) / 0.08, 2)), r = 600 + 130 * hs(i, 1), h = 22 + 34 * hs(i, 2) + 118 * k * (0.35 + 0.65 * hs(i, 4)), w = 18 + 16 * hs(i, 3); M.box(r * Math.cos(a), -1, r * Math.sin(a), w, h, 18, [0x9fb0bd, 0xc6ced3, 0x7f93a3, 0xb4b9bd, 0x8a9aa6][i % 5], 2, -a + Math.PI / 2); if (h > 95) M.box(r * Math.cos(a), h - 1, r * Math.sin(a), 1.2, 12, 1.2, 0xff5a4a, 5); } },
       near: function (M) {
         bank(M, 0x8b9599, 0x6d7a72, true, 2); quay(M, 0x7c878c, 700); var i, x, X = 262, Z = -138, R = 34, Y = 41;   // 観覧車
-        for (i = 0; i < 28; i++) { var a = i / 28 * 2 * Math.PI, b = (i + 1) / 28 * 2 * Math.PI; [-2.4, 2.4].forEach(function (s) { M.bar([X + R * Math.cos(a), Y + R * Math.sin(a), Z + s], [X + R * Math.cos(b), Y + R * Math.sin(b), Z + s], 0.7, i % 2 ? 0x7fe0ff : 0xff8fd0, 5); }); if (i % 2) { M.bar([X, Y, Z], [X + R * Math.cos(a), Y + R * Math.sin(a), Z], 0.32, 0xe8eef2, 5); M.box(X + (R + 2.4) * Math.cos(a), Y + (R + 2.4) * Math.sin(a) - 1.8, Z, 2.8, 3, 2.8, [0xf06a5a, 0xf5c04a, 0x62c27a, 0x5aa0e8][(i >> 1) % 4]); } }
+        for (i = 0; i < 28; i++) { var a = i / 28 * 2 * Math.PI, b = (i + 1) / 28 * 2 * Math.PI, n = M.cnt(); [-2.4, 2.4].forEach(function (s) { M.bar([X + R * Math.cos(a), Y + R * Math.sin(a), Z + s], [X + R * Math.cos(b), Y + R * Math.sin(b), Z + s], 0.7, i % 2 ? 0x7fe0ff : 0xff8fd0, 5); });
+          M.tag(n, 11, function (x, y) { var t = Math.atan2(y - Y, x - X); return [t + 2 * Math.PI * Math.round((a - t) / 2 / Math.PI), Math.hypot(x - X, y - Y)]; }); if (i % 2) { n = M.cnt(); M.bar([X, Y, Z], [X + R * Math.cos(a), Y + R * Math.sin(a), Z], 0.32, 0xe8eef2, 5); M.tag(n, 11, function (x, y) { return [a, Math.hypot(x - X, y - Y)]; }); n = M.cnt(); M.box(X + (R + 2.4) * Math.cos(a), Y + (R + 2.4) * Math.sin(a) - 1.8, Z, 2.8, 3, 2.8, [0xf06a5a, 0xf5c04a, 0x62c27a, 0x5aa0e8][(i >> 1) % 4]); M.tag(n, 10, function () { return [a, R + 2.4]; }); } }   // 輪と軸は回り、かごは立ったまま運ばれる
         [[-13, -5], [13, -5], [-13, 5], [13, 5]].forEach(function (q) { M.bar([X + q[0], 2, Z + q[1]], [X, Y, Z + q[1] * 0.6], 1.3, 0xe6ebee); }); M.cyl(X, Y - 3, Z, 3, 3, 6, 12, 0xffe08a, 5);
         town(M, -350, 205, -150, -124, 30, 14, 46, 71, [0xb8c0c4, 0xc9b9a8, 0x9fb0ba, 0xd6d2c8]); town(M, 318, 420, -150, -124, 30, 12, 40, 75, [0xb8c0c4, 0xc9b9a8, 0x9fb0ba]); town(M, -400, 420, -240, -200, 36, 30, 82, 78, [0x93a3ae, 0xb4bcc0, 0x7d909e]);
         for (x = -285, i = 0; x < 285; x += 19, i++) { tree(M, x, -107, 1.9, 7, 0x4f7a49, i, 'icho'); M.bar([x + 9, 1.9, -103], [x + 9, 7, -103], 0.2, 0x59636a); M.box(x + 9, 7, -103, 0.9, 0.7, 0.9, 0xffe2a0, 5); }
@@ -7068,8 +7072,8 @@ var SCNS = (function () {
       },
       stand: function (M) {
         tiers(M, 6, 201, 0x46586a, 0x35434f, 0x3fc4e8); M.box(0, 0, 116, 412, 20, 14, 0x4d6274, 2, 0, 0x5d6a74); var n = 24, i; function Y(x) { return 21 + 13 * Math.cos(x / 205 * Math.PI / 2); }
-        for (i = 0; i < n; i++) { var a = -206 + 412 * i / n, b = -206 + 412 * (i + 1) / n, w = SCNV.rgb(0xe3eaee), f = SCNV.rgb(0x3b4c5a); M.quad([a, Y(a) + 3, 124], [b, Y(b) + 3, 124], [b, Y(b), 70], [a, Y(a), 70], w, 0); M.quad([a, Y(a) + 1.6, 124], [b, Y(b) + 1.6, 124], [b, Y(b) - 1.4, 70], [a, Y(a) - 1.4, 70], f, 0); M.quad([a, Y(a) - 1.4, 69.9], [b, Y(b) - 1.4, 69.9], [b, Y(b), 69.9], [a, Y(a), 69.9], SCNV.rgb(0x46d0ff), 5); if (i % 4 === 0) { M.bar([a + 4, 13, 104], [a + 4, Y(a + 4) + 0.5, 100], 0.9, 0xdfe6ea); M.bar([a + 4, 15, 103], [a + 4, Y(a + 4) - 1, 80], 0.6, 0xdfe6ea); } }
-        M.box(0, 14.6, 107.4, 380, 0.7, 0.3, 0xffb04a, 5); [-212, 212].forEach(function (x) { M.box(x, 0, 100, 12, 30, 20, 0x5a7084, 2); M.box(x, 30, 100, 12.4, 1, 20.4, 0x46d0ff, 5); });
+        for (i = 0; i < n; i++) { var a = -206 + 412 * i / n, b = -206 + 412 * (i + 1) / n, w = SCNV.rgb(0xe3eaee), f = SCNV.rgb(0x3b4c5a); M.quad([a, Y(a) + 3, 124], [b, Y(b) + 3, 124], [b, Y(b), 70], [a, Y(a), 70], w, 0); M.quad([a, Y(a) + 1.6, 124], [b, Y(b) + 1.6, 124], [b, Y(b) - 1.4, 70], [a, Y(a) - 1.4, 70], f, 0); M.quad([a, Y(a) - 1.4, 69.9], [b, Y(b) - 1.4, 69.9], [b, Y(b), 69.9], [a, Y(a), 69.9], SCNV.rgb(0x46d0ff), 12, [Math.abs(a), 0, Math.abs(b), 0]); if (i % 4 === 0) { M.bar([a + 4, 13, 104], [a + 4, Y(a + 4) + 0.5, 100], 0.9, 0xdfe6ea); M.bar([a + 4, 15, 103], [a + 4, Y(a + 4) - 1, 80], 0.6, 0xdfe6ea); } }
+        M.box(0, 14.6, 107.4, 380, 0.7, 0.3, 0xffb04a, 5); [-212, 212].forEach(function (x) { M.box(x, 0, 100, 12, 30, 20, 0x5a7084, 2); var n = M.cnt(); M.box(x, 30, 100, 12.4, 1, 20.4, 0x46d0ff, 12); M.tag(n, 12, function (x) { return [Math.abs(x), 0]; }); });
       } },
 
     // 6 蒼天：見渡すかぎりの原っぱ。ゆるい丘と白い風車、気球。スタンドは前へ跳ね上がる青と白の翼の屋根
@@ -7139,7 +7143,8 @@ var SCNS = (function () {
 // 並びと名前は統合版の 02_venue.js（VN.LIST）と同じ：0薄暮 1早瀬 2落陽 3潮騒 4疾風 5夕凪 6蒼天 7水鏡 8残照。場の中身は scenery_set.js
 var SCNV = (function () {
   // ---------- 形を集める入れ物。頂点ごとに、位置・面の向き・色・k（質感, かすみ, 模様の横, 模様の縦 [m]） ----------
-  // 質感：0 無地、1 山、2 窓のある建物、3 木立（上の縁をでこぼこに切り抜く。縦は0〜1）、4 草地、5 夜に光る物、6 縦の筋（板・波板）、7 光の透ける帆、8 葉のかたまり、9 葉の落ちた枝。小数の部分×2.5＝積もった雪の割合（上を向いた面だけ白くなる）
+  // 質感：0 無地、1 山、2 窓のある建物、3 木立（上の縁をでこぼこに切り抜く。縦は0〜1）、4 草地、5 夜に光る物、6 縦の筋（板・波板）、7 光の透ける帆、8 葉のかたまり、9 葉の落ちた枝、10 観覧車のかご、11 観覧車の光、12 流れる光の線（横＝流れる向きの位置 [m]）、13 夜だけ七色に光る物（横＝色の位置。1で一巡り）、14・15 夜に下から照らす 8・9（小数の部分×2.5＝明るさ。雪は積もらせない）。小数の部分×2.5＝積もった雪の割合（上を向いた面だけ白くなる）
+  // 10・11 は回る（横＝回る中心から見た角度 [rad]、縦＝中心からの距離 [m]）。動きは全部シェーダーの中なので、描く回数も形の数も増えない
   // かすみ：0以上＝晴れた日のかすみ具合（遠くの景色）。−1＝距離で決める（水面より少し遠くまで見える。水面は寝かせて見る分、かすみやすい）
   function Mesh() { this.p = []; this.n = []; this.c = []; this.k = []; this.i = []; this.hz = -1; this.q = null; this.sn = 0; }   // q＝季節（SEAS.at。なければ元の色のまま）、sn＝これから足す物に積もる雪 0〜1
   function rgb(h, m) { m = m == null ? 1 : m; return [(h >> 16 & 255) / 255 * m, (h >> 8 & 255) / 255 * m, (h & 255) / 255 * m]; }
@@ -7181,6 +7186,10 @@ var SCNV = (function () {
       q.belt(c).forEach(function (b, i) { var d = i * 1.2, l = Math.hypot(x1 - x0, z1 - z0), X = -(z1 - z0) / l * d, Z = (x1 - x0) / l * d; me.belt(x0 + X, z0 + Z, x1 + X, z1 + Z, y, h * b[1], b[0], sd + i * 3.7); });
     },
     belt: function (x0, z0, x1, z1, y, h, c, sd) { var l = Math.hypot(x1 - x0, z1 - z0); this.quad([x0, y, z0], [x1, y, z1], [x1, y + h, z1], [x0, y + h, z0], c, 3, [sd * 97.3, 0, sd * 97.3 + l / h, 1]); var n = this.n, i = n.length - 12; for (; i < n.length; i += 3) { n[i] = 0; n[i + 1] = 0.75; n[i + 2] = 0.66; } },
+    // i 番目からの頂点の質感を kd に変え、横・縦の値を f(x, y, z) で入れる
+    tag: function (i, kd, f) { for (; i < this.p.length / 3; i++) { var u = f(this.p[i * 3], this.p[i * 3 + 1], this.p[i * 3 + 2]); this.k[i * 4] += kd - Math.floor(this.k[i * 4] + 0.05); this.k[i * 4 + 2] = u[0]; this.k[i * 4 + 3] = u[1]; } },
+    lit: function (i, s) { for (; i < this.p.length / 3; i++) { var t = Math.floor(this.k[i * 4] + 0.05); if (t === 8 || t === 9) this.k[i * 4] = t + 6 + 0.38 * s; } },   // i 番目からの木を、夜に明るさ s（0〜1）で照らす
+    cnt: function () { return this.p.length / 3; },
     // 平らな地面
     ground: function (x0, z0, x1, z1, y, col, kd) { var c = rgb(col); if (kd == null) kd = 4; if (this.q && kd !== 4) c = this.q.grass(c); this.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], c, kd); }
   };
@@ -7206,16 +7215,18 @@ var SCNV = (function () {
   Mesh.prototype.geo = function () { var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('col', new THREE.Uint8BufferAttribute(this.c.map(function (q) { return Math.round(255 * Math.max(0, Math.min(1, q))); }), 3, true)); g.setAttribute('k', new THREE.Float32BufferAttribute(this.k, 4)); g.setIndex(this.i); return g; };
 
   // ---------- 色 ----------
-  var U = { uFog: { value: FOG }, uSea: { value: SEA }, uNt: { value: NT }, uN: { value: SKYV.N }, uSun: { value: SUN }, uSunC: { value: new THREE.Color() }, uUp: { value: new THREE.Color() }, uDn: { value: new THREE.Color() }, uSky: { value: SEASKY } };
+  var WHEEL_T = 180;   // 観覧車が1周する時間 [s]（本物の同じ大きさのものは6分前後。レース中に動きが見えるように速めた）
+  var U = { uFog: { value: FOG }, uSea: { value: SEA }, uNt: { value: NT }, uN: { value: SKYV.N }, uSun: { value: SUN }, uSunC: { value: new THREE.Color() }, uUp: { value: new THREE.Color() }, uDn: { value: new THREE.Color() }, uSky: { value: SEASKY }, uT: waterMat.uniforms.uT };
   var mat = new THREE.ShaderMaterial({
     uniforms: U, side: THREE.DoubleSide, extensions: { derivatives: true },
-    vertexShader: 'attribute vec3 col; attribute vec4 k; varying vec3 vC,vN,vP; varying vec4 vK; varying float vD; void main(){vC=col;vK=k;vN=mat3(modelMatrix)*normal;vec4 w=modelMatrix*vec4(position,1.0);vP=w.xyz;vec4 q=viewMatrix*w;vD=-q.z;gl_Position=projectionMatrix*q;}',
+    vertexShader: 'uniform float uT; attribute vec3 col; attribute vec4 k; varying vec3 vC,vN,vP; varying vec4 vK; varying float vD; void main(){vC=col;vK=k;vN=mat3(modelMatrix)*normal;vec3 p=position;if(k.x>9.5&&k.x<11.9){float a=k.z+mod(uT,' + WHEEL_T.toFixed(1) + ')*6.2831853/' + WHEEL_T.toFixed(1) + ';p.xy+=k.w*vec2(cos(a)-cos(k.z),sin(a)-sin(k.z));}vec4 w=modelMatrix*vec4(p,1.0);vP=w.xyz;vec4 q=viewMatrix*w;vD=-q.z;gl_Position=projectionMatrix*q;}',
     fragmentShader: [
-      'uniform vec3 uFog,uSun,uSunC,uUp,uDn,uSky; uniform vec4 uSea,uNt,uN; varying vec3 vC,vN,vP; varying vec4 vK; varying float vD;',
+      'uniform vec3 uFog,uSun,uSunC,uUp,uDn,uSky; uniform vec4 uSea,uNt,uN; uniform float uT; varying vec3 vC,vN,vP; varying vec4 vK; varying float vD;',
+      'vec3 rb(float h){return 0.5+0.5*cos(6.2832*(h+vec3(0.0,0.67,0.33)));}',   // 七色
       'float h2(vec2 p){p=fract(p*vec2(0.1031,0.1130));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*43.7);}',
       'float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}',
       'void main(){float t=floor(vK.x+0.05),sn=(vK.x-t)*2.5;vec2 q=vK.zw;vec3 c=vC,n=normalize(vN),em=vec3(0.0);',
-      'if(t>4.5&&t<5.5){em=mix(c*0.3,c*c*1.25,uN.x);}',
+      'if(t>13.5){if(t>14.5){float a=0.05+0.5*fwidth(q.x);if(abs(nz(q*3.1)-0.5)>a&&abs(nz(q*5.7+7.0)-0.5)>a)discard;c*=0.75+0.4*nz(q*6.0);}else c*=0.62+0.42*nz(q*3.0)+0.34*nz(q*8.0);em=min(c*c,1.0)*vec3(0.98,0.80,0.84)*(0.36+0.6*clamp(0.5-0.6*n.y,0.0,1.0))*sn*uN.x;sn=0.0;}else if(t>9.5){if(t>12.5){float p=0.5+0.5*sin(q.y*0.12-uT*1.6);em=rb(q.x-uT*0.07)*(0.55+0.65*p)*uN.x;c*=1.0-0.7*uN.x;}else if(t>11.5){float p=0.5+0.5*sin(q.x*0.2094-uT*2.4);p*=p;em=mix(c*0.3,c*c*(0.22+1.25*p)+vec3(0.35)*p*p,uN.x);}else if(t>10.5){float p=0.5+0.5*sin(q.x*4.0+q.y*0.2-uT*2.0);vec3 g=mix(c,rb(q.x*0.159+uT*0.05),0.45);em=mix(c*0.3,g*(0.28+1.05*p*p),uN.x);}}else if(t>4.5&&t<5.5){em=mix(c*0.3,c*c*1.25,uN.x);}',
       // 葉の落ちた枝：模様の等高線の所だけ残して、細い枝に見せる
       'else if(t>8.5){float a=0.05+0.5*fwidth(q.x);if(abs(nz(q*3.1)-0.5)>a&&abs(nz(q*5.7+7.0)-0.5)>a)discard;c*=0.75+0.4*nz(q*6.0);}else if(t>7.5){c*=0.62+0.42*nz(q*3.0)+0.34*nz(q*8.0);}else if(t>5.5&&t<6.5){float a=fwidth(q.x)*1.2,s=abs(fract(q.x/1.4)-0.5)*2.0;c*=mix(1.0-0.22*smoothstep(0.75,0.95,s),0.96,clamp(a,0.0,1.0));}',
       'else if(t>3.5){float f=clamp(fwidth(vP.x)+fwidth(vP.z),0.0,8.0);c*=0.86+0.30*nz(vP.xz*0.06)+0.16*(nz(vP.xz*0.9)-0.5)*(1.0-smoothstep(0.3,1.5,f));}',
@@ -7224,9 +7235,9 @@ var SCNV = (function () {
       // 建物の窓：近くでは1枚ずつ、遠くでは平均の色。夜は半分くらいの部屋に灯がともる
       'else if(t>1.5){vec2 g=q/vec2(3.2,3.3),f=fract(g),i=floor(g);float a=max(fwidth(g.x),fwidth(g.y)),w=step(0.17,f.x)*step(f.x,0.83)*step(0.28,f.y)*step(f.y,0.80)*step(abs(n.y),0.5);w=mix(w,0.34,smoothstep(0.35,0.9,a));vec3 gl=mix(vec3(0.16,0.21,0.26),uSky*0.55,0.45);float on=step(h2(i+floor(vC.xy*91.0)),0.46);c=mix(c,gl,w);em=vec3(1.0,0.82,0.52)*mix(w*on,0.17,smoothstep(0.35,0.9,a))*uN.x*0.85;}',
       'else if(t>0.5){float s=nz(q*vec2(0.10,0.07))*0.45+nz(q*vec2(0.31,0.21))*0.33+nz(q*vec2(0.95,0.62))*0.22;c*=0.62+0.76*s;}',
-      'if((t<0.5||t>1.5)&&dot(n,cameraPosition-vP)<0.0)n=-n;if(sn>0.02)c=mix(c,vec3(0.93,0.95,0.98),smoothstep(0.2,0.6,n.y)*smoothstep(0.72-sn,1.0-sn,nz(vP.xz*0.07)*0.6+nz(vP.xz*0.7)*0.4)*min(1.0,0.6+sn*0.4));float sd=dot(n,uSun);if(t>7.5)n=normalize(n+vec3(0.0,0.55,0.0));vec3 li=mix(uDn*1.35+uUp*0.34,uUp*1.12,0.5+0.5*n.y)+uSunC*(t>6.5&&t<7.5?0.30+0.45*abs(sd):max(sd,0.0));',   // 板は、見えている側を表とする。帆は光が透ける
+      'if((t<0.5||t>1.5)&&dot(n,cameraPosition-vP)<0.0)n=-n;if(sn>0.02)c=mix(c,vec3(0.93,0.95,0.98),smoothstep(0.2,0.6,n.y)*smoothstep(0.72-sn,1.0-sn,nz(vP.xz*0.07)*0.6+nz(vP.xz*0.7)*0.4)*min(1.0,0.6+sn*0.4));float sd=dot(n,uSun);if(t>7.5&&t<9.5||t>13.5)n=normalize(n+vec3(0.0,0.55,0.0));vec3 li=mix(uDn*1.35+uUp*0.34,uUp*1.12,0.5+0.5*n.y)+uSunC*(t>6.5&&t<7.5?0.30+0.45*abs(sd):max(sd,0.0));',   // 板は、見えている側を表とする。帆は光が透ける
       'float z=vK.y<0.0?smoothstep(uSea.x,uSea.y*1.7,vD):1.0-pow(1.0-vK.y,650.0/uSea.y);if(vK.y<0.0)li+=vec3(0.30,0.32,0.34)*uNt.y*uN.x;',   // 雨の日は、見える距離が縮んだ分だけ遠くの景色もかすむ
-      'gl_FragColor=vec4(mix(c*li+em,uFog,z*(em.x>0.2?0.75:1.0)),1.0);}'].join('\n')
+      'gl_FragColor=vec4(mix(c*li+em,uFog,z*(em.x>0.2||t>12.5&&uN.x>0.1?0.75:1.0)),1.0);}'].join('\n')
   });
   var A = new THREE.Group(), far = null, near = null, cur = null, W0 = [waterMat.uniforms.uDeep.value.clone(), waterMat.uniforms.uShal.value.clone()], RF0 = ROOF.clone(), tm = 0; scene.add(A);
   function drop(m) { if (m) { m.parent.remove(m); m.geometry.dispose(); } return null; }
@@ -8902,7 +8913,7 @@ var R3L = (function () {
     try { if (m.r3 === 'race' || m.r3 === 'drill') opts(m.set); if (m.r3 === 'race') load(m); if (m.r3 === 'replay') replay(m); } catch (x) { send({ r3: 'bad', key: m.key, e: String(x.message || x) }); throw x; }
     requestAnimationFrame(function () { requestAnimationFrame(function () { send({ r3: 'shown', key: m.key }); }); });   // 中身を描き終えた。親はここで準備の幕を外す
   });
-  addEventListener('load', function () { send({ r3: 'ready', v: '12/30 08:09', q: 'e30878fc' }); });   // drill.js まで読み終えてから知らせる
+  addEventListener('load', function () { send({ r3: 'ready', v: '12/30 08:20', q: 'e6967c11' }); });   // drill.js まで読み終えてから知らせる
   return { put: put, send: send, stay: function () { return stay; }, guide: function () { return guide; } };
 })();
 
@@ -9350,6 +9361,6 @@ addEventListener('DOMContentLoaded', function () {
 // 3D版だけで開いたときのバージョン（139回目）。表記は、統合版の表紙と同じ「Ver. 月/日 時:分」。更新のたびに日時を書き換える（報告にも同じものを書く）
 // 統合版（R3L がある）では、表紙のほうに出るので何もしない
 (function () {
-  var VER = '12/30 07:48'; addEventListener('load', function () { if (typeof R3L !== 'undefined') return; ['stGo', 'panel'].forEach(function (id) { var e = document.createElement('div'); e.className = 'ver'; e.textContent = 'Ver. ' + VER; document.getElementById(id).appendChild(e); }); });
+  var VER = '12/30 08:19'; addEventListener('load', function () { if (typeof R3L !== 'undefined') return; ['stGo', 'panel'].forEach(function (id) { var e = document.createElement('div'); e.className = 'ver'; e.textContent = 'Ver. ' + VER; document.getElementById(id).appendChild(e); }); });
 })();
 

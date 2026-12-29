@@ -3,7 +3,8 @@
 // 並びと名前は統合版の 02_venue.js（VN.LIST）と同じ：0薄暮 1早瀬 2落陽 3潮騒 4疾風 5夕凪 6蒼天 7水鏡 8残照。場の中身は scenery_set.js
 var SCNV = (function () {
   // ---------- 形を集める入れ物。頂点ごとに、位置・面の向き・色・k（質感, かすみ, 模様の横, 模様の縦 [m]） ----------
-  // 質感：0 無地、1 山、2 窓のある建物、3 木立（上の縁をでこぼこに切り抜く。縦は0〜1）、4 草地、5 夜に光る物、6 縦の筋（板・波板）、7 光の透ける帆、8 葉のかたまり、9 葉の落ちた枝。小数の部分×2.5＝積もった雪の割合（上を向いた面だけ白くなる）
+  // 質感：0 無地、1 山、2 窓のある建物、3 木立（上の縁をでこぼこに切り抜く。縦は0〜1）、4 草地、5 夜に光る物、6 縦の筋（板・波板）、7 光の透ける帆、8 葉のかたまり、9 葉の落ちた枝、10 観覧車のかご、11 観覧車の光、12 流れる光の線（横＝流れる向きの位置 [m]）、13 夜だけ七色に光る物（横＝色の位置。1で一巡り）、14・15 夜に下から照らす 8・9（小数の部分×2.5＝明るさ。雪は積もらせない）。小数の部分×2.5＝積もった雪の割合（上を向いた面だけ白くなる）
+  // 10・11 は回る（横＝回る中心から見た角度 [rad]、縦＝中心からの距離 [m]）。動きは全部シェーダーの中なので、描く回数も形の数も増えない
   // かすみ：0以上＝晴れた日のかすみ具合（遠くの景色）。−1＝距離で決める（水面より少し遠くまで見える。水面は寝かせて見る分、かすみやすい）
   function Mesh() { this.p = []; this.n = []; this.c = []; this.k = []; this.i = []; this.hz = -1; this.q = null; this.sn = 0; }   // q＝季節（SEAS.at。なければ元の色のまま）、sn＝これから足す物に積もる雪 0〜1
   function rgb(h, m) { m = m == null ? 1 : m; return [(h >> 16 & 255) / 255 * m, (h >> 8 & 255) / 255 * m, (h & 255) / 255 * m]; }
@@ -45,6 +46,10 @@ var SCNV = (function () {
       q.belt(c).forEach(function (b, i) { var d = i * 1.2, l = Math.hypot(x1 - x0, z1 - z0), X = -(z1 - z0) / l * d, Z = (x1 - x0) / l * d; me.belt(x0 + X, z0 + Z, x1 + X, z1 + Z, y, h * b[1], b[0], sd + i * 3.7); });
     },
     belt: function (x0, z0, x1, z1, y, h, c, sd) { var l = Math.hypot(x1 - x0, z1 - z0); this.quad([x0, y, z0], [x1, y, z1], [x1, y + h, z1], [x0, y + h, z0], c, 3, [sd * 97.3, 0, sd * 97.3 + l / h, 1]); var n = this.n, i = n.length - 12; for (; i < n.length; i += 3) { n[i] = 0; n[i + 1] = 0.75; n[i + 2] = 0.66; } },
+    // i 番目からの頂点の質感を kd に変え、横・縦の値を f(x, y, z) で入れる
+    tag: function (i, kd, f) { for (; i < this.p.length / 3; i++) { var u = f(this.p[i * 3], this.p[i * 3 + 1], this.p[i * 3 + 2]); this.k[i * 4] += kd - Math.floor(this.k[i * 4] + 0.05); this.k[i * 4 + 2] = u[0]; this.k[i * 4 + 3] = u[1]; } },
+    lit: function (i, s) { for (; i < this.p.length / 3; i++) { var t = Math.floor(this.k[i * 4] + 0.05); if (t === 8 || t === 9) this.k[i * 4] = t + 6 + 0.38 * s; } },   // i 番目からの木を、夜に明るさ s（0〜1）で照らす
+    cnt: function () { return this.p.length / 3; },
     // 平らな地面
     ground: function (x0, z0, x1, z1, y, col, kd) { var c = rgb(col); if (kd == null) kd = 4; if (this.q && kd !== 4) c = this.q.grass(c); this.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], c, kd); }
   };
@@ -70,16 +75,18 @@ var SCNV = (function () {
   Mesh.prototype.geo = function () { var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('col', new THREE.Uint8BufferAttribute(this.c.map(function (q) { return Math.round(255 * Math.max(0, Math.min(1, q))); }), 3, true)); g.setAttribute('k', new THREE.Float32BufferAttribute(this.k, 4)); g.setIndex(this.i); return g; };
 
   // ---------- 色 ----------
-  var U = { uFog: { value: FOG }, uSea: { value: SEA }, uNt: { value: NT }, uN: { value: SKYV.N }, uSun: { value: SUN }, uSunC: { value: new THREE.Color() }, uUp: { value: new THREE.Color() }, uDn: { value: new THREE.Color() }, uSky: { value: SEASKY } };
+  var WHEEL_T = 180;   // 観覧車が1周する時間 [s]（本物の同じ大きさのものは6分前後。レース中に動きが見えるように速めた）
+  var U = { uFog: { value: FOG }, uSea: { value: SEA }, uNt: { value: NT }, uN: { value: SKYV.N }, uSun: { value: SUN }, uSunC: { value: new THREE.Color() }, uUp: { value: new THREE.Color() }, uDn: { value: new THREE.Color() }, uSky: { value: SEASKY }, uT: waterMat.uniforms.uT };
   var mat = new THREE.ShaderMaterial({
     uniforms: U, side: THREE.DoubleSide, extensions: { derivatives: true },
-    vertexShader: 'attribute vec3 col; attribute vec4 k; varying vec3 vC,vN,vP; varying vec4 vK; varying float vD; void main(){vC=col;vK=k;vN=mat3(modelMatrix)*normal;vec4 w=modelMatrix*vec4(position,1.0);vP=w.xyz;vec4 q=viewMatrix*w;vD=-q.z;gl_Position=projectionMatrix*q;}',
+    vertexShader: 'uniform float uT; attribute vec3 col; attribute vec4 k; varying vec3 vC,vN,vP; varying vec4 vK; varying float vD; void main(){vC=col;vK=k;vN=mat3(modelMatrix)*normal;vec3 p=position;if(k.x>9.5&&k.x<11.9){float a=k.z+mod(uT,' + WHEEL_T.toFixed(1) + ')*6.2831853/' + WHEEL_T.toFixed(1) + ';p.xy+=k.w*vec2(cos(a)-cos(k.z),sin(a)-sin(k.z));}vec4 w=modelMatrix*vec4(p,1.0);vP=w.xyz;vec4 q=viewMatrix*w;vD=-q.z;gl_Position=projectionMatrix*q;}',
     fragmentShader: [
-      'uniform vec3 uFog,uSun,uSunC,uUp,uDn,uSky; uniform vec4 uSea,uNt,uN; varying vec3 vC,vN,vP; varying vec4 vK; varying float vD;',
+      'uniform vec3 uFog,uSun,uSunC,uUp,uDn,uSky; uniform vec4 uSea,uNt,uN; uniform float uT; varying vec3 vC,vN,vP; varying vec4 vK; varying float vD;',
+      'vec3 rb(float h){return 0.5+0.5*cos(6.2832*(h+vec3(0.0,0.67,0.33)));}',   // 七色
       'float h2(vec2 p){p=fract(p*vec2(0.1031,0.1130));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*43.7);}',
       'float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}',
       'void main(){float t=floor(vK.x+0.05),sn=(vK.x-t)*2.5;vec2 q=vK.zw;vec3 c=vC,n=normalize(vN),em=vec3(0.0);',
-      'if(t>4.5&&t<5.5){em=mix(c*0.3,c*c*1.25,uN.x);}',
+      'if(t>13.5){if(t>14.5){float a=0.05+0.5*fwidth(q.x);if(abs(nz(q*3.1)-0.5)>a&&abs(nz(q*5.7+7.0)-0.5)>a)discard;c*=0.75+0.4*nz(q*6.0);}else c*=0.62+0.42*nz(q*3.0)+0.34*nz(q*8.0);em=min(c*c,1.0)*vec3(0.98,0.80,0.84)*(0.36+0.6*clamp(0.5-0.6*n.y,0.0,1.0))*sn*uN.x;sn=0.0;}else if(t>9.5){if(t>12.5){float p=0.5+0.5*sin(q.y*0.12-uT*1.6);em=rb(q.x-uT*0.07)*(0.55+0.65*p)*uN.x;c*=1.0-0.7*uN.x;}else if(t>11.5){float p=0.5+0.5*sin(q.x*0.2094-uT*2.4);p*=p;em=mix(c*0.3,c*c*(0.22+1.25*p)+vec3(0.35)*p*p,uN.x);}else if(t>10.5){float p=0.5+0.5*sin(q.x*4.0+q.y*0.2-uT*2.0);vec3 g=mix(c,rb(q.x*0.159+uT*0.05),0.45);em=mix(c*0.3,g*(0.28+1.05*p*p),uN.x);}}else if(t>4.5&&t<5.5){em=mix(c*0.3,c*c*1.25,uN.x);}',
       // 葉の落ちた枝：模様の等高線の所だけ残して、細い枝に見せる
       'else if(t>8.5){float a=0.05+0.5*fwidth(q.x);if(abs(nz(q*3.1)-0.5)>a&&abs(nz(q*5.7+7.0)-0.5)>a)discard;c*=0.75+0.4*nz(q*6.0);}else if(t>7.5){c*=0.62+0.42*nz(q*3.0)+0.34*nz(q*8.0);}else if(t>5.5&&t<6.5){float a=fwidth(q.x)*1.2,s=abs(fract(q.x/1.4)-0.5)*2.0;c*=mix(1.0-0.22*smoothstep(0.75,0.95,s),0.96,clamp(a,0.0,1.0));}',
       'else if(t>3.5){float f=clamp(fwidth(vP.x)+fwidth(vP.z),0.0,8.0);c*=0.86+0.30*nz(vP.xz*0.06)+0.16*(nz(vP.xz*0.9)-0.5)*(1.0-smoothstep(0.3,1.5,f));}',
@@ -88,9 +95,9 @@ var SCNV = (function () {
       // 建物の窓：近くでは1枚ずつ、遠くでは平均の色。夜は半分くらいの部屋に灯がともる
       'else if(t>1.5){vec2 g=q/vec2(3.2,3.3),f=fract(g),i=floor(g);float a=max(fwidth(g.x),fwidth(g.y)),w=step(0.17,f.x)*step(f.x,0.83)*step(0.28,f.y)*step(f.y,0.80)*step(abs(n.y),0.5);w=mix(w,0.34,smoothstep(0.35,0.9,a));vec3 gl=mix(vec3(0.16,0.21,0.26),uSky*0.55,0.45);float on=step(h2(i+floor(vC.xy*91.0)),0.46);c=mix(c,gl,w);em=vec3(1.0,0.82,0.52)*mix(w*on,0.17,smoothstep(0.35,0.9,a))*uN.x*0.85;}',
       'else if(t>0.5){float s=nz(q*vec2(0.10,0.07))*0.45+nz(q*vec2(0.31,0.21))*0.33+nz(q*vec2(0.95,0.62))*0.22;c*=0.62+0.76*s;}',
-      'if((t<0.5||t>1.5)&&dot(n,cameraPosition-vP)<0.0)n=-n;if(sn>0.02)c=mix(c,vec3(0.93,0.95,0.98),smoothstep(0.2,0.6,n.y)*smoothstep(0.72-sn,1.0-sn,nz(vP.xz*0.07)*0.6+nz(vP.xz*0.7)*0.4)*min(1.0,0.6+sn*0.4));float sd=dot(n,uSun);if(t>7.5)n=normalize(n+vec3(0.0,0.55,0.0));vec3 li=mix(uDn*1.35+uUp*0.34,uUp*1.12,0.5+0.5*n.y)+uSunC*(t>6.5&&t<7.5?0.30+0.45*abs(sd):max(sd,0.0));',   // 板は、見えている側を表とする。帆は光が透ける
+      'if((t<0.5||t>1.5)&&dot(n,cameraPosition-vP)<0.0)n=-n;if(sn>0.02)c=mix(c,vec3(0.93,0.95,0.98),smoothstep(0.2,0.6,n.y)*smoothstep(0.72-sn,1.0-sn,nz(vP.xz*0.07)*0.6+nz(vP.xz*0.7)*0.4)*min(1.0,0.6+sn*0.4));float sd=dot(n,uSun);if(t>7.5&&t<9.5||t>13.5)n=normalize(n+vec3(0.0,0.55,0.0));vec3 li=mix(uDn*1.35+uUp*0.34,uUp*1.12,0.5+0.5*n.y)+uSunC*(t>6.5&&t<7.5?0.30+0.45*abs(sd):max(sd,0.0));',   // 板は、見えている側を表とする。帆は光が透ける
       'float z=vK.y<0.0?smoothstep(uSea.x,uSea.y*1.7,vD):1.0-pow(1.0-vK.y,650.0/uSea.y);if(vK.y<0.0)li+=vec3(0.30,0.32,0.34)*uNt.y*uN.x;',   // 雨の日は、見える距離が縮んだ分だけ遠くの景色もかすむ
-      'gl_FragColor=vec4(mix(c*li+em,uFog,z*(em.x>0.2?0.75:1.0)),1.0);}'].join('\n')
+      'gl_FragColor=vec4(mix(c*li+em,uFog,z*(em.x>0.2||t>12.5&&uN.x>0.1?0.75:1.0)),1.0);}'].join('\n')
   });
   var A = new THREE.Group(), far = null, near = null, cur = null, W0 = [waterMat.uniforms.uDeep.value.clone(), waterMat.uniforms.uShal.value.clone()], RF0 = ROOF.clone(), tm = 0; scene.add(A);
   function drop(m) { if (m) { m.parent.remove(m); m.geometry.dispose(); } return null; }

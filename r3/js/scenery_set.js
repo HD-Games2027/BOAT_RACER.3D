@@ -27,6 +27,8 @@ var SCNS = (function () {
     if (M.q) { var L = M.q.leaf(SCNV.rgb(col), sd, kind); if (!L[1]) return bare(M, x, z, y, h, L[0], sd); col = L[0]; }
     var c = (typeof col === 'number' ? SCNV.rgb(col) : col).map(function (q) { return q * (0.88 + 0.24 * hs(sd, 4)); }), k = c.map(function (q) { return q * 1.1; }); M.cyl(x, y, z, 0.22, 0.16, h * 0.4, 5, 0x5a4636); M.blob(x, y + h * 0.60, z, h * 0.40, 0.92, c, sd); M.blob(x + h * 0.20, y + h * 0.48, z + h * 0.1, h * 0.27, 0.85, k, sd + 2); M.blob(x - h * 0.22, y + h * 0.50, z - h * 0.05, h * 0.27, 0.85, k, sd + 5);
   }
+  // 桜のライトアップの明るさ：花の3・4月（と季節なし）はいっぱい、紅葉の10・11月は中くらい、葉だけ・枝だけの月はうっすら
+  function sakuLit(M) { return M.q ? M.q.by([0.2, 0.2, 1, 1, 0.25, 0.25, 0.25, 0.25, 0.25, 0.5, 0.8, 0.2]) : 1; }
   // 葉の落ちた木（咲き始めの桜も）：幹と太い枝に、細かい枝のかたまり
   function bare(M, x, z, y, h, c, sd) {
     var B = 0x5e4d40; M.cyl(x, y, z, 0.24, 0.13, h * 0.5, 5, B); for (var i = 0; i < 5; i++) { var a = i * 1.257 + hs(sd, 6) * 6, r = h * (0.22 + 0.1 * hs(i, sd)); M.bar([x, y + h * (0.28 + 0.05 * i), z], [x + r * Math.cos(a), y + h * (0.62 + 0.06 * i), z + r * Math.sin(a)], 0.13, B); }
@@ -64,7 +66,7 @@ var SCNS = (function () {
       far: function (M) { M.hz = 0.66; M.range({ a0: -200, a1: 20, r0: 640, r1: 800, H: 26, rg: 0.5, lo: 0x5f8257, hi: 0x4d7050, sd: 3, hz: 0.66, pk: [[-140, 46, 16], [-40, 40, 14]] }); },
       near: function (M) {
         levee(M, -99, 15, 6.5, -700, 700, 0x6d9448, 0xb7ac93); M.ground(-700, -450, 700, -123, 1.5, 0x7a9858); quay(M, 0x7a9558, 700); M.trees(-700, -300, 700, -300, 1, 13, 0x55784a, 4);
-        for (var x = -330, i = 0; x < 340; x += 15 + 4 * hs(i, 1), i++) tree(M, x, -121 - 3 * hs(i, 3), 6, 9 + 2.5 * hs(i, 2), 0xeab4c4, i, 'saku');   // 桜
+        var n0 = M.cnt(); for (var x = -330, i = 0; x < 340; x += 15 + 4 * hs(i, 1), i++) tree(M, x, -121 - 3 * hs(i, 3), 6, 9 + 2.5 * hs(i, 2), 0xeab4c4, i, 'saku'); M.lit(n0, sakuLit(M));   // 桜。夜はライトアップ
         houses(M, -420, 440, -165, -138, 14, 21); houses(M, -420, 440, -200, -176, 15, 33); M.cyl(-190, 1, -190, 1.4, 1.1, 30, 8, 0xb9b0a4);
         // 鉄橋：川を横切る。x＝345、橋脚と三角の骨組み
         for (i = 0; i < 5; i++) { var z0 = -178 + i * 64, z1 = z0 + 64, X = 345, R = 0xc2412c; M.box(X, -1, z0, 5, 10, 5, 0xa9a79f); [-5, 5].forEach(function (s) { M.bar([X + s, 9.5, z0], [X + s, 9.5, z1], 1.3, R); M.bar([X + s, 23, z0 + 9], [X + s, 23, z1 - 9], 1.1, R); M.bar([X + s, 9.5, z0], [X + s, 23, z0 + 9], 1, R); M.bar([X + s, 23, z1 - 9], [X + s, 9.5, z1], 1, R); for (var j = 0; j < 4; j++) { var a = z0 + 9 + j * 11.5; M.bar([X + s, 23, a], [X + s, 9.5, a + 5.75], 0.55, R); M.bar([X + s, 9.5, a + 5.75], [X + s, 23, a + 11.5], 0.55, R); } }); M.box(X, 9.2, (z0 + z1) / 2, 9, 0.8, 64, 0x6b6f70); }
@@ -73,7 +75,7 @@ var SCNS = (function () {
       stand: function (M) {
         tiers(M, 4, 170, 0xb8b2a4, 0x9b9587, 0x6f9c4e); M.box(0, 0, 100, 360, 8.8, 14, 0x8fae62, 4, 0, 0xb7ac93);
         for (var i = -5; i <= 5; i++) { var x = i * 30; if (!i) continue; M.cyl(x, 12.4, 102, 6, 0.1, 3.2, 4, i % 2 ? 0xf2f4f4 : 0x4f8fc0); [[-4, -4], [4, -4], [4, 4], [-4, 4]].forEach(function (q) { M.bar([x + q[0], 8.8, 102 + q[1]], [x + q[0], 12.5, 102 + q[1]], 0.2, 0xd6dadc); }); }   // 売店のテント
-        M.box(12, 8.8, 104, 22, 10, 9, 0xe6e2d6, 2, 0, 0x7d868a); M.box(12, 18.8, 103, 12, 3.4, 7, 0x4a6a7c, 2, 0, 0xd8dcde); poles(M, 170); for (x = -160, i = 50; x < 170; x += 27, i++) if (Math.abs(x - 12) > 18) tree(M, x, 118 + 6 * hs(i, 2), 0.7, 10, 0xeab4c4, i, 'saku');
+        M.box(12, 8.8, 104, 22, 10, 9, 0xe6e2d6, 2, 0, 0x7d868a); M.box(12, 18.8, 103, 12, 3.4, 7, 0x4a6a7c, 2, 0, 0xd8dcde); var n0 = M.cnt(); poles(M, 170); for (x = -160, i = 50; x < 170; x += 27, i++) if (Math.abs(x - 12) > 18) tree(M, x, 118 + 6 * hs(i, 2), 0.7, 10, 0xeab4c4, i, 'saku'); M.lit(n0, sakuLit(M));
       } },
 
     // 2 落陽：西に開けた海。防波堤の赤い灯台と沖の島、貨物船。夕日は向こう正面の海へ沈む。スタンドは白い帆のテント屋根とヤシ並木
@@ -104,7 +106,8 @@ var SCNS = (function () {
     { sea: [0x1f4650, 0x4b7a78], roof: V3(196, 19.5, 74), seat: { n: 6, w: 190 },
       far: function (M) {
         M.range({ a0: -190, a1: -130, r0: 660, r1: 800, H: 20, rg: 0.5, lo: 0x5f7f62, hi: 0x5a7560, sd: 6, hz: 0.68, pk: [[-160, 48, 14]] }); M.hz = 0.48; var W = 0xeef1f2, y = 24;   // 斜張橋
-        M.hz = 0.30; M.box(600, y, -120, 10, 3.2, 1000, 0xd5dadd); [-250, 20].forEach(function (z) { M.bar([594, -1, z - 1], [600, 122, z], 6, W); M.bar([606, -1, z + 1], [600, 122, z], 6, W); for (var i = 1; i <= 8; i++) { M.bar([600, 118 - i * 4, z], [600, y + 2, z + i * 16], 0.9, W); M.bar([600, 118 - i * 4, z], [600, y + 2, z - i * 16], 0.9, W); } }); for (var i = 0; i < 6; i++) M.box(-300 - i * 45, -1, -600 + i * 30, 5, 26, 6, 0xc9ced1);
+        M.hz = 0.30; var n0 = M.cnt(); M.box(600, y, -120, 10, 3.2, 1000, 0xd5dadd); [-250, 20].forEach(function (z) { M.bar([594, -1, z - 1], [600, 122, z], 6, W); M.bar([606, -1, z + 1], [600, 122, z], 6, W); for (var i = 1; i <= 8; i++) { M.bar([600, 118 - i * 4, z], [600, y + 2, z + i * 16], 0.9, W); M.bar([600, 118 - i * 4, z], [600, y + 2, z - i * 16], 0.9, W); } }); M.tag(n0, 13, function (x, y, z) { return [z / 270, y]; });   // 夜は七色のイルミネーション（色は橋の向きに流れ、明るさは上へ流れる）
+        for (var i = 0; i < 6; i++) M.box(-300 - i * 45, -1, -600 + i * 30, 5, 26, 6, 0xc9ced1);
       },
       near: function (M) {
         var i, x, R = 0xd4472f, W = 0xeef0ee; bank(M, 0x7e878a, 0x8b8d87, false, 2.6); quay(M, 0x83888a, 700); M.box(-330, -1, -120, 60, 3.6, 40, 0x7e878a);
@@ -141,7 +144,8 @@ var SCNS = (function () {
       far: function (M) { M.hz = 0.42; for (var i = 0; i < 58; i++) { var a = (-172 + 186 * i / 58) * Math.PI / 180, k = Math.exp(-Math.pow((i / 58 - 0.36) / 0.13, 2)) + 0.7 * Math.exp(-Math.pow((i / 58 - 0.8) / 0.08, 2)), r = 600 + 130 * hs(i, 1), h = 22 + 34 * hs(i, 2) + 118 * k * (0.35 + 0.65 * hs(i, 4)), w = 18 + 16 * hs(i, 3); M.box(r * Math.cos(a), -1, r * Math.sin(a), w, h, 18, [0x9fb0bd, 0xc6ced3, 0x7f93a3, 0xb4b9bd, 0x8a9aa6][i % 5], 2, -a + Math.PI / 2); if (h > 95) M.box(r * Math.cos(a), h - 1, r * Math.sin(a), 1.2, 12, 1.2, 0xff5a4a, 5); } },
       near: function (M) {
         bank(M, 0x8b9599, 0x6d7a72, true, 2); quay(M, 0x7c878c, 700); var i, x, X = 262, Z = -138, R = 34, Y = 41;   // 観覧車
-        for (i = 0; i < 28; i++) { var a = i / 28 * 2 * Math.PI, b = (i + 1) / 28 * 2 * Math.PI; [-2.4, 2.4].forEach(function (s) { M.bar([X + R * Math.cos(a), Y + R * Math.sin(a), Z + s], [X + R * Math.cos(b), Y + R * Math.sin(b), Z + s], 0.7, i % 2 ? 0x7fe0ff : 0xff8fd0, 5); }); if (i % 2) { M.bar([X, Y, Z], [X + R * Math.cos(a), Y + R * Math.sin(a), Z], 0.32, 0xe8eef2, 5); M.box(X + (R + 2.4) * Math.cos(a), Y + (R + 2.4) * Math.sin(a) - 1.8, Z, 2.8, 3, 2.8, [0xf06a5a, 0xf5c04a, 0x62c27a, 0x5aa0e8][(i >> 1) % 4]); } }
+        for (i = 0; i < 28; i++) { var a = i / 28 * 2 * Math.PI, b = (i + 1) / 28 * 2 * Math.PI, n = M.cnt(); [-2.4, 2.4].forEach(function (s) { M.bar([X + R * Math.cos(a), Y + R * Math.sin(a), Z + s], [X + R * Math.cos(b), Y + R * Math.sin(b), Z + s], 0.7, i % 2 ? 0x7fe0ff : 0xff8fd0, 5); });
+          M.tag(n, 11, function (x, y) { var t = Math.atan2(y - Y, x - X); return [t + 2 * Math.PI * Math.round((a - t) / 2 / Math.PI), Math.hypot(x - X, y - Y)]; }); if (i % 2) { n = M.cnt(); M.bar([X, Y, Z], [X + R * Math.cos(a), Y + R * Math.sin(a), Z], 0.32, 0xe8eef2, 5); M.tag(n, 11, function (x, y) { return [a, Math.hypot(x - X, y - Y)]; }); n = M.cnt(); M.box(X + (R + 2.4) * Math.cos(a), Y + (R + 2.4) * Math.sin(a) - 1.8, Z, 2.8, 3, 2.8, [0xf06a5a, 0xf5c04a, 0x62c27a, 0x5aa0e8][(i >> 1) % 4]); M.tag(n, 10, function () { return [a, R + 2.4]; }); } }   // 輪と軸は回り、かごは立ったまま運ばれる
         [[-13, -5], [13, -5], [-13, 5], [13, 5]].forEach(function (q) { M.bar([X + q[0], 2, Z + q[1]], [X, Y, Z + q[1] * 0.6], 1.3, 0xe6ebee); }); M.cyl(X, Y - 3, Z, 3, 3, 6, 12, 0xffe08a, 5);
         town(M, -350, 205, -150, -124, 30, 14, 46, 71, [0xb8c0c4, 0xc9b9a8, 0x9fb0ba, 0xd6d2c8]); town(M, 318, 420, -150, -124, 30, 12, 40, 75, [0xb8c0c4, 0xc9b9a8, 0x9fb0ba]); town(M, -400, 420, -240, -200, 36, 30, 82, 78, [0x93a3ae, 0xb4bcc0, 0x7d909e]);
         for (x = -285, i = 0; x < 285; x += 19, i++) { tree(M, x, -107, 1.9, 7, 0x4f7a49, i, 'icho'); M.bar([x + 9, 1.9, -103], [x + 9, 7, -103], 0.2, 0x59636a); M.box(x + 9, 7, -103, 0.9, 0.7, 0.9, 0xffe2a0, 5); }
@@ -149,8 +153,8 @@ var SCNS = (function () {
       },
       stand: function (M) {
         tiers(M, 6, 201, 0x46586a, 0x35434f, 0x3fc4e8); M.box(0, 0, 116, 412, 20, 14, 0x4d6274, 2, 0, 0x5d6a74); var n = 24, i; function Y(x) { return 21 + 13 * Math.cos(x / 205 * Math.PI / 2); }
-        for (i = 0; i < n; i++) { var a = -206 + 412 * i / n, b = -206 + 412 * (i + 1) / n, w = SCNV.rgb(0xe3eaee), f = SCNV.rgb(0x3b4c5a); M.quad([a, Y(a) + 3, 124], [b, Y(b) + 3, 124], [b, Y(b), 70], [a, Y(a), 70], w, 0); M.quad([a, Y(a) + 1.6, 124], [b, Y(b) + 1.6, 124], [b, Y(b) - 1.4, 70], [a, Y(a) - 1.4, 70], f, 0); M.quad([a, Y(a) - 1.4, 69.9], [b, Y(b) - 1.4, 69.9], [b, Y(b), 69.9], [a, Y(a), 69.9], SCNV.rgb(0x46d0ff), 5); if (i % 4 === 0) { M.bar([a + 4, 13, 104], [a + 4, Y(a + 4) + 0.5, 100], 0.9, 0xdfe6ea); M.bar([a + 4, 15, 103], [a + 4, Y(a + 4) - 1, 80], 0.6, 0xdfe6ea); } }
-        M.box(0, 14.6, 107.4, 380, 0.7, 0.3, 0xffb04a, 5); [-212, 212].forEach(function (x) { M.box(x, 0, 100, 12, 30, 20, 0x5a7084, 2); M.box(x, 30, 100, 12.4, 1, 20.4, 0x46d0ff, 5); });
+        for (i = 0; i < n; i++) { var a = -206 + 412 * i / n, b = -206 + 412 * (i + 1) / n, w = SCNV.rgb(0xe3eaee), f = SCNV.rgb(0x3b4c5a); M.quad([a, Y(a) + 3, 124], [b, Y(b) + 3, 124], [b, Y(b), 70], [a, Y(a), 70], w, 0); M.quad([a, Y(a) + 1.6, 124], [b, Y(b) + 1.6, 124], [b, Y(b) - 1.4, 70], [a, Y(a) - 1.4, 70], f, 0); M.quad([a, Y(a) - 1.4, 69.9], [b, Y(b) - 1.4, 69.9], [b, Y(b), 69.9], [a, Y(a), 69.9], SCNV.rgb(0x46d0ff), 12, [Math.abs(a), 0, Math.abs(b), 0]); if (i % 4 === 0) { M.bar([a + 4, 13, 104], [a + 4, Y(a + 4) + 0.5, 100], 0.9, 0xdfe6ea); M.bar([a + 4, 15, 103], [a + 4, Y(a + 4) - 1, 80], 0.6, 0xdfe6ea); } }
+        M.box(0, 14.6, 107.4, 380, 0.7, 0.3, 0xffb04a, 5); [-212, 212].forEach(function (x) { M.box(x, 0, 100, 12, 30, 20, 0x5a7084, 2); var n = M.cnt(); M.box(x, 30, 100, 12.4, 1, 20.4, 0x46d0ff, 12); M.tag(n, 12, function (x) { return [Math.abs(x), 0]; }); });
       } },
 
     // 6 蒼天：見渡すかぎりの原っぱ。ゆるい丘と白い風車、気球。スタンドは前へ跳ね上がる青と白の翼の屋根
