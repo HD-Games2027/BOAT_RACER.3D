@@ -902,6 +902,6 @@ const get=async(p,n=0)=>{try{const r=await fetch(p,{cache:n?'reload':'no-cache'}
 Promise.all(G.map(g=>Promise.all(g.map(p=>get(p))))).then(T=>{T.forEach((t,i)=>{const s=document.createElement('script');s.text=t.join('')+'\n//# sourceURL=part'+i+'.js';document.body.appendChild(s);});})
 .catch(e=>{const d=document.createElement('pre');d.style.cssText='position:fixed;inset:auto 0 0 0;z-index:999;background:#b00;color:#fff;padding:8px;margin:0;white-space:pre-wrap';d.textContent='読み込めませんでした。通信を確かめて、ページを読み込み直してください。（'+e.message+'）';document.body.appendChild(d);});})();
 </script>
-<script src="js/app.js?v=4d53e86e"></script>
+<script src="js/app.js?v=83af462b"></script>
 </body>
 </html>

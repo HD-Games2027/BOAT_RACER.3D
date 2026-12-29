@@ -8702,7 +8702,7 @@ var R3L = (function () {
     try { if (m.r3 === 'race' || m.r3 === 'drill') opts(m.set); if (m.r3 === 'race') load(m); if (m.r3 === 'replay') replay(m); } catch (x) { send({ r3: 'bad', key: m.key, e: String(x.message || x) }); throw x; }
     requestAnimationFrame(function () { requestAnimationFrame(function () { send({ r3: 'shown', key: m.key }); }); });   // 中身を描き終えた。親はここで準備の幕を外す
   });
-  addEventListener('load', function () { send({ r3: 'ready', v: '12/29 23:03', q: '4d53e86e' }); });   // drill.js まで読み終えてから知らせる
+  addEventListener('load', function () { send({ r3: 'ready', v: '12/29 23:16', q: '83af462b' }); });   // drill.js まで読み終えてから知らせる
   return { put: put, send: send, stay: function () { return stay; }, guide: function () { return guide; } };
 })();
 
@@ -8727,12 +8727,13 @@ var DRL = (function () {
     // 大時計が出ている間のカード（drck）：大時計と目安の文をいちばん上へ寄せ、カードはその下（横画面は右）に収める。長い文はカードの中で送る
     'body.drck{--ck:min(64vw,31vh,340px)}body.drck #stClock{top:calc(12px + env(safe-area-inset-top,0px))!important;width:var(--ck)!important}body.drck #stHint{left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:auto!important;white-space:nowrap!important;top:calc(20px + var(--ck) + env(safe-area-inset-top,0px))!important}body.drck #stTag,body.drck #stRow,body.drck #mapWrap,body.drck #hud,body.drck #apTag,body.drck #drQuit,body.drck #velMark{display:none!important}' +
     '#drQuit{position:fixed;left:max(8px,env(safe-area-inset-left,0px));bottom:calc(150px + env(safe-area-inset-bottom,0px));z-index:5;border:1px solid rgba(255,255,255,.4);border-radius:9px;background:rgba(10,24,32,.72);color:#fff;font-size:13px;font-weight:700;padding:11px 10px;touch-action:manipulation}' +
+    '@media (orientation:landscape) and (max-height:500px) and (min-width:640px){body.stg #drQuit{bottom:auto;top:calc(102px + env(safe-area-inset-top,0px))}}' +   // 横画面のスタート前は、左下に起こしの目安が出るので、順位の欄のすぐ下へ
     '#drDim{position:fixed;inset:0;z-index:300;background:rgba(4,16,24,.5);touch-action:none}#drDim.spot{background:none}' +
     '#drHole{position:fixed;border:3px solid #ffd84a;border-radius:12px;box-shadow:0 0 0 200vmax rgba(4,16,24,.62);pointer-events:none}' +
     '#drBox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100vw - 20px));box-sizing:border-box;max-height:calc(100dvh - 24px);overflow-y:auto;touch-action:pan-y;background:#fff;color:#16262e;border-radius:14px;padding:14px;font-size:15px;line-height:1.65;box-shadow:0 10px 40px rgba(0,0,0,.4)}' +
     '#drBox.up{top:calc(12px + env(safe-area-inset-top,0px));transform:translateX(-50%)}#drBox.dn{top:auto;bottom:calc(12px + env(safe-area-inset-bottom,0px));transform:translateX(-50%)}' +
     'body.drck #drBox{top:auto;bottom:calc(10px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-height:calc(100dvh - 32px - var(--ck) - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}body.drck.drht #drBox{max-height:calc(100dvh - 78px - var(--ck) - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}' +
-    '@media (orientation:landscape) and (max-height:500px){body.drck{--ck:54vh}body.drck #stClock,body.drck #stHint{left:24%!important}body.drck #drBox,body.drck.drht #drBox{left:auto;right:calc(10px + env(safe-area-inset-right,0px));top:50%;bottom:auto;transform:translateY(-50%);width:50vw;max-height:calc(100dvh - 16px)}}' +
+    '@media (orientation:landscape) and (max-height:500px){body.drck,body.drck #stClock{--ck:54vh}body.drck #stClock,body.drck #stHint{left:24%!important}body.drck #stHint{bottom:auto}body.drck #drBox,body.drck.drht #drBox{left:auto;right:calc(10px + env(safe-area-inset-right,0px));top:50%;bottom:auto;transform:translateY(-50%);width:50vw;max-height:calc(100dvh - 16px)}}' +
     '#drBox .tc{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#5a6b74;margin-bottom:4px}#drBox .tc i{font-style:normal;background:#12384a;color:#ffd84a;border-radius:6px;padding:2px 8px}#drBox .tc span{margin-left:auto}' +
     '#drBox h3{margin:0 0 4px;font-size:18px}#drBox p{margin:4px 0}#drBox .big{font-size:34px;font-weight:800;line-height:1.2}#drBox .big small{font-size:14px}#drBox .ok{color:#0b7a45}#drBox .ng{color:#c21d1d}' +
     '#drBox table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;margin:6px 0}#drBox th,#drBox td{padding:4px;border-bottom:1px solid #dde4e8;text-align:right;white-space:nowrap}#drBox th:first-child,#drBox td:first-child{text-align:left}' +
@@ -9149,6 +9150,6 @@ addEventListener('DOMContentLoaded', function () {
 // 3D版だけで開いたときのバージョン（139回目）。表記は、統合版の表紙と同じ「Ver. 月/日 時:分」。更新のたびに日時を書き換える（報告にも同じものを書く）
 // 統合版（R3L がある）では、表紙のほうに出るので何もしない
 (function () {
-  var VER = '12/29 23:00'; addEventListener('load', function () { if (typeof R3L !== 'undefined') return; ['stGo', 'panel'].forEach(function (id) { var e = document.createElement('div'); e.className = 'ver'; e.textContent = 'Ver. ' + VER; document.getElementById(id).appendChild(e); }); });
+  var VER = '12/29 23:13'; addEventListener('load', function () { if (typeof R3L !== 'undefined') return; ['stGo', 'panel'].forEach(function (id) { var e = document.createElement('div'); e.className = 'ver'; e.textContent = 'Ver. ' + VER; document.getElementById(id).appendChild(e); }); });
 })();
 
