@@ -94,15 +94,20 @@ var SCNV = (function () {
   });
   var A = new THREE.Group(), far = null, near = null, cur = null, W0 = [waterMat.uniforms.uDeep.value.clone(), waterMat.uniforms.uShal.value.clone()], RF0 = ROOF.clone(), tm = 0; scene.add(A);
   function drop(m) { if (m) { m.parent.remove(m); m.geometry.dispose(); } return null; }
+  // 狭い場（変形コース）：向こう岸の物（スタンドから見て z<-50）を、岸までの距離が縮んだ分だけ手前へ寄せる。今までのコースでは 0
+  function shift(g) {
+    var V = CRS.V, d = 158 - (V.stand + V.bank) / Math.sqrt(1 + V.tilt * V.tilt), p = g.attributes.position, i; if (!V.tilt) return g;
+    for (i = 0; i < p.count; i++) if (p.getZ(i) < -50) p.setZ(i, p.getZ(i) + d); return g;
+  }
   function build(i, m) {
     var s = SCNS[i], q = SEAS.at(m), t0 = performance.now(), F = new Mesh(), N = new Mesh(); far = drop(far); near = drop(near); st.visible = land.visible = !s;
     [waterMat, crestMat].forEach(function (m) { m.uniforms.uDeep.value.copy(W0[0]); m.uniforms.uShal.value.copy(W0[1]); if (s && s.sea) { m.uniforms.uDeep.value.setHex(s.sea[0]); m.uniforms.uShal.value.setHex(s.sea[1]); } });
     ROOF.copy(s ? s.roof : RF0); CROWDV.seat(s ? s.seat : null); if (!s) return;
-    F.q = N.q = q; s.far(F); N.sn = q ? q.snow(i) : 0; s.near(N); s.stand(N); far = new THREE.Mesh(F.geo(), mat); near = new THREE.Mesh(N.geo(), mat); far.frustumCulled = near.frustumCulled = false; far.renderOrder = 50; near.renderOrder = 1; A.add(far); SHORE_G.add(near); tm = performance.now() - t0;
+    F.q = N.q = q; s.far(F); N.sn = q ? q.snow(i) : 0; s.near(N); s.stand(N); far = new THREE.Mesh(F.geo(), mat); near = new THREE.Mesh(shift(N.geo()), mat); far.frustumCulled = near.frustumCulled = false; far.renderOrder = 50; near.renderOrder = 1; A.add(far); SHORE_G.add(near); tm = performance.now() - t0;
   }
   // 毎コマ（main.js）。遠くの景色は、カメラと一緒に8割5分だけ動かす（本物は何kmも先なので、300m走っても向きがほとんど変わらない）
   function frame() {
-    var k = world.opt.look, m = world.opt.month || 0, id; if (k == null || !SCNS[k]) k = null; id = k === null ? null : k * 13 + m; if (id !== cur) { cur = id; build(k, m); } if (!far) return;
+    var k = world.opt.look, m = world.opt.month || 0, id; if (k == null || !SCNS[k]) k = null; id = k === null ? null : k * 13 + m + '_' + CRS.V.tilt + '_' + CRS.V.stand + '_' + CRS.V.bank; if (id !== cur) { cur = id; build(k, m); } if (!far) return;
     far.position.set(camera.position.x * 0.85, 0, camera.position.z * 0.85); U.uUp.value.copy(skyLight.color).multiplyScalar(skyLight.intensity); U.uDn.value.copy(skyLight.groundColor).multiplyScalar(skyLight.intensity); U.uSunC.value.copy(sun.color).multiplyScalar(SUN.y < 0.04 ? 0 : sun.intensity);
   }
   return { frame: frame, rgb: rgb, hs: hs, info: function () { return { ms: +tm.toFixed(1), far: far && far.geometry.index.count / 3, near: near && near.geometry.index.count / 3 }; } };

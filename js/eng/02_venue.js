@@ -2,7 +2,7 @@
 //  face＝スタンドからバックを見る方角 [°]（北0・東90、時計回り）。ホームを1マークへ走る方角＝face＋90（3D版の opt.sun.head）
 //  方位は、西日とスタンドの影の見え方から決めた設定（実在の場の向きではない）
 //  flow＝川の流れ [m/s]（＋＝ホームで1マークへ押す。3D版の opt.flow）。書いていない場は流れなし
-//  shape＝3D版の opt.venue（コースの形）。まだ作っていない場は null＝今までのコース
+//  shape＝3D版の opt.venue（コースの形）。tilt スタンドと岸の傾き・stand 1マーク横のスタンドまで・bank 向こう岸まで [m]。null＝今までのコース
 const VN = (() => {
   const LIST = [
     { name: '薄暮', yomi: 'はくぼ', type: '狭いプール', face: 75, shape: null },

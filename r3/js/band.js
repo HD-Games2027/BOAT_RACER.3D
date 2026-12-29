@@ -15,8 +15,13 @@ var BAND = (function () {
     TOL: 3, T: .8, PUSH: 1.5   // はみ出しとみなす量 [m]・続いた時間 [s]・当てられてからこの間は取らない [s]
   };
   function dOf(x, z) { var c = crs(), m = x > c.M1.x ? c.M1 : x < c.M2.x ? c.M2 : null; return m ? Math.hypot(x - m.x, z - m.z) : Math.abs(z); }
+  // 横 d の向きに測った、スタンド・向こう岸まで [m]。ターンの中の d はマークからの向きなので、斜めの岸（変形コース）ではその向きで岸に届く所まで。今までのコースは前のまま
+  function room(c, x, z, d) {
+    var m = x > c.M1.x ? c.M1 : x < c.M2.x ? c.M2 : null; if (!m || !c.V.tilt || d < 0.1) return z > 0 ? c.standZ(x) : -c.bankZ(x);
+    var q = Math.abs(z) / d + (m === c.M1 === z > 0 ? 1 : -1) * c.V.tilt * Math.abs(x - m.x) / d; return q > 0.05 ? (z > 0 ? c.standZ(m.x) : -c.bankZ(m.x)) / q : 999;
+  }
   // 転覆艇（世界の座標 x・z）の帯の決め方 { d 横の位置, side 1＝外・−1＝内 }。スタンドや向こう岸が近くて、外に幅 W がとれなければ内
-  function of(x, z) { var c = crs(), d = dOf(x, z), lim = Math.min(K.LIM, (z > 0 ? c.standZ(x) : -c.bankZ(x)) - K.EDGE); var e = x > c.M1.x || x < c.M2.x ? 0 : z < 0 ? c.M1.x - x : x - c.M2.x; return { d: d, side: d + K.GAP + K.W <= lim ? 1 : -1, C: Math.max(K.C0, e < K.EX ? e : K.EX - (e - K.EX) * 1.6) }; }   // C：帯がまっすぐになる手前の長さ。ターンの出口のすぐ先なら、出口から（寄せるのはターンの中で）
+  function of(x, z) { var c = crs(), d = dOf(x, z), lim = Math.min(K.LIM, room(c, x, z, d) - K.EDGE); var e = x > c.M1.x || x < c.M2.x ? 0 : z < 0 ? c.M1.x - x : x - c.M2.x; return { d: d, side: d + K.GAP + K.W <= lim ? 1 : -1, C: Math.max(K.C0, e < K.EX ? e : K.EX - (e - K.EX) * 1.6) }; }   // C：帯がまっすぐになる手前の長さ。ターンの出口のすぐ先なら、出口から（寄せるのはターンの中で）
   // 転覆艇から先へ ds [m] の所の帯 [内のふち, 外のふち]。帯の外の区間では null
   function at(b, ds) {
     var q = ds < -b.C ? (-b.C - ds) / K.RAMP : ds > K.C1 ? (ds - K.C1) / K.RAMP : 0; if (q >= 1) return null;
@@ -33,6 +38,6 @@ var BAND = (function () {
   function core(ds) { return ds > -K.C0 && ds < K.C1; }
   // 帯からはみ出した量 [m]（中なら 0）。外を通すときは、外へ大きく回るのはかまわない
   function out(w, ds, d) { var b = at(w, ds); if (!b) return 0; return Math.max(0, w.side > 0 ? b[0] - d : d - b[1]); }
-  return { K: K, dOf: dOf, pt: pt, of: of, at: at, core: core, out: out };
+  return { K: K, dOf: dOf, pt: pt, of: of, room: room, at: at, core: core, out: out };
 })();
 if (typeof module !== 'undefined') module.exports = BAND;

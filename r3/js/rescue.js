@@ -5,6 +5,7 @@ var RSC = (function () {
   var rq = typeof module !== 'undefined' && typeof require !== 'undefined' ? require : null, _C = rq ? rq('./course.js') : CRS, _U = rq ? rq('./util.js') : UTL, _B = rq ? rq('./band.js') : typeof BAND !== 'undefined' ? BAND : null;
   var K = {
     WX: 251, WZ: 44, GO: 2,       // 待つ場所：マークの外側の端（中央線から WZ m）・転覆から動き出すまで [s]
+    WM: 6,                        // 狭い場（変形コース）：壁・岸からこれだけ空けて待つ [m]
     V: 9, A: 2.5, TR: 1.6,        // 速さの上限 [m/s]・加減速 [m/s²]・向きを変える速さ [rad/s]
     IN: 4, AL: 9, MK: 5,          // 止まる所：転覆艇の内側 IN m。その手前 AL m から内側を寄っていく。マークからは MK m 以上離す
     LT: 3, LR: 10,                // レースの艇を待つ：LT 秒以内に、これから通る所の LR m 以内へ来る艇がいれば進まない
@@ -38,7 +39,7 @@ var RSC = (function () {
   function tick(w) {
     var all = [w.me].concat(w.rivals), T = w.t - t0; if (w !== w0 || T < 0) { w0 = w; L = []; T = 0; } t0 = w.t;
     L = L.filter(function (q) { return q.b.S.cap; });
-    all.forEach(function (b) { if (b.S.cap && !L.some(function (q) { return q.b === b; })) { var S = b.S, sx = S.x >= 0 ? 1 : -1, n = L.length; L.push({ b: b, x: sx * K.WX, z: (S.z >= 0 ? 1 : -1) * (K.WZ + 6 * n), psi: sx > 0 ? Math.PI : 0, v: 0, t: 0, ph: 0, at: null }); } });
+    all.forEach(function (b) { if (b.S.cap && !L.some(function (q) { return q.b === b; })) { var S = b.S, sx = S.x >= 0 ? 1 : -1, n = L.length, m = (S.z >= 0 ? _C.standZ(sx * K.WX) : -_C.bankZ(sx * K.WX)) - K.WM; L.push({ b: b, x: sx * K.WX, z: (S.z >= 0 ? 1 : -1) * (m < K.WZ ? m - 6 * n : K.WZ + 6 * n), psi: sx > 0 ? Math.PI : 0, v: 0, t: 0, ph: 0, at: null }); } });
     for (; T > 1e-6; T -= 0.05) { var h = Math.min(T, 0.05); L.forEach(function (q) { q.t += h; if (q.t > K.GO) move(q, all, h); }); }
     return L;
   }

@@ -311,3 +311,8 @@ body.stg #stHint{left:calc(156px + env(safe-area-inset-left));right:calc(314px +
 body.stg #stHint b{font-size:20px;white-space:nowrap}body.stg #stHint small{font-size:12px}
 body.stg #stTag{left:auto;right:62px;transform:none;top:calc(153px + env(safe-area-inset-top));font-size:13px;padding:5px 11px}
 }
+
+/* 188回目：小さい画面で、大きい札（#evTag.big）の長い文が画面の外へ出ない・2行になって自動運転の札に重ならない */
+@media (max-height:480px) and (max-width:739px){#evTag.big{left:176px!important}}
+@media (max-width:374px) and (min-height:481px){#evTag.big{font-size:15px}}
+@media (max-width:340px) and (min-height:481px){#evTag.big{font-size:14px;padding:7px 10px}}

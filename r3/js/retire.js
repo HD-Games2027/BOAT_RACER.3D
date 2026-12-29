@@ -9,6 +9,7 @@ var RTR = (function () {
   var _PT = rq ? rq('./pit.js') : PIT, _C = rq ? rq('./course.js') : CRS;
   var K = {
     R: 44,                    // 通る線：中央からの距離＝1マークを回る半径 [m]（競走の艇はふつう中央から20m以内、膨らんで約44m。スタンドの壁は66m）
+    RM: 8,                    // 狭い場（変形コース）：壁・岸からこれだけ空ける [m]。今までのコースでは R のまま
     HOLD: 10, OUT: 120,       // 外れてから、まっすぐ進む距離・外の線まで寄せるのに使う距離 [m]
     XT: -190, R1: 15, R2: 12, // 2マークの奥で曲がり始める x・スタンド側へ曲がる半径・ピットへ曲がる半径 [m]
     V: 20, VP: 9, DP: 110,    // 速さ [m/s]：ふだん・ピットの前の曲がり角、角の速さまで落とし終える所（止まる所の何m手前）
@@ -17,14 +18,14 @@ var RTR = (function () {
   };
   var smooth = (rq ? rq('./util.js') : UTL).smooth;
   function path(b) {
-    var S0 = b.S, p = [], X1 = _C.M1.x, R = K.R, zp = _PT.K.Z1 + (b.fr - 1) * _PT.K.DZ, xp = _PT.K.X, i, n, a, x, z;
+    var S0 = b.S, p = [], X1 = _C.M1.x, R = K.R, Rs = Math.min(R, _C.standZ(X1) - K.RM), Rb = Math.min(R, -_C.bankZ(K.XT - K.R1) - K.RM), rm = (Rs + R) / 2, zp = _PT.K.Z1 + (b.fr - 1) * _PT.K.DZ, xp = _PT.K.X, i, n, a, x, z;
     function arc(cx, cz, r, a0, a1) { n = Math.max(2, Math.round(Math.abs(a1 - a0) * r)); for (i = 0; i < n; i++) { a = a0 + (a1 - a0) * i / n; p.push([cx + r * Math.cos(a), cz - r * Math.sin(a)]); } } // 角は +x から左回り
     function run(x0, z0, x1, z1) { var d = x1 > x0 ? 1 : -1, L = Math.abs(x1 - x0), w = Math.min(K.OUT, Math.max(1, L - K.HOLD)); for (i = 0; i < L; i++) p.push([x0 + d * i, z0 + (z1 - z0) * smooth((i - Math.min(K.HOLD, L / 4)) / w)]); }
     x = S0.x; z = S0.z;
-    if (Math.cos(S0.psi) > 0 && z > 0 && x < X1) { run(x, z, X1, R); arc(X1, 0, R, -Math.PI / 2, Math.PI / 2); x = X1; z = -R; }  // まだ1マークの手前
-    run(Math.max(x, K.XT + 1), z, K.XT, -R);
-    var xv = K.XT - K.R1; arc(K.XT, -R + K.R1, K.R1, Math.PI / 2, Math.PI);          // 左へ：スタンド側へ向く
-    for (z = -R + K.R1; z < zp - K.R2; z++) p.push([xv, z]);
+    if (Math.cos(S0.psi) > 0 && z > 0 && x < X1) { run(x, z, X1, Rs); arc(X1, (Rs - R) / 2, rm, -Math.PI / 2, Math.PI / 2); x = X1; z = -R; }  // まだ1マークの手前
+    run(Math.max(x, K.XT + 1), z, K.XT, -Rb);
+    var xv = K.XT - K.R1; arc(K.XT, -Rb + K.R1, K.R1, Math.PI / 2, Math.PI);          // 左へ：スタンド側へ向く
+    for (z = -Rb + K.R1; z < zp - K.R2; z++) p.push([xv, z]);
     arc(xv - K.R2, zp - K.R2, K.R2, 0, -Math.PI / 2);                                 // 右へ：自分のピットへ向く
     for (x = xv - K.R2; x > xp - 12; x--) p.push([x, zp]);                             // 終わりより先まで（向きを測るため）
     var S = [0]; for (i = 1; i < p.length; i++) S.push(S[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
