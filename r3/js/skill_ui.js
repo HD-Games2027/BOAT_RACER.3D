@@ -9,7 +9,7 @@ var SKLUI = (function () {
   } catch (e) {}
   function save() { UTL.save(KEY, st); }
   function draw() { rv = []; for (var i = 0; i < RV_MAX; i++) rv.push(SKL.byClass(Math.random, st.cls)); if (st.prR) drawPers(); }   // 相手の選手を引き直す（レースをやり直すたび）
-  // 50回目：性格（0＝慎重〜100＝強気。2D版と同じく均等）。「並走」タブで1人ずつ決めたら、抽選はやめてその性格のままにする
+  // 50回目：性格（0＝慎重〜100＝強気。2D版と同じく均等）。「相手・天気」タブで1人ずつ決めたら、抽選はやめてその性格のままにする
   function drawPers() { for (var i = 0; i < RV_MAX; i++) RV.pr[i] = Math.round(Math.random() * 100) / 100; }
   function fixPers(i, v) { st.prR = false; WLD.setPers(world, i, v); again(); }
   function persOf(b) { return b.i < 0 ? world.opt.mePr : RV.pr[b.i]; }

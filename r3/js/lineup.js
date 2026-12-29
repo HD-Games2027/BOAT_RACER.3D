@@ -16,7 +16,7 @@ var LUP = (function () {
     GAIN: 1, W: [0, 56, 12.9, 12.9, 10.3, 6.2, 1.8],   // GAIN 1：動いて得な分だけ狙う＝1−（今のコースの1着率／狙うコースの1着率）。1コースは必ず守られるので2コースで見積もる。W は2025年の公式成績のコース別1着率 [%]
     SUP: 80, SQ: 0.6,         // スーパーピット離れ：スタート能力がこれ以上で覚える（2D版と同じ）。自分が持てば SQ だけ強気に、狙うコースの艇が持てば控えめに（仮）。範囲も1コース広がる
     K3: 1,                    // 3コースのまくり得意が引いてカドを取る割合＝K3×性格（仮。501〜660番で2対4が160レース中25）
-    YA: 70, YB: 20, H0: 0.3, H1: 0.6, SIDE: 2, WAY: 6,          // SIDE：すぐ外の艇がこれだけ先に出たら合わせて出る [m]（150回目・仮）。 守る割合＝H0＋H1×性格。1号艇は必ず守る（ユーザー決定）。YA・YB：守る艇が譲る起こしの深さ [m]（104回目・仮。成功39%はユーザー決定）
+    YA: 67, YB: 20, H0: 0.3, H1: 0.6, SIDE: 2, WAY: 6, END: true,          // SIDE：すぐ外の艇がこれだけ先に出たら合わせて出る [m]（150回目・仮）。 守る割合＝H0＋H1×性格。1号艇は必ず守る（ユーザー決定）。YA・YB：守る艇が譲る起こしの深さ [m]（104回目・仮。成功39%はユーザー決定）
   };
   function sup(b) { return !!b.ab && (b.ab.sk ? b.ab.sk.indexOf('pit') >= 0 : b.ab.start >= K.SUP); }   // スーパーピット離れを持っているか（ab.sk＝覚えた技。tech.js の known と同じ）
   // 新人の進入制限（2D版の placeMin と同じ）：cm[枠番-1]＝このコースより内に入れない。制限の強い艇・外の艇から、今の位置と制限の外側に近い空きへ。残りは元の並び順
@@ -60,6 +60,7 @@ var LUP = (function () {
     if (w.me.lu.want > w.me.fr) { a.splice(a.indexOf(w.me), 1); a.splice(w.me.lu.want - 1, 0, w.me); }   // 引いてダッシュへ：内を譲って、スローの艇の外へ
     if (o.cmin && o.cmin.some(function (c) { return c > 1; })) { w.lu.line = a = placeMin(a, o.cmin); a.forEach(function (b, i) { if (b.lu.cm > 1) { b.lu.want = i + 1; b.lu.hold = true; } }); }   // 制限のある艇は、内を狙わない
     if (o.fixed) a.forEach(function (b, i) { b.lu.want = i + 1; b.lu.done = true; });   // 進入固定：どの艇もコースを変えない
+    a.forEach(function (b, i) { b.lu.i0 = i; });
     put(w);
   }
   function rem(b) { return b.pt.P.sG - b.pt.s; }
@@ -67,23 +68,39 @@ var LUP = (function () {
     w.lu.line.forEach(function (b, i) { b.cN = i + 1; }); var n = nSlow(w);
     w.lu.line.forEach(function (b) { var s = b.cN <= n === b.cN <= 3 ? null : b.cN <= n; if (b.pt.set || b.co === b.cN && (b.sl == null ? null : b.sl) === s) return; b.co = b.cN; b.sl = s; b.pt.re(b); });
   }
+  // 試作（回り終えた順）：外の艇 b は、内の艇 d がまだ向き直っていなければ、(1) d より先に向き直れて (2) 向き直るまで d と当たらない（中心の間 YD m 以上）と見たとき、d の内へ入る。押し出された艇も、守る気があれば同じ条件で取り返せる
+  function early(w, b) { var P = b.pt.P; return P.tA - (w.t - w.sg.t0) - (P.sA - b.pt.s) / Math.max(5, b.S.u); }   // 着いてほしい時刻より何秒早く向き直れそうか
+  function fight(w, b) {
+    var L = w.lu, g = b.lu, i = L.line.indexOf(b), d, n = nSlow(w), to = g.hold ? Math.min(g.want, g.i0 + 1) : g.want;
+    while (i > 0 && i + 1 > to) {
+      d = L.line[i - 1]; if (d.lu.done) break;
+      if (d.pt.man || b.pt.man ? rem(d) - rem(b) < K.GAP : !b.pt.cross(w, b, d, i, i <= n, i + 1 <= n)) break;
+      L.line[i] = d; L.line[i - 1] = b; i--; g.won = true; d.lu.won = false; L.ev.push([b.fr, d.fr, 1, +rem(b).toFixed(0)]); put(w);
+    }
+  }
   // 艇 b の1コマ：急ぐかどうかと、門に来たときの割り込み。戻り値＝急ぐか（急ぐのは、争う相手との差が足りない間だけ。差がつけば、着く時刻に合わせた速さに戻る）
   function tick(w, b) {
     var L = w.lu, g = b.lu; if (!L || !g) return false;
     var i = L.line.indexOf(b), R = rem(b), k, d, go = false;
-    if (!g.done && R <= 0) {
+    // ダッシュの艇：早く向き直ると、大時計が動くまでに流されて前へ出る（微速は約2m/s）。それが WAY m を超えるなら、争うために急ぐのはやめる（よけた艇から離れる分は別）
+    if (K.END) { if (R <= 0 && !g.done) fight(w, b); i = L.line.indexOf(b); }   // 試作：回り終えるまで、コースは仮。向き直ったら決まり（pit.js の fix）
+    else if (!g.done && R <= 0) {
       while (i > 0 && i + 1 > g.want) { d = L.line[i - 1]; if (d.lu.done || rem(d) < K.GAP) { L.ev.push([b.fr, d.fr, 0]); break; } L.line[i] = d; L.line[i - 1] = b; i--; g.won = true; L.ev.push([b.fr, d.fr, 1]); }
       g.done = true; put(w);
     }
     if (g.done) { if (g.won) { if (slow(b)) go = true;   // 162回目：ダッシュの艇は、よけた艇より WAY m 先に出たら、もう急がない（急いだままだと待機位置に早く着きすぎ、大時計が動くまでに流されて、内のダッシュの艇より20〜30m前に出ていた）
       else for (k = i + 1; k < L.line.length; k++) if (rem(L.line[k]) < R + K.WAY) go = true; } }                                            // 前を横切った艇は、回り終えるまで急ぐ（ゆるめると、よけた艇に追いつかれて当たる）
+    else if (K.END && R <= 0) { go = g.won && slow(b);
+      if (!go) for (k = g.want - 1; k < i; k++) { d = L.line[k]; if (!d.lu.done && (slow(b) || !slow(d) && 2 * early(w, b) < K.WAY) && Math.abs(b.pt.lead(b, d)) < K.GAP + K.SEE) go = true; }
+      if (!go && g.won) for (k = i + 1; k < L.line.length; k++) if (!L.line[k].lu.done && b.pt.lead(b, L.line[k]) < K.WAY) go = true; }   // 回り始めてから：まだ向き直っていない内の艇と、着くのが近い間だけ急ぐ
     else for (k = g.want - 1; k < i; k++) if (rem(L.line[k]) < R + K.GAP + K.SEE) go = true;   // 狙う艇：内の艇の前へ出るまで
-    if (!go && (g.hold || g.won) && (!g.done || slow(b))) for (k = i + 1; k < L.line.length; k++) { d = L.line[k]; if (d.lu.want < d.fr && rem(d) < R + K.SEE || d.pt.man && rem(d) < R) go = true; }   // 手で動かしている艇は、前へ出られたら急ぐ（96回目）
+    if (!go && (g.hold || g.won) && (!g.done || slow(b)) ) { var cp = K.END && R <= 0 && !slow(b) && 2 * early(w, b) >= K.WAY; for (k = i + 1; k < L.line.length; k++) { d = L.line[k]; if (cp && (d.pt.man || d.lu.done || b.pt.lead(b, d) > 0)) continue; if (d.lu.want < d.fr && rem(d) < R + K.SEE || d.pt.man && rem(d) < R) go = true; } }   // cp：ダッシュの守る艇は、早く着きすぎる間は急がない。ただし、狙う艇に先へ出られたら速さを合わせる
+      // 手で動かしている艇は、前へ出られたら急ぐ（96回目）
     // 間に挟まれない：すぐ外のスローの艇（内を狙っていない艇）が先に出ていくなら、守る気がなくても合わせて出る。後ろに残ると両隣の引き波の中を走ることになる
     if (!go && K.SIDE && i < L.line.length - 1 && slow(b)) { d = L.line[i + 1]; if (slow(d) && d.lu.want >= i + 2 && !d.pt.man && rem(d) < R + K.SIDE) go = true; }
       // 守る艇：外から来る艇より先に。スローは150m見透し線に着くまで（着くまでは割り込まれる）
     // 譲る：外から来る艇と競って急ぐと、時計の80秒より早く向きが整い、その分ラインへ流れて起こしが浅くなる。その見込みが YA−YB×性格 m を切ったら守るのをやめる（1号艇と、出走表で自分のコースを選んだ艇は譲らない）
-    if (go && g.hold && b.fr > 1 && !g.mine && !g.won && !g.done && g.want === b.fr && R < 60) { var P = b.pt.P, te = P.tA - (w.t - w.sg.t0) - (P.sA - b.pt.s) / Math.max(5, b.S.u); if (te > 0 && 100 - 2 * te < K.YA - K.YB * g.p) { g.hold = false; go = false; } }
+    if (go && g.hold && b.fr > 1 && !g.mine && !g.won && !g.done && g.want === b.fr && R < 60 && (!K.END || R > 0)) { var P = b.pt.P, te = P.tA - (w.t - w.sg.t0) - b.pt.eta(b); if (te > 0 && 100 - 2 * te < K.YA - K.YB * g.p) { g.hold = false; go = false; } }
     return go;
   }
   return { K: K, sup: sup, tacOf: tacOf, text: text, can: can, choice: choice, plan: plan, tick: tick };

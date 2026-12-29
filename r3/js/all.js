@@ -3051,7 +3051,7 @@ var LUP = (function () {
     GAIN: 1, W: [0, 56, 12.9, 12.9, 10.3, 6.2, 1.8],   // GAIN 1：動いて得な分だけ狙う＝1−（今のコースの1着率／狙うコースの1着率）。1コースは必ず守られるので2コースで見積もる。W は2025年の公式成績のコース別1着率 [%]
     SUP: 80, SQ: 0.6,         // スーパーピット離れ：スタート能力がこれ以上で覚える（2D版と同じ）。自分が持てば SQ だけ強気に、狙うコースの艇が持てば控えめに（仮）。範囲も1コース広がる
     K3: 1,                    // 3コースのまくり得意が引いてカドを取る割合＝K3×性格（仮。501〜660番で2対4が160レース中25）
-    YA: 70, YB: 20, H0: 0.3, H1: 0.6, SIDE: 2, WAY: 6,          // SIDE：すぐ外の艇がこれだけ先に出たら合わせて出る [m]（150回目・仮）。 守る割合＝H0＋H1×性格。1号艇は必ず守る（ユーザー決定）。YA・YB：守る艇が譲る起こしの深さ [m]（104回目・仮。成功39%はユーザー決定）
+    YA: 67, YB: 20, H0: 0.3, H1: 0.6, SIDE: 2, WAY: 6, END: true,          // SIDE：すぐ外の艇がこれだけ先に出たら合わせて出る [m]（150回目・仮）。 守る割合＝H0＋H1×性格。1号艇は必ず守る（ユーザー決定）。YA・YB：守る艇が譲る起こしの深さ [m]（104回目・仮。成功39%はユーザー決定）
   };
   function sup(b) { return !!b.ab && (b.ab.sk ? b.ab.sk.indexOf('pit') >= 0 : b.ab.start >= K.SUP); }   // スーパーピット離れを持っているか（ab.sk＝覚えた技。tech.js の known と同じ）
   // 新人の進入制限（2D版の placeMin と同じ）：cm[枠番-1]＝このコースより内に入れない。制限の強い艇・外の艇から、今の位置と制限の外側に近い空きへ。残りは元の並び順
@@ -3095,6 +3095,7 @@ var LUP = (function () {
     if (w.me.lu.want > w.me.fr) { a.splice(a.indexOf(w.me), 1); a.splice(w.me.lu.want - 1, 0, w.me); }   // 引いてダッシュへ：内を譲って、スローの艇の外へ
     if (o.cmin && o.cmin.some(function (c) { return c > 1; })) { w.lu.line = a = placeMin(a, o.cmin); a.forEach(function (b, i) { if (b.lu.cm > 1) { b.lu.want = i + 1; b.lu.hold = true; } }); }   // 制限のある艇は、内を狙わない
     if (o.fixed) a.forEach(function (b, i) { b.lu.want = i + 1; b.lu.done = true; });   // 進入固定：どの艇もコースを変えない
+    a.forEach(function (b, i) { b.lu.i0 = i; });
     put(w);
   }
   function rem(b) { return b.pt.P.sG - b.pt.s; }
@@ -3102,23 +3103,39 @@ var LUP = (function () {
     w.lu.line.forEach(function (b, i) { b.cN = i + 1; }); var n = nSlow(w);
     w.lu.line.forEach(function (b) { var s = b.cN <= n === b.cN <= 3 ? null : b.cN <= n; if (b.pt.set || b.co === b.cN && (b.sl == null ? null : b.sl) === s) return; b.co = b.cN; b.sl = s; b.pt.re(b); });
   }
+  // 試作（回り終えた順）：外の艇 b は、内の艇 d がまだ向き直っていなければ、(1) d より先に向き直れて (2) 向き直るまで d と当たらない（中心の間 YD m 以上）と見たとき、d の内へ入る。押し出された艇も、守る気があれば同じ条件で取り返せる
+  function early(w, b) { var P = b.pt.P; return P.tA - (w.t - w.sg.t0) - (P.sA - b.pt.s) / Math.max(5, b.S.u); }   // 着いてほしい時刻より何秒早く向き直れそうか
+  function fight(w, b) {
+    var L = w.lu, g = b.lu, i = L.line.indexOf(b), d, n = nSlow(w), to = g.hold ? Math.min(g.want, g.i0 + 1) : g.want;
+    while (i > 0 && i + 1 > to) {
+      d = L.line[i - 1]; if (d.lu.done) break;
+      if (d.pt.man || b.pt.man ? rem(d) - rem(b) < K.GAP : !b.pt.cross(w, b, d, i, i <= n, i + 1 <= n)) break;
+      L.line[i] = d; L.line[i - 1] = b; i--; g.won = true; d.lu.won = false; L.ev.push([b.fr, d.fr, 1, +rem(b).toFixed(0)]); put(w);
+    }
+  }
   // 艇 b の1コマ：急ぐかどうかと、門に来たときの割り込み。戻り値＝急ぐか（急ぐのは、争う相手との差が足りない間だけ。差がつけば、着く時刻に合わせた速さに戻る）
   function tick(w, b) {
     var L = w.lu, g = b.lu; if (!L || !g) return false;
     var i = L.line.indexOf(b), R = rem(b), k, d, go = false;
-    if (!g.done && R <= 0) {
+    // ダッシュの艇：早く向き直ると、大時計が動くまでに流されて前へ出る（微速は約2m/s）。それが WAY m を超えるなら、争うために急ぐのはやめる（よけた艇から離れる分は別）
+    if (K.END) { if (R <= 0 && !g.done) fight(w, b); i = L.line.indexOf(b); }   // 試作：回り終えるまで、コースは仮。向き直ったら決まり（pit.js の fix）
+    else if (!g.done && R <= 0) {
       while (i > 0 && i + 1 > g.want) { d = L.line[i - 1]; if (d.lu.done || rem(d) < K.GAP) { L.ev.push([b.fr, d.fr, 0]); break; } L.line[i] = d; L.line[i - 1] = b; i--; g.won = true; L.ev.push([b.fr, d.fr, 1]); }
       g.done = true; put(w);
     }
     if (g.done) { if (g.won) { if (slow(b)) go = true;   // 162回目：ダッシュの艇は、よけた艇より WAY m 先に出たら、もう急がない（急いだままだと待機位置に早く着きすぎ、大時計が動くまでに流されて、内のダッシュの艇より20〜30m前に出ていた）
       else for (k = i + 1; k < L.line.length; k++) if (rem(L.line[k]) < R + K.WAY) go = true; } }                                            // 前を横切った艇は、回り終えるまで急ぐ（ゆるめると、よけた艇に追いつかれて当たる）
+    else if (K.END && R <= 0) { go = g.won && slow(b);
+      if (!go) for (k = g.want - 1; k < i; k++) { d = L.line[k]; if (!d.lu.done && (slow(b) || !slow(d) && 2 * early(w, b) < K.WAY) && Math.abs(b.pt.lead(b, d)) < K.GAP + K.SEE) go = true; }
+      if (!go && g.won) for (k = i + 1; k < L.line.length; k++) if (!L.line[k].lu.done && b.pt.lead(b, L.line[k]) < K.WAY) go = true; }   // 回り始めてから：まだ向き直っていない内の艇と、着くのが近い間だけ急ぐ
     else for (k = g.want - 1; k < i; k++) if (rem(L.line[k]) < R + K.GAP + K.SEE) go = true;   // 狙う艇：内の艇の前へ出るまで
-    if (!go && (g.hold || g.won) && (!g.done || slow(b))) for (k = i + 1; k < L.line.length; k++) { d = L.line[k]; if (d.lu.want < d.fr && rem(d) < R + K.SEE || d.pt.man && rem(d) < R) go = true; }   // 手で動かしている艇は、前へ出られたら急ぐ（96回目）
+    if (!go && (g.hold || g.won) && (!g.done || slow(b)) ) { var cp = K.END && R <= 0 && !slow(b) && 2 * early(w, b) >= K.WAY; for (k = i + 1; k < L.line.length; k++) { d = L.line[k]; if (cp && (d.pt.man || d.lu.done || b.pt.lead(b, d) > 0)) continue; if (d.lu.want < d.fr && rem(d) < R + K.SEE || d.pt.man && rem(d) < R) go = true; } }   // cp：ダッシュの守る艇は、早く着きすぎる間は急がない。ただし、狙う艇に先へ出られたら速さを合わせる
+      // 手で動かしている艇は、前へ出られたら急ぐ（96回目）
     // 間に挟まれない：すぐ外のスローの艇（内を狙っていない艇）が先に出ていくなら、守る気がなくても合わせて出る。後ろに残ると両隣の引き波の中を走ることになる
     if (!go && K.SIDE && i < L.line.length - 1 && slow(b)) { d = L.line[i + 1]; if (slow(d) && d.lu.want >= i + 2 && !d.pt.man && rem(d) < R + K.SIDE) go = true; }
       // 守る艇：外から来る艇より先に。スローは150m見透し線に着くまで（着くまでは割り込まれる）
     // 譲る：外から来る艇と競って急ぐと、時計の80秒より早く向きが整い、その分ラインへ流れて起こしが浅くなる。その見込みが YA−YB×性格 m を切ったら守るのをやめる（1号艇と、出走表で自分のコースを選んだ艇は譲らない）
-    if (go && g.hold && b.fr > 1 && !g.mine && !g.won && !g.done && g.want === b.fr && R < 60) { var P = b.pt.P, te = P.tA - (w.t - w.sg.t0) - (P.sA - b.pt.s) / Math.max(5, b.S.u); if (te > 0 && 100 - 2 * te < K.YA - K.YB * g.p) { g.hold = false; go = false; } }
+    if (go && g.hold && b.fr > 1 && !g.mine && !g.won && !g.done && g.want === b.fr && R < 60 && (!K.END || R > 0)) { var P = b.pt.P, te = P.tA - (w.t - w.sg.t0) - b.pt.eta(b); if (te > 0 && 100 - 2 * te < K.YA - K.YB * g.p) { g.hold = false; go = false; } }
     return go;
   }
   return { K: K, sup: sup, tacOf: tacOf, text: text, can: can, choice: choice, plan: plan, tick: tick };
@@ -3257,9 +3274,29 @@ var PIT = (function () {
   // ピットに置く（艇首は +x 向き、止まっている）。b.sg は start.js の put で作ったもの（狙いのSTなど）を使う
   function put(w, b) {
     var P = path(b.fr, b.co, b.S, null, b.sl), S = b.S, q = w.opt.seed == null ? Math.random() : Math.abs(Math.sin(w.opt.seed * 3.7 + b.fr * 2.3)); S.x = K.X; S.z = P.p[0][1]; S.psi = 0; S.u = 0; S.thr = 0;
-    b.A.pre = false; b.A.hold = null; b.pt = { P: P, s: 0, set: false, dly: _LU.sup(b) ? 0 : q * K.DLY, rel: 9, man: false, t: 0, re: reP };
+    b.A.pre = false; b.A.hold = null; b.pt = { P: P, s: 0, set: false, dly: _LU.sup(b) ? 0 : q * K.DLY, rel: 9, man: false, t: 0, re: reE, cross: cross, lead: lead, eta: eta };
   }
   function reP(b, keep) { if (b.pt.P.sJ > b.pt.s) b.pt.rj = true; b.pt.P = path(b.fr, b.co, b.S, keep ? b.pt.P.xA : null, b.sl); }   // 進入争いでコースが変わった：ピットから門までは同じ道なので、進んだ距離 s はそのまま
+  // 試作（回り終えた順）：回り始めていたら、向き直る x はそのまま、回った割合も同じにして、内か外の線へ移る
+  function sT(P) { return P.sC + _C.BUOY_X - P.xA; }   // 回り始める所
+  function onto(b, co, sl) { var P = b.pt.P, t = b.pt.s > sT(P), N = path(b.fr, co, b.S, t ? P.xA : null, sl); return { P: N, s: t ? sT(N) + (b.pt.s - sT(P)) * (N.sA - sT(N)) / (P.sA - sT(P)) : b.pt.s }; }
+  function reE(b) { if (!_LU.K.END || b.pt.P.sJ) return reP(b); var o = onto(b, b.co, b.sl); b.pt.P = o.P; b.pt.s = o.s; }
+  // b が内（co）、d が1つ外へ入るとして、向き直るまでを先読みする（いまの速さの差は約2秒で消え、回りの速さ V2 にそろう）。どちらも内の線を通るとして b が GAP m 以上先に向き直り、中心の間がずっと YD m 以上なら true
+  function cross(w, b, d, co, sb, sd) {
+    if (b.pt.P.sJ || d.pt.P.sJ) return false;
+    // 回り始めたあとは、スローとダッシュ（回る場所）は入れ替えられない
+    if (sb !== isS(b) && b.pt.s > sT(path(b.fr, co, b.S, null, sb)) || sd !== isS(d) && d.pt.s > sT(d.pt.P)) return false;
+    var B = onto(b, co, sb), D = onto(d, co + 1, sd), V = K.V2, T = Math.max(B.P.sA - B.s, D.P.sA - D.s) / V, m, I = onto(d, co, sb), t, p, q, e, p0 = pos(B.P, B.s), q0 = pos(D.P, D.s);
+    if (B.P.sA - B.s > I.P.sA - I.s - _LU.K.GAP) return false; p0 = [b.S.x - p0[0], b.S.z - p0[1]]; q0 = [d.S.x - q0[0], d.S.z - q0[1]];
+    for (t = 0; t < T; t += 0.25) { m = 2 * (1 - Math.exp(-t / 2)); p = pos(B.P, B.s + V * t + (b.S.u - V) * m); q = pos(D.P, D.s + V * t + (d.S.u - V) * m); e = Math.exp(-t / 2);   // いまの線からのずれは、追う点までの約2秒で消える
+      if (Math.hypot(p[0] + p0[0] * e - q[0] - q0[0] * e, p[1] + p0[1] * e - q[1] - q0[1] * e) < K.YD) return false; }
+    return true;
+  }
+  // b が d よりどれだけ先に向き直るか [m]：どちらも b のコースへ入るとして比べる（手で動かしている艇も同じ）
+  function lead(b, d) { var I = onto(d, b.co, isS(b)); return I.P.sA - I.s - (b.pt.P.sA - b.pt.s); }
+  // 急いで回ったとき、向き直るまであと何秒か（回りの速さの目安から。いまの速さで割ると、回りで落ちる分を見落として早く着きすぎると見積もる）
+  function eta(b) { var P = b.pt.P; return P.T[idx(P, b.pt.s)] / K.SC1; }
+  function isS(b) { return b.sl == null ? b.co <= 3 : b.sl; }
   // 96回目：手動の艇が2マークを回り終えたか。通り道からの外れ方に関係なく、z=0 の線をどこで越えたかだけで数える（ブイと2Mの間は帯があって通れない）
   function rounded(g, S) {
     var z = g.zp == null ? S.z : g.zp; g.zp = S.z; if ((z < 0) === (S.z < 0)) return;
@@ -3298,7 +3335,7 @@ var PIT = (function () {
   }
   // 待機位置に入って、あとは start.js（微速 → 起こし → ラインまで直進）
   function zl(b) { return _C.zLine(b.S.x, b.S.z, b.pt.P.hs); }   // いまの線のまま進むと、ラインを越えるときの z
-  function fix(b) { if (_C.V.tilt) b.S.hs = b.pt.P.hs; b.pt.set = true; b.pt.man = false; b.S.psi = Math.atan2(Math.sin(b.S.psi), Math.cos(b.S.psi)); b.sg.z0 = b.pt.P.zl; b.A.next = 0; _SG.hold(b); b.A.hold = b.pt.P.zl; }
+  function fix(b) { if (b.lu) b.lu.done = true; if (_C.V.tilt) b.S.hs = b.pt.P.hs; b.pt.set = true; b.pt.man = false; b.S.psi = Math.atan2(Math.sin(b.S.psi), Math.cos(b.S.psi)); b.sg.z0 = b.pt.P.zl; b.A.next = 0; _SG.hold(b); b.A.hold = b.pt.P.zl; }
   // 間に合わなかった：いまの時刻にいるはずの待機位置へ移す
   function late(w, b, out) {
     var P = b.pt.P, u = _SG.table(eS(b.S)).idle, N = _PH.make(), k; for (k in N) b.S[k] = N[k];
@@ -3315,11 +3352,12 @@ var PIT = (function () {
   // 1コマの操作を決める。out = { thr, delta }。inp＝自分の入力 { on 触れているか, thr }、hd＝自分のハンドル [rad]
   function drive(w, b, h, out, inp, hd) {
     var g0 = b.pt.P;
-    if (inp) rounded(b.pt, b.S);   // 114回目：自動運転の間も数える（途中で手動に変えても、どこまで回ったかが分かる）
+    if (inp || _LU.K.END) rounded(b.pt, b.S);   // 114回目：自動運転の間も数える（途中で手動に変えても、どこまで回ったかが分かる）
     if (!b.auto && inp) { // 96回目：手動の艇は、2マークを回り終えてラインの方を向いたら、入った場所が自分のコース
       var h0 = b.pt, S0 = b.S, tl = _SG.clock(w) >= g0.late, c0 = Math.cos(S0.psi) > 0; if (h0.rd && inp.on) h0.hm = true;
       if (h0.rd && c0 && (tl || h0.hm && Math.abs(Math.sin(S0.psi)) < K.FACE && Math.abs(S0.r) < K.FACER) && enter(w, b, tl)) { out.thr = _SG.K.IDLE; out.delta = _SG.keep(b); return; }
     }
+    if (_LU.K.END && b.auto !== false && _SG.clock(w) >= g0.late && b.pt.rd && Math.cos(b.S.psi) > 0 && enter(w, b, true)) { out.thr = _SG.K.IDLE; out.delta = _SG.keep(b); return; }   // 試作：自動の艇も、回り終えていれば移さずにその場所で決める
     if (_SG.clock(w) >= g0.late) { late(w, b, out); return; }
     var g = b.pt, S = b.S; if (g.rj && !g.man && !(g.t < g.rjT)) rejoin(b); var P = g.P, i, d, best = 1e9, i0 = idx(P, Math.max(P.S[0], g.s - 8)), bi = i0; g.t += h;
     if (S.x < K.X - 1 && S.z > K.Z1 - K.DZ / 2 - 2) { S.x = K.X - 1; if (Math.cos(S.psi) * S.u < 0) S.u *= 0.5; } // 桟橋より奥へは行けない（36回目f：桟橋のある所 z≧約22 だけ。ダッシュは2Mとピットの間で向き直るので、桟橋の手前の水面は奥まで回れる）
@@ -4367,7 +4405,7 @@ if (typeof module !== 'undefined') module.exports = RVW;
 var SIM = (function () {
   var rq = typeof module !== 'undefined' && typeof require !== 'undefined' ? require : null;
   var _W = rq ? rq('./world.js') : WLD, _R = rq ? rq('./race.js') : RACE, _P = (rq ? rq('./phys.js') : PH).P, _MO = rq ? rq('./motor.js') : MOT, _SK = rq ? rq('./skill.js') : SKL, _TN = rq ? rq('./tune.js') : TUN;
-  var VER = '173回目'; // 走りに関わるファイルを変えたら上げる（結果に付く）
+  var VER = '175回目'; // 走りに関わるファイルを変えたら上げる（結果に付く）
   var DEF = {}; for (var k0 in _P) DEF[k0] = _P[k0]; // 設定のスライダーで変わる前の物理の値。シミュレーションはいつもこの値で走る
   var rng = (rq ? rq('./util.js') : UTL).rng;
   // レース番号 no（1〜）の組み合わせ。同じ番号ならいつも同じ → 直す前と後を同じ相手どうしで比べられる
@@ -5279,7 +5317,7 @@ var SKLUI = (function () {
   } catch (e) {}
   function save() { UTL.save(KEY, st); }
   function draw() { rv = []; for (var i = 0; i < RV_MAX; i++) rv.push(SKL.byClass(Math.random, st.cls)); if (st.prR) drawPers(); }   // 相手の選手を引き直す（レースをやり直すたび）
-  // 50回目：性格（0＝慎重〜100＝強気。2D版と同じく均等）。「並走」タブで1人ずつ決めたら、抽選はやめてその性格のままにする
+  // 50回目：性格（0＝慎重〜100＝強気。2D版と同じく均等）。「相手・天気」タブで1人ずつ決めたら、抽選はやめてその性格のままにする
   function drawPers() { for (var i = 0; i < RV_MAX; i++) RV.pr[i] = Math.round(Math.random() * 100) / 100; }
   function fixPers(i, v) { st.prR = false; WLD.setPers(world, i, v); again(); }
   function persOf(b) { return b.i < 0 ? world.opt.mePr : RV.pr[b.i]; }
@@ -5734,9 +5772,9 @@ function coastSet(k) { var c = CST[k] || CST['']; P.digC0 = c[0]; P.digCq = c[1]
 document.getElementById('sKnee').value = String(IN.knee);
 document.getElementById('sKnee').addEventListener('change', function (e) { IN.knee = +e.target.value; UTL.save('fpvKnee', IN.knee); drawStick(); });   // 77回目：スティックの距離→レバーの形
 // 158回目：保持のチェックも端末に残す
-try { IN.hold = localStorage.getItem('fpvHold') === 'true'; } catch (e) {}
-document.getElementById('sHold').checked = IN.hold;
-document.getElementById('sHold').addEventListener('change', function (e) { IN.hold = e.target.checked; if (!IN.hold && !IN.active) IN.th = IN.r = 0; UTL.save('fpvHold', IN.hold); });
+// 176回目（の決定 2026-12-29「3Dの方、スティック保持を基本にして」）：3D版だけで開いたときは、保持を標準にする。新しい名前 fpvHold2 で覚えるので、前に外してあった端末でも最初は入る。統合版（R3L）では入れない（link.js が「操作の設定」の値を入れる）
+addEventListener('DOMContentLoaded', function () { if (typeof R3L !== 'undefined') return; var v = null; try { v = localStorage.getItem('fpvHold2'); } catch (e) {} document.getElementById('sHold').checked = IN.hold = v !== 'false'; });
+document.getElementById('sHold').addEventListener('change', function (e) { IN.hold = e.target.checked; if (!IN.hold && !IN.active) IN.th = IN.r = 0; UTL.save('fpvHold2', IN.hold); });
 document.getElementById('sQ').addEventListener('change', function (e) { qMode = e.target.value; if (qMode !== 'auto') applyQ(qMode); else { qAuto.done = false; qAuto.t = 0; qAuto.n = 0; applyQ('mid'); } });
 document.getElementById('gear').onclick = function () { document.getElementById('panel').hidden = !document.getElementById('panel').hidden; };
 // ---- 艇：枠番・モーター番号 ----
@@ -5805,7 +5843,7 @@ var rvUI = (function () {
 Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) {
   b.onclick = function () {
     Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (x) { x.classList.toggle('on', x === b); document.getElementById(x.dataset.t).hidden = x !== b; });
-    document.getElementById('panel').scrollTop = 0; if (b.dataset.t === 'tRv') rvUI.apply();   // 性格はレースごとに引き直すので、開くたびに描き直す
+    document.getElementById('panel').scrollTop = 0; if (b.dataset.t === 'tRv' || b.dataset.t === 'tDev') rvUI.apply();   // 性格はレースごとに引き直すので、開くたびに描き直す
   };
 });
 document.getElementById('resetBtn').onclick = reset;
@@ -6184,7 +6222,7 @@ var MODE = (function () {
     race.onOver = function () { recKeep(); log(); el('resRep').hidden = !rec.data(); };
     el('hPos').hidden = false;
   }
-  // 「並走」タブで艇数を変えたとき
+  // 「相手・天気」タブで艇数を変えたとき
   function setN(n) { recKeep(); st.raceN = n; save(); rvSetN(n); reset(); }
   // 毎コマの表示
   function lapT(e) { return e.fin != null ? '　ゴール' : '　' + RACE.lapOf(race, e) + '<small>/' + race.laps + '周</small>'; }   // 周回（79回目：順位の横にいつも出す）
@@ -8648,7 +8686,7 @@ var R3L = (function () {
     try { if (m.r3 === 'race' || m.r3 === 'drill') opts(m.set); if (m.r3 === 'race') load(m); if (m.r3 === 'replay') replay(m); } catch (x) { send({ r3: 'bad', key: m.key, e: String(x.message || x) }); throw x; }
     requestAnimationFrame(function () { requestAnimationFrame(function () { send({ r3: 'shown', key: m.key }); }); });   // 中身を描き終えた。親はここで準備の幕を外す
   });
-  addEventListener('load', function () { send({ r3: 'ready', v: '12/29 20:10', q: 'a9fbb713' }); });   // drill.js まで読み終えてから知らせる
+  addEventListener('load', function () { send({ r3: 'ready', v: '12/29 21:25', q: '4d5e7711' }); });   // drill.js まで読み終えてから知らせる
   return { put: put, send: send, stay: function () { return stay; }, guide: function () { return guide; } };
 })();
 
@@ -9071,7 +9109,9 @@ addEventListener('DOMContentLoaded', function () {
     '.tv-hud{padding-right:10px}.tv-r{flex-direction:row!important;width:var(--mw)}.tv-sock,.tv-mini{height:56px!important}.tv-sock{width:46px!important}.tv-mini{width:auto!important;flex:1;min-width:0}body.topv #mapWrap{top:calc(72px + env(safe-area-inset-top))!important}' +
     '@media(max-height:480px){#stGo #gear{min-height:32px;margin:0;font-size:13px}#stRow{top:calc(10px + env(safe-area-inset-top));right:calc(56px + var(--mw))}}' +
     // ここから3D版だけの分：設定と「結果を見る」の置き場所
-    '#stGo #gear{width:100%;margin:0 0 8px;padding:0;color:#fff;min-height:44px;font-size:14px;font-weight:700;background:rgba(255,255,255,.14);border-radius:8px}#pzBox #gear{min-height:48px;min-width:180px;background:rgba(255,255,255,.16);color:#fff;font-size:16px}#panel{z-index:260;touch-action:pan-y}#pnClose{position:sticky;bottom:0;min-height:44px;background:#ffd84a!important;color:#111;font-weight:800}' +
+    '#stGo #gear{width:100%;margin:0 0 8px;padding:0;color:#fff;min-height:44px;font-size:14px;font-weight:700;background:rgba(255,255,255,.14);border-radius:8px}#pzBox #gear{min-height:48px;min-width:180px;background:rgba(255,255,255,.16);color:#fff;font-size:16px}' +
+    // 174回目（「設定を開いていると見えにくくて、閉じるときに不都合」）：設定は手前に1枚で開く。後ろは透かさず暗くし、閉じるボタンはいつも上に出す。外側を押しても閉じる
+    '#panel{z-index:260;touch-action:pan-y;left:10px;right:10px;width:auto;max-width:440px;margin:0 auto;top:calc(10px + env(safe-area-inset-top));max-height:calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));background:#0b1c26;font-size:13px}#pnTop{position:sticky;top:0;z-index:2;margin:0 -12px;padding:8px 12px 6px;background:#0b1c26;border-bottom:1px solid rgba(255,255,255,.2)}#pnHd{display:flex;justify-content:space-between;align-items:center;font-size:17px;font-weight:800;margin-bottom:8px}#panel #pnClose{width:auto;min-width:128px;min-height:44px;margin:0;background:#ffd84a;color:#111;font-size:16px;font-weight:800}#pnTop #tabs{position:static;margin:0;padding:0;background:none}#panel #tabs button{flex:1 1 auto;min-height:36px;padding:6px 2px;white-space:nowrap}#pnBack{position:fixed;inset:0;z-index:259;background:rgba(2,10,16,.72);touch-action:none}#panel[hidden]+#pnBack{display:none}' +
     '#mapWrap>#resOpen{grid-column:2;grid-row:4;min-height:44px}';
   document.head.appendChild(css);
   row.id = 'r3Row'; row.append(g('asBtn'), g('apBtn'), g('topBtn')); g('mini').after(row); g('mapWrap').append(g('fsBtn'), g('resOpen'));
@@ -9080,8 +9120,10 @@ addEventListener('DOMContentLoaded', function () {
   // リプレイでは、岸の大時計と吹き流しを描かない（統合版と同じ）
   ['clock', 'socks'].forEach(function (n) { var f = TOPW[n]; TOPW[n] = function () { if (!RPV.on()) f.apply(TOPW, arguments); }; });
   // 設定のボタン：いつもはスタート前の欄。一時停止の間だけ、止めた画面の「再開」の下へ
-  var bx = g('pzBox'), cl = document.createElement('button');
-  cl.id = 'pnClose'; cl.type = 'button'; cl.textContent = '閉じる'; cl.addEventListener('click', function () { pn.hidden = true; }); pn.appendChild(cl);
+  var bx = g('pzBox'), tp = document.createElement('div'), hd = document.createElement('div'), cl = document.createElement('button'), bk = document.createElement('div');
+  function shut() { pn.hidden = true; }
+  tp.id = 'pnTop'; hd.id = 'pnHd'; hd.textContent = '設定'; cl.id = 'pnClose'; cl.type = 'button'; cl.textContent = '✕ 閉じる'; cl.addEventListener('click', shut); hd.appendChild(cl); tp.append(hd, g('tabs')); pn.prepend(tp);
+  bk.id = 'pnBack'; bk.addEventListener('click', shut); pn.after(bk);
   function put() { if (bx.hidden) { if (gear.parentNode !== g('stGo')) { g('stSkip').after(gear); pn.hidden = true; } } else bx.firstElementChild.appendChild(gear); }
   put(); new MutationObserver(put).observe(bx, { attributes: true, attributeFilter: ['hidden'] });
 });
@@ -9091,6 +9133,6 @@ addEventListener('DOMContentLoaded', function () {
 // 3D版だけで開いたときのバージョン（139回目）。表記は、統合版の表紙と同じ「Ver. 月/日 時:分」。更新のたびに日時を書き換える（報告にも同じものを書く）
 // 統合版（R3L がある）では、表紙のほうに出るので何もしない
 (function () {
-  var VER = '12/29 20:06'; addEventListener('load', function () { if (typeof R3L !== 'undefined') return; ['stGo', 'panel'].forEach(function (id) { var e = document.createElement('div'); e.className = 'ver'; e.textContent = 'Ver. ' + VER; document.getElementById(id).appendChild(e); }); });
+  var VER = '12/29 21:23'; addEventListener('load', function () { if (typeof R3L !== 'undefined') return; ['stGo', 'panel'].forEach(function (id) { var e = document.createElement('div'); e.className = 'ver'; e.textContent = 'Ver. ' + VER; document.getElementById(id).appendChild(e); }); });
 })();
 

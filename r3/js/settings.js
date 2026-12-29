@@ -28,9 +28,9 @@ function coastSet(k) { var c = CST[k] || CST['']; P.digC0 = c[0]; P.digCq = c[1]
 document.getElementById('sKnee').value = String(IN.knee);
 document.getElementById('sKnee').addEventListener('change', function (e) { IN.knee = +e.target.value; UTL.save('fpvKnee', IN.knee); drawStick(); });   // 77回目：スティックの距離→レバーの形
 // 158回目：保持のチェックも端末に残す
-try { IN.hold = localStorage.getItem('fpvHold') === 'true'; } catch (e) {}
-document.getElementById('sHold').checked = IN.hold;
-document.getElementById('sHold').addEventListener('change', function (e) { IN.hold = e.target.checked; if (!IN.hold && !IN.active) IN.th = IN.r = 0; UTL.save('fpvHold', IN.hold); });
+// 176回目（の決定 2026-12-29「3Dの方、スティック保持を基本にして」）：3D版だけで開いたときは、保持を標準にする。新しい名前 fpvHold2 で覚えるので、前に外してあった端末でも最初は入る。統合版（R3L）では入れない（link.js が「操作の設定」の値を入れる）
+addEventListener('DOMContentLoaded', function () { if (typeof R3L !== 'undefined') return; var v = null; try { v = localStorage.getItem('fpvHold2'); } catch (e) {} document.getElementById('sHold').checked = IN.hold = v !== 'false'; });
+document.getElementById('sHold').addEventListener('change', function (e) { IN.hold = e.target.checked; if (!IN.hold && !IN.active) IN.th = IN.r = 0; UTL.save('fpvHold2', IN.hold); });
 document.getElementById('sQ').addEventListener('change', function (e) { qMode = e.target.value; if (qMode !== 'auto') applyQ(qMode); else { qAuto.done = false; qAuto.t = 0; qAuto.n = 0; applyQ('mid'); } });
 document.getElementById('gear').onclick = function () { document.getElementById('panel').hidden = !document.getElementById('panel').hidden; };
 // ---- 艇：枠番・モーター番号 ----
@@ -99,7 +99,7 @@ var rvUI = (function () {
 Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) {
   b.onclick = function () {
     Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (x) { x.classList.toggle('on', x === b); document.getElementById(x.dataset.t).hidden = x !== b; });
-    document.getElementById('panel').scrollTop = 0; if (b.dataset.t === 'tRv') rvUI.apply();   // 性格はレースごとに引き直すので、開くたびに描き直す
+    document.getElementById('panel').scrollTop = 0; if (b.dataset.t === 'tRv' || b.dataset.t === 'tDev') rvUI.apply();   // 性格はレースごとに引き直すので、開くたびに描き直す
   };
 });
 document.getElementById('resetBtn').onclick = reset;

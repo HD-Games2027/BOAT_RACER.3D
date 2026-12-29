@@ -16,7 +16,7 @@ var MODE = (function () {
     race.onOver = function () { recKeep(); log(); el('resRep').hidden = !rec.data(); };
     el('hPos').hidden = false;
   }
-  // 「並走」タブで艇数を変えたとき
+  // 「相手・天気」タブで艇数を変えたとき
   function setN(n) { recKeep(); st.raceN = n; save(); rvSetN(n); reset(); }
   // 毎コマの表示
   function lapT(e) { return e.fin != null ? '　ゴール' : '　' + RACE.lapOf(race, e) + '<small>/' + race.laps + '周</small>'; }   // 周回（79回目：順位の横にいつも出す）
