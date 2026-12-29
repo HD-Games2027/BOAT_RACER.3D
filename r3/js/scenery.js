@@ -3,7 +3,7 @@
 // 並びと名前は統合版の 02_venue.js（VN.LIST）と同じ：0薄暮 1早瀬 2落陽 3潮騒 4疾風 5夕凪 6蒼天 7水鏡 8残照。場の中身は scenery_set.js
 var SCNV = (function () {
   // ---------- 形を集める入れ物。頂点ごとに、位置・面の向き・色・k（質感, かすみ, 模様の横, 模様の縦 [m]） ----------
-  // 質感：0 無地、1 山、2 窓のある建物、3 木立（上の縁をでこぼこに切り抜く。縦は0〜1）、4 草地、5 夜に光る物、6 縦の筋（板・波板）、7 光の透ける帆、8 葉のかたまり、9 葉の落ちた枝、10 観覧車のかご、11 観覧車の光、12 流れる光の線（横＝流れる向きの位置 [m]）、13 夜だけ七色に光る物（横＝色の位置。1で一巡り）、14〜17 夜に下から照らす 8・9・0・6（小数の部分×2.5＝明るさ。雪は積もらせない）、18 夜に自分の色で光る物（横＝明るさの波の位相 [rad]、縦＝1 なら波なし・2 なら遠い物なので強め）、19 夜だけ金色の光が流れる線（横＝流れる向きの位置 [m]）。小数の部分×2.5＝積もった雪の割合（上を向いた面だけ白くなる）
+  // 質感：0 無地、1 山、2 窓のある建物、3 木立（上の縁をでこぼこに切り抜く。縦は0〜1）、4 草地、5 夜に光る物、6 縦の筋（板・波板）、7 光の透ける帆、8 葉のかたまり、9 葉の落ちた枝、10 観覧車のかご、11 観覧車の光、12 流れる光の線（横＝流れる向きの位置 [m]）、13 夜だけ七色に光る物（横＝色の位置。1で一巡り）、14〜17 夜に下から照らす 8・9・0・6（小数の部分×2.5＝明るさ。雪は積もらせない）、20 夜だけ描く明かり（昼は何も描かない。横＝波の位相 [rad]、縦＝動き方 0〜3）、18 夜に自分の色で光る物（横＝明るさの波の位相 [rad]、縦＝1 なら波なし・2 なら遠い物なので強め）、19 夜だけ金色の光が流れる線（横＝流れる向きの位置 [m]）。小数の部分×2.5＝積もった雪の割合（上を向いた面だけ白くなる）
   // 10・11 は回る（横＝回る中心から見た角度 [rad]、縦＝中心からの距離 [m]）。動きは全部シェーダーの中なので、描く回数も形の数も増えない
   // かすみ：0以上＝晴れた日のかすみ具合（遠くの景色）。−1＝距離で決める（水面より少し遠くまで見える。水面は寝かせて見る分、かすみやすい）
   function Mesh() { this.p = []; this.n = []; this.c = []; this.k = []; this.i = []; this.hz = -1; this.q = null; this.sn = 0; }   // q＝季節（SEAS.at。なければ元の色のまま）、sn＝これから足す物に積もる雪 0〜1
@@ -50,6 +50,7 @@ var SCNV = (function () {
     tag: function (i, kd, f) { for (; i < this.p.length / 3; i++) { var u = f(this.p[i * 3], this.p[i * 3 + 1], this.p[i * 3 + 2]); this.k[i * 4] += kd - Math.floor(this.k[i * 4] + 0.05); this.k[i * 4 + 2] = u[0]; this.k[i * 4 + 3] = u[1]; } },
     lit: function (i, s, wall) { var to = wall ? { 0: 16, 6: 17 } : { 8: 14, 9: 15 }; for (; i < this.p.length / 3; i++) { var t = to[Math.floor(this.k[i * 4] + 0.05)]; if (t) this.k[i * 4] = t + 0.38 * s; } },   // i 番目からの木（wall なら建物の壁と屋根）を、夜に明るさ s（0〜1）で照らす
     cnt: function () { return this.p.length / 3; },
+    sub: function () { return new Mesh(); },   // 別の入れ物（水面に映す火の形など）
     // 平らな地面
     ground: function (x0, z0, x1, z1, y, col, kd) { var c = rgb(col); if (kd == null) kd = 4; if (this.q && kd !== 4) c = this.q.grass(c); this.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], c, kd); }
   };
@@ -92,7 +93,7 @@ var SCNV = (function () {
       'float h2(vec2 p){p=fract(p*vec2(0.1031,0.1130));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*43.7);}',
       'float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}',
       'void main(){float t=floor(vK.x+0.05),sn=(vK.x-t)*2.5;vec2 q=vK.zw;vec3 c=vC,n=normalize(vN),em=vec3(0.0);',
-      'if(t>19.5){if(uN.x<0.02)discard;float p=0.5+0.5*sin(q.x-uT*1.5);em=c*(0.30+0.85*p*p)*uN.x;c*=0.3;}else '+   // 20＝夜だけ描く、流れる明かり（昼は何も描かない）
+      'if(t>19.5){if(uN.x<0.02)discard;float p=0.5+0.5*sin(q.x-uT*1.5);p=q.y<0.5?0.30+0.85*p*p:q.y<1.5?0.22+1.0*smoothstep(0.55,0.95,p):q.y<2.5?0.72+0.14*p:0.45+0.75*nz(vec2(q.x*2.3+3.0,uT*0.9+q.x*0.37));em=c*p*uN.x;c*=0.3;sn=0.0;}else '+   // 20＝夜だけ描く明かり（昼は何も描かない）。動き方（縦の値）：0 波、1 粒が走る、2 ほぼ一定、3 またたく
       'if(t>12.5&&t<13.5&&sn>0.3){if(uN.x<0.02)discard;sn=0.0;}if(t>19.5){}else if(t>18.5){float p=0.5+0.5*sin(q.x*0.32-uT*2.4);em=vec3(1.0,0.70,0.32)*(0.45+0.65*p*p)*uN.x;c*=1.0-0.7*uN.x;}else if(t>17.5){float p=0.5+0.5*sin(q.x-uT*1.3);if(q.y>0.5)p=q.y>1.5?p*1.6+0.6:0.75;em=c*(0.42+0.55*p)*uN.x;c*=1.0-0.6*uN.x;}else if(t>15.5){if(t>16.5)c*=1.0-0.22*smoothstep(0.75,0.95,abs(fract(q.x/1.4)-0.5)*2.0);em=c*vec3(0.80,0.67,0.47)*(0.95-0.45*smoothstep(0.0,18.0,q.y))*(1.0-0.6*abs(n.y))*sn*uN.x;sn=0.0;}else if(t>13.5){if(t>14.5){float a=0.05+0.5*fwidth(q.x);if(abs(nz(q*3.1)-0.5)>a&&abs(nz(q*5.7+7.0)-0.5)>a)discard;c*=0.75+0.4*nz(q*6.0);}else c*=0.62+0.42*nz(q*3.0)+0.34*nz(q*8.0);em=min(c*c,1.0)*vec3(0.98,0.80,0.84)*(0.36+0.6*clamp(0.5-0.6*n.y,0.0,1.0))*sn*uN.x;sn=0.0;}else if(t>9.5){if(t>12.5){float p=0.5+0.5*sin(q.y*0.12-uT*1.6);em=rb(q.x-uT*0.07)*(0.55+0.65*p)*uN.x;c*=1.0-0.7*uN.x;}else if(t>11.5){float p=0.5+0.5*sin(q.x*0.2094-uT*2.4);p*=p;em=mix(c*0.3,c*c*(0.22+1.25*p)+vec3(0.35)*p*p,uN.x);}else if(t>10.5){float p=0.5+0.5*sin(q.x*4.0+q.y*0.2-uT*2.0);vec3 g=mix(c,rb(q.x*0.159+uT*0.05),0.45);em=mix(c*0.3,g*(0.28+1.05*p*p),uN.x);}}else if(t>4.5&&t<5.5){em=mix(c*0.3,c*c*1.25,uN.x);}',
       // 葉の落ちた枝：模様の等高線の所だけ残して、細い枝に見せる
       'else if(t>8.5){float a=0.05+0.5*fwidth(q.x);if(abs(nz(q*3.1)-0.5)>a&&abs(nz(q*5.7+7.0)-0.5)>a)discard;c*=0.75+0.4*nz(q*6.0);}else if(t>7.5){c*=0.62+0.42*nz(q*3.0)+0.34*nz(q*8.0);}else if(t>6.5){em=c*vec3(0.62,0.52,0.38)*(0.8+0.2*n.y)*uN.x;}else if(t>5.5&&t<6.5){float a=fwidth(q.x)*1.2,s=abs(fract(q.x/1.4)-0.5)*2.0;c*=mix(1.0-0.22*smoothstep(0.75,0.95,s),0.96,clamp(a,0.0,1.0));}',

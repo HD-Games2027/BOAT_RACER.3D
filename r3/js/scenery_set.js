@@ -39,9 +39,27 @@ var SCNS = (function () {
   function cedar(M, x, z, y, h, col, sd) { var c = SCNV.rgb(col, 0.8 + 0.4 * hs(sd, 4)); M.cyl(x, y, z, 0.3, 0.3, h * 0.2, 5, 0x4a3a2c); for (var i = 0; i < 3; i++) M.cyl(x, y + h * (0.14 + 0.25 * i), z, h * (0.19 - 0.045 * i), h * 0.02, h * (0.42 - 0.04 * i), 7, c, 4); }
   function palm(M, x, z, y, h, sd) { M.cyl(x, y, z, 0.28, 0.18, h, 6, 0x8a7558); for (var i = 0; i < 9; i++) { var a = i * 0.698 + hs(sd, 1) * 3, C = Math.cos(a), S = Math.sin(a), k = SCNV.rgb(0x4f8a3c, 0.85 + 0.3 * hs(i, sd)); M.quad([x - S * 0.1, y + h, z + C * 0.1], [x + C * 1.7 - S * 0.5, y + h + 0.8, z + S * 1.7 + C * 0.5], [x + C * 3.4, y + h - 0.7, z + S * 3.4], [x + C * 1.7 + S * 0.5, y + h + 0.8, z + S * 1.7 - C * 0.5], k, 0); } }
 
+  // 石の灯籠（湖岸に立つ常夜灯。高さ約5m）：台・竿・火袋・笠・宝珠。火袋の窓は、昼は暗い穴、夜だけ火の色。R＝水面に映す火の形を集める入れ物（night_refl.js）
+  function toro(M, x, y, z, a, sd, R) {
+    var G = SCNV.rgb(0x9a9a90, 0.92 + 0.16 * hs(sd, 1)), n0 = M.cnt(); M.box(x, y - 1.2, z, 2.8, 1.7, 2.8, G, 0, a); M.cyl(x, y + 0.5, z, 0.55, 0.45, 1.7, 8, G); M.box(x, y + 2.2, z, 1.9, 0.35, 1.9, G, 0, a); M.box(x, y + 2.55, z, 1.35, 1.25, 1.35, G, 0, a); M.lit(n0, 0.45, true); M.cyl(x, y + 3.8, z, 1.75, 0.35, 0.85, 6, G); M.cyl(x, y + 4.65, z, 0.3, 0.06, 0.55, 6, G);
+    M.box(x, y + 2.72, z, 1.0, 0.92, 1.4, 0x24221e, 0, a); M.box(x, y + 2.72, z, 1.4, 0.92, 1.0, 0x24221e, 0, a); n0 = M.cnt(); M.box(x, y + 2.70, z, 1.04, 0.96, 1.46, 0xffa038, 0, a); M.box(x, y + 2.70, z, 1.46, 0.96, 1.04, 0xffa038, 0, a); glow(M, n0, 3, function () { return sd * 3.7; });
+    // 映り込み：ふちへ消えていく縦長の光の筋（a＝灯籠の向き。面は水面の方を向ける）
+    var C = Math.cos(a), S = Math.sin(a), b = R.cnt(); [[0.2, 0], [2.2, 0.75], [3.2, 1], [5.2, 0.4], [9, 0]].forEach(function (h, j) { [-1.5, 0, 1.5].forEach(function (u, i) { var k = i === 1 ? h[1] : 0; R.v([x + u * C, y + h[0], z - u * S], [0, 0, 1], [k, 0.60 * k, 0.24 * k], 0); if (i && j) { var q = b + j * 3 + i; R.i.push(q - 4, q - 3, q, q - 4, q, q - 1); } }); }); R.lamp.push([x, y + 3.2, z]);
+  }
+
   // ---------- スタンド ----------
   // 段：n 段・左右 w [m]・段の色を交互に。段の位置と高さは観客（crowd_draw.js）に合わせて全場同じ
   function tiers(M, n, w, c1, c2, back, sn) { M.sn = 0; for (var r = 0; r < n; r++) M.box(0, r * 2.2, 78 + r * 5, w * 2, 2.2, 6, r % 2 ? c1 : c2, 0, 0); for (var x = -w + 25; x < w; x += 25) for (r = 0; r < n; r++) M.box(x, r * 2.2, 75 + r * 5 + 0.05, 1.2, 2.24, 0.2, back || 0xdfe3e6); M.sn = sn || 0; }   // 通路の筋。客席には雪を積もらせない
+  // ---------- スタンドの夜の明かり（質感 20＝夜だけ描く。昼の絵は変わらない） ----------
+  // mv＝動き方：0 波、1 粒が走る、2 ほぼ一定、3 またたく
+  function glow(M, n0, mv, f) { M.tag(n0, 20, function (x, y, z) { return [f(x, y, z), mv]; }); }
+  // 客席の段のふち：左右 w、下の段からの色 cs、段ごとの位相のずれ dr、横の細かさ kx。y0・z0＝いちばん下の段の床の高さと前の面
+  function rims(M, w, cs, mv, kx, dr, y0, z0) { cs.forEach(function (c, i) { var y = (y0 || 0) + 2.2 * i + 1.8, z = (z0 || 75) - 0.2 + 5 * i, n0 = M.cnt(); M.quad([-w, y, z], [w, y, z], [w, y + 0.42, z], [-w, y + 0.42, z], SCNV.rgb(c), 0); glow(M, n0, mv, function (x) { return x * kx + i * dr; }); }); }
+  // 折れ線の明かり：点を順に結ぶ。len＝始めからの長さ [m] で位相を進める
+  function line(M, P, t, c, mv, k, s0) { for (var i = 1, L = s0 || 0; i < P.length; i++) { var a = P[i - 1], b = P[i], l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n0 = M.cnt(); M.bar(a, b, t, c); (function (L) { glow(M, n0, mv, function (x, y, z) { return k * (L + ((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1]) + (z - a[2]) * (b[2] - a[2])) / l); }); })(L); L += l; } }
+  // 柱の明かり：x の並び・高さ y0〜y1
+  function posts(M, xs, z, y0, y1, t, c, mv) { xs.forEach(function (x, i) { line(M, [[x, y0, z], [x, y1, z]], t, Array.isArray(c) ? c[i % c.length] : c, mv, 0.35, i * 7); }); }
+  function row(x0, x1, d) { for (var a = []; x0 <= x1 + 0.1; x0 += d) a.push(x0); return a; }
   function cols(M, w, gap, z, h, t, col) { for (var x = -w; x <= w + 0.1; x += gap) M.bar([x, 0.5, z], [x, h, z], t, col); }
   function poles(M, w) { for (var i = -5; i <= 5; i++) { if (Math.abs(i * 42) > w + 60) continue; M.cyl(i * 42, 0, 74.6, 0.32, 0.2, 22, 6, 0xaab2b8); M.box(i * 42, 21.4, 74.4, 5, 1.2, 0.5, 0x59636a); } }   // 照明の柱（屋根が低い場）
   function flags(M, w, n, y, z, cs) { for (var i = 0; i < n; i++) { var x = -w + 2 * w * (i + 0.5) / n; M.bar([x, y, z], [x, y + 7, z], 0.16, 0xe8ecef); M.quad([x, y + 5, z], [x + 3, y + 4.7, z + 0.5], [x + 3, y + 6.6, z + 0.5], [x, y + 6.9, z], SCNV.rgb(cs[i % cs.length]), 0); } }
@@ -61,6 +79,8 @@ var SCNS = (function () {
       stand: function (M) {
         tiers(M, 6, 150, 0x8fa0ab, 0x6b7c88, 0xf0c24a); M.box(0, 0, 118, 312, 28, 22, 0xb5c2ca, 2, 0, 0x7f8a90); M.box(0, 25, 96, 316, 1.6, 44, 0xe9edf0); M.box(0, 24.2, 74.2, 316, 2.6, 0.5, 0x2f6f9f);
         [-157, 157].forEach(function (x) { M.box(x, 0, 101, 7, 25, 50, 0x9fb2bd, 2); }); cols(M, 150, 50, 107, 25, 0.8, 0xe4e8ea); M.box(-40, 28, 118, 34, 9, 14, 0xdde3e6, 2, 0, 0x7f8a90); M.box(185, 0, 104, 44, 14, 36, 0xcfc7ba, 2, 0, 0x8a8f92);
+        // 夜：段は夕暮れの空の色（藍→紫→紅→橙）、屋根のふちに白い光の粒が走る
+        rims(M, 150, [0x3a4cff, 0x6a48f0, 0xa848e0, 0xe8509c, 0xff6a5a, 0xff9a3c], 2, 0.03, 0.9); line(M, [[-160.7, 0.5, 74], [-160.7, 27.2, 73.7], [160.7, 27.2, 73.7], [160.7, 0.5, 74]], 0.5, 0xfff0d8, 1, 0.42); line(M, [[-158, 24, 73.7], [158, 24, 73.7]], 0.4, 0xff9a4a, 2, 0.05);
       } },
 
     // 1 早瀬：川の土手。1マークの先に赤い鉄橋、向こうは芝の土手と桜並木と瓦屋根の町。スタンドは屋根のない低い段だけ
@@ -78,6 +98,8 @@ var SCNS = (function () {
         tiers(M, 4, 170, 0xb8b2a4, 0x9b9587, 0x6f9c4e); M.box(0, 0, 100, 360, 8.8, 14, 0x8fae62, 4, 0, 0xb7ac93);
         for (var i = -5; i <= 5; i++) { var x = i * 30; if (!i) continue; M.cyl(x, 12.4, 102, 6, 0.1, 3.2, 4, i % 2 ? 0xf2f4f4 : 0x4f8fc0); [[-4, -4], [4, -4], [4, 4], [-4, 4]].forEach(function (q) { M.bar([x + q[0], 8.8, 102 + q[1]], [x + q[0], 12.5, 102 + q[1]], 0.2, 0xd6dadc); }); }   // 売店のテント
         M.box(12, 8.8, 104, 22, 10, 9, 0xe6e2d6, 2, 0, 0x7d868a); M.box(12, 18.8, 103, 12, 3.4, 7, 0x4a6a7c, 2, 0, 0xd8dcde); var n0 = M.cnt(); poles(M, 170); for (x = -160, i = 50; x < 170; x += 27, i++) if (Math.abs(x - 12) > 18) tree(M, x, 118 + 6 * hs(i, 2), 0.7, 10, 0xeab4c4, i, 'saku'); M.lit(n0, sakuLit(M));
+        // 夜：段は若草から桜色、柱と柱の間に提灯の列
+        rims(M, 170, [0x58c86a, 0x9ad07a, 0xf0a8c0, 0xff86b0], 0, 0.05, 1.1); n0 = M.cnt(); for (i = -5; i < 5; i++) for (var j = 0; j < 7; j++) { var u = (j + 0.5) / 7; M.cyl((i + u) * 42, 15.2 - 9.6 * u * (1 - u), 74.2, 0.62, 0.62, 1.7, 6, j % 2 ? 0xffb4c4 : 0xff5a3c); } glow(M, n0, 3, function (x) { return Math.round(x / 6) * 1.7; });
       } },
 
     // 2 落陽：西に開けた海。防波堤の赤い灯台と沖の島、貨物船。夕日は向こう正面の海へ沈む。スタンドは白い帆のテント屋根とヤシ並木
@@ -129,6 +151,8 @@ var SCNS = (function () {
       stand: function (M) {
         tiers(M, 6, 192, 0x7f8c90, 0x5d696e, 0xe0a030); M.box(0, 0, 114, 394, 19, 12, 0x5b7f86, 6, 0, 0x6c7376); for (var i = 0; i < 9; i++) { var x = -196 + i * 43.5, g = SCNV.rgb(0x6f8f95), h = SCNV.rgb(0xb7c9d0), r = SCNV.rgb(0x4f6f76), a = 72.5, b = 121; M.quad([x, 20, b], [x + 43.5, 27, b], [x + 43.5, 27, a], [x, 20, a], g, 6); M.quad([x + 43.5, 20, a], [x + 43.5, 27, a], [x + 43.5, 27, b], [x + 43.5, 20, b], h, 2); M.quad([x, 19, a], [x + 43.5, 19, a], [x + 43.5, 27, a], [x, 20, a], r, 6); M.bar([x, 0.5, 74], [x, 20, 74], 0.7, 0xe0a030); M.bar([x, 13, 104], [x, 20, 104], 0.7, 0xe0a030); M.bar([x, 14, 74], [x + 7, 19.4, 74], 0.4, 0xe0a030); M.bar([x + 43.5, 14, 74], [x + 36.5, 19.4, 74], 0.4, 0xe0a030); } M.bar([196, 0.5, 74], [196, 20, 74], 0.7, 0xe0a030); M.bar([-196, 19.6, 73], [196, 19.6, 73], 0.8, 0xe0a030);
         [-120, 40, 150].forEach(function (x) { M.cyl(x, 19, 117, 1.6, 1.6, 14, 10, 0xb9c2c5); });
+        // 夜：のこぎり屋根の線に橙の作業灯の粒が走り、段は港の青緑、柱は赤
+        var P = [[-196, 20, 72.1]]; for (i = 0; i < 9; i++) { x = -196 + i * 43.5; P.push([x + 43.5, 27, 72.1], [x + 43.5, 20, 72.1]); } line(M, P, 0.6, 0xffa030, 1, 0.38); rims(M, 192, [0x14b8a0, 0x14b8a0, 0x1cc8b0, 0x1cc8b0, 0x40dcc0, 0x40dcc0], 0, 0.04, 0.5); posts(M, row(-196, 196, 43.5), 73.4, 0.5, 18.8, 0.5, 0xff4a30, 2);
       } },
 
     // 4 疾風：雪をかぶった山のふもと。大きな山が向こう正面にそびえ、枯れ色の畑と防風林。スタンドは雪国風の大きな三角屋根（夜は屋根と木組みを照らし、軒の線に金色の光が流れる。雪の月は山にゲレンデの明かり）
@@ -146,6 +170,8 @@ var SCNS = (function () {
       stand: function (M) {
         tiers(M, 6, 186, 0x9c7a55, 0x7a5c40, 0xe8dcc4, M.sn); M.box(0, 0, 113, 376, 16, 10, 0xd8ccb4, 2, 0, 0x6b4a3a);
         var n0 = M.cnt(); for (var i = 0; i < 5; i++) { var x = -152 + i * 76, w = 38, a = 71, b = 121, R = SCNV.rgb(0x8d3b2e), D = SCNV.rgb(0x7a3227), T = 35, L = 15.5; M.quad([x - w, L, b], [x, T, b], [x, T, a], [x - w, L, a], R, 6); M.quad([x, T, b], [x + w, L, b], [x + w, L, a], [x, T, a], D, 6); M.quad([x - w, L, a + 2.5], [x + w, L, a + 2.5], [x, T, a + 2.5], [x, T, a + 2.5], SCNV.rgb(0xe2d5bb), 0); M.bar([x, L, a + 2.2], [x, T, a + 2.2], 0.9, 0x5b4030); M.bar([x - w, L, a + 2.2], [x + w, L, a + 2.2], 1.1, 0x5b4030); M.bar([x - w / 2, L, a + 2.2], [x, T - 9, a + 2.2], 0.7, 0x5b4030); M.bar([x + w / 2, L, a + 2.2], [x, T - 9, a + 2.2], 0.7, 0x5b4030); [-1, 1].forEach(function (s) { var n1 = M.cnt(); M.bar([x + s * w, L + 0.3, a - 0.2], [x, T + 0.3, a - 0.2], 0.9, 0x5b4030); M.tag(n1, 19, function (X, y) { return [y - L + i * 5, 0]; }); }); M.bar([x - w, 0.5, 74], [x - w, L, 74], 1, 0x5b4030); M.bar([x, 0.5, 74], [x, L, 74], 0.8, 0x5b4030); } M.bar([190, 0.5, 74], [190, 15.5, 74], 1, 0x5b4030); M.lit(n0, 1, true); for (i = 0; i < 6; i++) M.cyl(-190 + i * 76, 15, 73.8, 0.2, 0.2, 7, 6, 0xaab2b8);
+        // 夜：段は雪あかりの白と淡い青がまたたく
+        rims(M, 186, [0x9cc8ff, 0xc0dcff, 0x9cc8ff, 0xc0dcff, 0x9cc8ff, 0xe4f0ff], 3, 0.22, 5.3);
       } },
 
     // 5 夕凪：港町の夜景。光る観覧車と高層ビル。スタンドは弓なりの屋根に光の帯
@@ -164,6 +190,8 @@ var SCNS = (function () {
         tiers(M, 6, 201, 0x46586a, 0x35434f, 0x3fc4e8); M.box(0, 0, 116, 412, 20, 14, 0x4d6274, 2, 0, 0x5d6a74); var n = 24, i; function Y(x) { return 21 + 13 * Math.cos(x / 205 * Math.PI / 2); }
         for (i = 0; i < n; i++) { var a = -206 + 412 * i / n, b = -206 + 412 * (i + 1) / n, w = SCNV.rgb(0xe3eaee), f = SCNV.rgb(0x3b4c5a); M.quad([a, Y(a) + 3, 124], [b, Y(b) + 3, 124], [b, Y(b), 70], [a, Y(a), 70], w, 0); M.quad([a, Y(a) + 1.6, 124], [b, Y(b) + 1.6, 124], [b, Y(b) - 1.4, 70], [a, Y(a) - 1.4, 70], f, 0); M.quad([a, Y(a) - 1.4, 69.9], [b, Y(b) - 1.4, 69.9], [b, Y(b), 69.9], [a, Y(a), 69.9], SCNV.rgb(0x46d0ff), 12, [Math.abs(a), 0, Math.abs(b), 0]); if (i % 4 === 0) { M.bar([a + 4, 13, 104], [a + 4, Y(a + 4) + 0.5, 100], 0.9, 0xdfe6ea); M.bar([a + 4, 15, 103], [a + 4, Y(a + 4) - 1, 80], 0.6, 0xdfe6ea); } }
         M.box(0, 14.6, 107.4, 380, 0.7, 0.3, 0xffb04a, 5); [-212, 212].forEach(function (x) { M.box(x, 0, 100, 12, 30, 20, 0x5a7084, 2); var n = M.cnt(); M.box(x, 30, 100, 12.4, 1, 20.4, 0x46d0ff, 12); M.tag(n, 12, function (x) { return [Math.abs(x), 0]; }); });
+        // 夜：段は紫から青のネオン。真ん中から左右へ流れる（屋根の青い線と同じ向き）
+        [0xff3cc8, 0xd848f0, 0xa050ff, 0x7060ff, 0x4880ff, 0x38b0ff].forEach(function (c, i) { [-1, 1].forEach(function (s) { line(M, [[0, 2.2 * i + 2, 74.75 + 5 * i], [s * 201, 2.2 * i + 2, 74.75 + 5 * i]], 0.42, c, 0, 0.07, i * 6); }); });
       } },
 
     // 6 蒼天：見渡すかぎりの原っぱ。ゆるい丘と白い風車、気球。スタンドは前へ跳ね上がる青と白の翼の屋根
@@ -184,6 +212,9 @@ var SCNS = (function () {
       stand: function (M) {
         tiers(M, 6, 185, 0x3f8fd0, 0xf0f3f5, 0xffffff); M.box(0, 0, 112, 372, 13.4, 7, 0xf3f5f5, 2, 0, 0xdfe5e8);
         for (var i = 0; i < 6; i++) { var a = -188 + i * 62.7 + 1.2, b = a + 60.3, w = SCNV.rgb(0xf7f9fa), u = SCNV.rgb(0x2f7fc4), m = (a + b) / 2; M.quad([a, 16.5, 122], [b, 16.5, 122], [b, 27, 69], [a, 27, 69], w, 0); M.quad([a, 15.4, 122], [b, 15.4, 122], [b, 25.6, 69], [a, 25.6, 69], u, 0); M.quad([a, 25.6, 68.9], [b, 25.6, 68.9], [b, 27, 68.9], [a, 27, 68.9], u, 0); [a + 9, b - 9].forEach(function (x) { M.bar([x, 0, 116], [x, 38, 108], 1.1, 0xf4f6f7); M.bar([x, 37.6, 108], [x, 26.4, 72], 0.3, 0xdde3e6); M.bar([x, 37.6, 108], [x, 21.5, 97], 0.3, 0xdde3e6); }); }
+        // 夜：翼の前のふちは空色から白の波、つり柱は緑、段は花畑の色
+        for (i = 0; i < 6; i++) { a = -188 + i * 62.7 + 1.2; line(M, [[a, 27, 68.6], [a + 60.3, 27, 68.6]], 0.5, 0xd8f0ff, 0, 0.05, i * 62.7); line(M, [[a, 25.6, 68.6], [a + 60.3, 25.6, 68.6]], 0.5, 0x2f9cff, 0, 0.05, i * 62.7 + 30); [a + 9, a + 51.3].forEach(function (x) { line(M, [[x, 29.5, 109.5], [x, 38, 107.3]], 1.2, 0x5af08c, 2, 0.2); line(M, [[x, 37.6, 107.8], [x, 27.2, 72]], 0.35, 0x5af08c, 0, 0.12, i * 9); }); }
+        rims(M, 185, [0x4ad06a, 0x8ad84a, 0xf0dc40, 0xffa8d0, 0xb890ff, 0x70b8ff], 2, 0.04, 1.3);
       } },
 
     // 7 水鏡：山に囲まれた湖。向こうに富士のような独立峰、岸は深い森、水の中に朱の鳥居。スタンドは木の柱と大きな寄棟の屋根
@@ -195,6 +226,11 @@ var SCNS = (function () {
         for (i = 0; i < 46; i++) { x = i < 24 ? -365 + i * 9.4 : 205 + (i - 24) * 9.4; z = -148 - 24 * hs(i, 2); cedar(M, x, z, 1, 14 + 9 * hs(i, 3), [0x2f5a37, 0x3a6a3d, 0x285034][i % 3], i); if (M.q && i % 2) tree(M, x + 4.5, z + 9, 1, 10 + 3 * hs(i, 6), 0x4f7f45, i + 300); }   // 季節があるときは、手前に広葉樹を混ぜる
         for (i = 0; i < 18; i++) cedar(M, 350 + 14 * hs(i, 5), -110 + i * 13, 0, 14 + 8 * hs(i, 7), 0x2f5a37, i + 90); M.box(358, -1, 0, 30, 2, 260, 0x6d6a55, 0, 0, 0x57763f);
         var TX = 105, n0 = M.cnt(); [[-7.5], [7.5]].forEach(function (s) { M.cyl(TX + s[0], -1, -128, 0.95, 0.75, 13.5, 12, V); M.cyl(TX + s[0], -1, -124, 0.45, 0.4, 6.5, 8, V); M.cyl(TX + s[0], -1, -132, 0.45, 0.4, 6.5, 8, V); M.bar([TX + s[0], 4.6, -132], [TX + s[0], 4.6, -124], 0.5, V); }); M.box(TX, 9, -128, 18.5, 0.9, 0.7, V); M.box(TX, 10, -128, 1.3, 2.2, 0.4, 0x2a2a2a); M.bar([TX - 12, 13.6, -128], [TX, 12.8, -128], 1.3, V); M.bar([TX, 12.8, -128], [TX + 12, 13.6, -128], 1.3, V); M.bar([TX - 12.6, 14.5, -128], [TX, 13.7, -128], 0.8, 0x33302e); M.bar([TX, 13.7, -128], [TX + 12.6, 14.5, -128], 0.8, 0x33302e); M.lit(n0, 1, true); M.refl = [n0, M.cnt()];   // 鳥居。夜は照らして、水面にも映す（night_refl.js）
+        // 灯籠：左右の岬の水ぎわ、鳥居の両わきの水の中、1マークの奥の岸に並べる
+        var R = M.refl2 = M.sub(); R.lamp = [];
+        [[-260, -150, 115, 0.12, 30, 1, 1.2], [300, -165, 105, -0.15, 30, 1, 1.2]].forEach(function (b, s) { var C = Math.cos(b[3]), S = Math.sin(b[3]); for (var i = 0; i < 9; i++) { var X = (s ? -1 : 1) * (b[2] - 5 - i * 21), Z = b[4] - 3; toro(M, b[0] + X * C + Z * S, b[6], b[1] - X * S + Z * C, b[3], i + s * 20, R); } });
+        for (i = 0; i < 8; i++) toro(M, 346, 1, -112 + i * 24, Math.PI / 2, i + 50, R);
+        for (x = -125; x < 185; x += 25) if (Math.abs(x - TX) > 14) toro(M, x, 0.7, -121 - 4 * hs(x, 1), 0, x + 200, R);   // 鳥居の並びは、水の中の石の台の上に
         [[70, -210], [-90, -240], [110, -190]].forEach(function (b, i) { M.box(b[0], -0.3, b[1], 9, 1.1, 2.2, 0x7a5a3c, 0, i * 0.7); M.box(b[0], 0.8, b[1], 4, 2, 1.8, 0xd9cfb8, 0, i * 0.7, 0x7a5a3c); });
       },
       stand: function (M) {
@@ -202,6 +238,8 @@ var SCNS = (function () {
         [-104, 0, 104].forEach(function (x, i) { var w = i === 1 ? 118 : 98; M.gable(x, 14, 91, w, i === 1 ? 14 : 9.5, 44, K, 0, i === 1 ? 24 : 20); M.box(x, 13, 91, w - 3, 1.1, 41, 0x6b4a30); if (i === 1) { M.box(0, 26, 91, 46, 3.4, 12, 0xe8dcc2, 2); M.gable(0, 29, 91, 62, 7, 22, K, 0, 13); M.box(0, 36, 91, 34, 0.9, 1.2, 0x33393d); M.box(-17, 36, 91, 1.4, 2.4, 1.4, 0xc9a640); M.box(17, 36, 91, 1.4, 2.4, 1.4, 0xc9a640); } else M.box(x, 23.3, 91, w - 41, 0.8, 1.2, 0x33393d); });
         cols(M, 150, 16.67, 74, 13.4, 0.85, 0x7a4f30); M.bar([-152, 11.6, 74], [152, 11.6, 74], 0.7, 0x7a4f30); poles(M, 150);
         for (var i = 0; i < 26; i++) cedar(M, -200 + i * 16, 128 + 12 * hs(i, 3), 0.7, 16 + 8 * hs(i, 2), 0x2f5a37, i + 200);
+        // 夜：静かな湖の宿。軒に丸い灯りをつるし、段のふちは行灯の色でほとんど動かない
+        rims(M, 152, [0xffb060, 0xffa850, 0xffa040, 0xff9838], 2, 0.03, 0.7); var n0 = M.cnt(); for (i = 0; i < 36; i++) M.cyl(-145.8 + i * 8.335, 9.3, 73.6, 0.7, 0.7, 1.5, 6, 0xffd08a); glow(M, n0, 3, function (x) { return Math.round(x / 8.335) * 2.1; });
       } },
 
     // 8 残照：城のある古い町と、夕焼けに重なる山なみ。グランプリの大舞台で、スタンドは2階建ての大きなスタジアム
@@ -222,6 +260,9 @@ var SCNS = (function () {
         M.box(0, 38, 112, 446, 2.2, 62, 0xf0ebdf); M.box(0, 37, 80.8, 446, 3.4, 0.7, 0x7d1f2a); M.box(0, 40.4, 80.7, 446, 0.6, 0.9, 0xd8b45a);
         for (x = -210; x <= 210; x += 42) { M.bar([x, 21, 92], [x, 38, 92], 1, 0xf0ebdf); M.bar([x, 0.5, 76], [x, 18.6, 76], 0.9, 0xf0ebdf); }
         [-232, 232].forEach(function (x) { M.box(x, 0, 96, 24, 52, 26, 0xe6dccb, 2, 0, 0x7d1f2a); M.box(x, 52, 96, 27, 2, 29, 0xd8b45a); M.gable(x, 54, 96, 27, 9, 29, 0x7d1f2a, 0, 12); }); flags(M, 200, 12, 40.2, 84, [0xd8b45a, 0x9a2f38, 0xf4f4f0]);
+        // 夜：グランプリの大舞台。1階と2階のふちに金の粒が走り、段は紅から橙、塔のふちも金
+        var AU = 0xffcc58; line(M, [[-222, 41, 80.1], [222, 41, 80.1]], 0.6, AU, 1, 0.34); line(M, [[222, 21.6, 73.2], [-222, 21.6, 73.2]], 0.6, AU, 1, 0.34); rims(M, 211, [0xff2c40, 0xff3c3c, 0xff5038, 0xff6834, 0xff8034, 0xff9838], 0, 0.045, 0.7); rims(M, 211, [0xff2c40, 0xff3c3c, 0xff5038, 0xff6834], 0, 0.045, 0.7, 19.8, 94); posts(M, row(-210, 210, 42), 75.4, 0.5, 17.4, 0.6, AU, 0);
+        [-232, 232].forEach(function (x) { [-12.2, 12.2].forEach(function (s) { line(M, [[x + s, 0.5, 82.7], [x + s, 52, 82.7]], 0.7, AU, 0, 0.12); }); line(M, [[x - 13.6, 53, 81.2], [x + 13.6, 53, 81.2]], 0.7, AU, 2, 0.1); });
       } }
   ];
 })();
