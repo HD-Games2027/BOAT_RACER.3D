@@ -91,7 +91,7 @@
     races.sort((a, b) => (a.day - b.day) || (a.rno - b.rno));
     races.forEach((r, i) => { r.id = i; });
     const mv = ids.map(id => mAvg(motors[id].motor));
-    const meet = { idx: mm.idx, venue: ven, vYear: C.year, grade: mm.grade, name: mm.name, serName: mm.serName, gp: true, gpIds, subs, ser: ser.slice(), ser0: ser.slice(), days: 6, ids, motors, conds, races, drawn: !mm.hasPlayer, done: false, fillers: {}, mAce: Math.max(...mv), mWorst: Math.min(...mv) };
+    const meet = { idx: mm.idx, venue: ven, nt: mm.nt, vYear: C.year, grade: mm.grade, name: mm.name, serName: mm.serName, gp: true, gpIds, subs, ser: ser.slice(), ser0: ser.slice(), days: 6, ids, motors, conds, races, drawn: !mm.hasPlayer, done: false, fillers: {}, mAce: Math.max(...mv), mWorst: Math.min(...mv) };
     // 賞金1〜6位は初日・2日目を丸ごと調整に使える。CPUは整備をレース4回分（1日2回分）先に済ませておく（あなたは当日の予定表で選ぶ）
     for (const id of gpIds.slice(0, 6)) if (id !== 0) for (let k = 0; k < 4; k++) maintain(C, meet, id);
     // シリーズの初日・2日目の予選（10R×6＝60席）：予備選手も含めた42人に同じように配る（2日間で走る数がそろうように）
@@ -244,7 +244,7 @@
     fixGaps(races, meet_dream); meet_dream = null;
     races.forEach((r, i) => { r.id = i; delete r.rd; });
     const mv = ids.map(id => mAvg(motors[id].motor));
-    return { idx: mm.idx, venue: ven, vYear: C.year, grade: mm.grade, name: mm.name, days: mm.days, ids, motors, conds, races, drawn: !mm.hasPlayer, done: false, fillers: {}, mAce: Math.max(...mv), mWorst: Math.min(...mv) };
+    return { idx: mm.idx, venue: ven, nt: mm.nt, vYear: C.year, grade: mm.grade, name: mm.name, days: mm.days, ids, motors, conds, races, drawn: !mm.hasPlayer, done: false, fillers: {}, mAce: Math.max(...mv), mWorst: Math.min(...mv) };
   }
 
   // 準優の1着→2着（同着順は予選順位）で優勝戦の6人。足りなければ3着以下から

@@ -68,7 +68,7 @@ const CH = (() => {
       order = racers.slice(1).map(r => r.id).concat([0]);   // 賞金順位：あなたは18位（トライアル1stから）
     }
     const cc = { v: 2, year: 1, month: 1, racers, fQueue: [], subIds: [], phase: 'meet', h2h: {} };
-    const meet = L.gp ? buildGP(cc, order, L) : CE.buildMeet(cc, { idx: Math.floor(rnd() * 9), grade: L.grade, name: meetName(L), days: CE.daysOf(L.grade), ids: order, hasPlayer: true });
+    const meet = L.gp ? buildGP(cc, order, L) : CE.buildMeet(cc, { idx: Math.floor(rnd() * 9), grade: L.grade, name: meetName(L), days: CE.daysOf(L.grade), ids: order, hasPlayer: true, nt: rnd() < 1 / 3 });
     delete cc.vpool;   // 場のモーター（1年分）は保存しない
     meet.drawn = false;
     S.cur = { n, cc, meet, done: false };
@@ -92,7 +92,7 @@ const CH = (() => {
     add(6, 12, '優勝戦', null);
     races.forEach((r, i) => { r.id = i; });
     const mv = ids.map(id => (motors[id].motor.burst + motors[id].motor.start + motors[id].motor.power) / 3);
-    return { idx: 0, venue: ven, vYear: 1, grade: 'SG', name: meetName(L), cgp: true, gpIds: ids.slice(), days: 6, ids: ids.slice(), motors, conds, races, done: false, fillers: {}, mAce: Math.max(...mv), mWorst: Math.min(...mv) };
+    return { idx: 0, venue: ven, nt: true, vYear: 1, grade: 'SG', name: meetName(L), cgp: true, gpIds: ids.slice(), days: 6, ids: ids.slice(), motors, conds, races, done: false, fillers: {}, mAce: Math.max(...mv), mWorst: Math.min(...mv) };
   }
   function fillGP(meet) {
     CE.fillTrials(meet);
@@ -219,14 +219,14 @@ const CH = (() => {
   function meetHub() {
     const ch = cur(); if (!ch) return hub();
     const L = lvOf(ch), m = ch.meet, next = advance(ch); save();
-    $('#srSub').innerHTML = `${gB(L.grade)} ${meetName(L)}　${VN.tag(m.venue)}　${m.days}日間　vs ${L.vs}`;
+    $('#srSub').innerHTML = `${gB(L.grade)} ${meetName(L)}　${VN.tag(m.venue, m.nt)}　${m.days}日間　vs ${L.vs}`;
     const dl = m.cgp ? DAYL.gp : DAYL[m.days], curDay = next ? next.day : m.days;
     $('#srDays').style.gridTemplateColumns = `repeat(${dl.length}, minmax(0, 1fr))`;
     $('#srDays').innerHTML = dl.map((l, i) => { const d = i + 1; return `<div class="${d === curDay && !ch.done ? 'now' : d < curDay || ch.done ? 'done' : ''}"><b>${d}日目</b><span>${l}</span></div>`; }).join('');
     if (next) {
       const c = m.conds[next.day - 1], rvIn = next.lineup.filter(id => id && rc(ch, id).rvc);
       $('#srNext').innerHTML = `<div class="nextcard"><div><div class="t">あなたの次のレース</div><div class="h">${next.day}日目 ${next.rno}R ${next.kind}</div>
-        <div class="s">${VN.race({ v: m.venue, month: monOf(m), rno: next.rno }).time}発走　${next.lineup.indexOf(0) + 1}号艇　${VN.wx(c.weather, monOf(m))}・${c.ws ? dirLbl[c.dir] + c.ws + 'm' : '無風'}・波${c.wave}cm</div>${rvIn.length ? `<div class="s" style="font-weight:900;color:#c2255c">ライバル対決：${rvIn.map(id => `${next.lineup.indexOf(id) + 1}号艇 ${esc(rc(ch, id).name)}`).join('・')}</div>` : ''}</div>
+        <div class="s">${VN.race({ v: m.venue, month: monOf(m), rno: next.rno, nt: m.nt }).time}発走　${next.lineup.indexOf(0) + 1}号艇　${VN.wx(c.weather, monOf(m))}・${c.ws ? dirLbl[c.dir] + c.ws + 'm' : '無風'}・波${c.wave}cm</div>${rvIn.length ? `<div class="s" style="font-weight:900;color:#c2255c">ライバル対決：${rvIn.map(id => `${next.lineup.indexOf(id) + 1}号艇 ${esc(rc(ch, id).name)}`).join('・')}</div>` : ''}</div>
         <button class="btn primary" id="chPlay">出走表へ</button></div>`;
       $('#chPlay').onclick = () => play(next);
     } else {

@@ -34,7 +34,7 @@
     const st = E.standings(meet), meIdx = st.findIndex(s => s.id === 0), me = st[meIdx];
     const curDay = next ? next.day : meet.days;
     const mName = meet.gp ? (meet.gpIds.includes(0) && !(meet.lose1 && meet.lose1.includes(0)) ? meet.name : meet.serName) : meet.name;
-    $('#srSub').innerHTML = meet.grad ? `養成所　${gB('卒業')} 卒業記念競走　7日間（1日1レース）` : `${C.year}年目 ${C.month}月　${gB(meet.grade)} ${esc(mName.replace(/^(SG|G1|G2|G3|一般) /, ''))}　${VN.tag(meet.venue)}　${meet.days}日間`;
+    $('#srSub').innerHTML = meet.grad ? `養成所　${gB('卒業')} 卒業記念競走　7日間（1日1レース）` : `${C.year}年目 ${C.month}月　${gB(meet.grade)} ${esc(mName.replace(/^(SG|G1|G2|G3|一般) /, ''))}　${VN.tag(meet.venue, meet.nt)}　${meet.days}日間`;
     $('#srDays').style.gridTemplateColumns = `repeat(${meet.days}, minmax(0, 1fr))`;
     $('#srDays').innerHTML = (meet.gp ? DAYL_GP : DAYL[meet.days]).map((l, i) => { const d = i + 1; return `<div class="${d === curDay && !meet.done ? 'now' : d < curDay || meet.done ? 'done' : ''}"><b>${meet.days > 6 ? d + '日' : d + '日目'}</b><span>${l}</span></div>`; }).join('');
     // 当日の予定表（訓練の枠を選ぶ）：前の出場の日〜次の出場の日のうち、まだ反映していない枠がある日
@@ -83,7 +83,7 @@
       const pos = next.lineup.indexOf(0) + 1, c = meet.conds[next.day - 1];
       const rvIn = next.lineup.filter(id => rvOf(id));
       $('#srNext').innerHTML = `<div class="nextcard"><div><div class="t">あなたの次のレース</div><div class="h">${next.day}日目 ${meet.grad ? '' : next.rno + 'R '}${next.kind}</div>
-        <div class="s">${meet.venue == null ? '' : VN.race({ v: meet.venue, month: C.month, rno: next.rno }).time + '発走　'}${pos}号艇　${VN.wx(c.weather, meet.venue == null ? 0 : C.month)}・${c.ws ? dirLbl[c.dir] + c.ws + 'm' : '無風'}・波${c.wave}cm</div>${rvIn.length && !meet.grad ? `<div class="s" style="font-weight:900;color:#c2255c">ライバル対決：${rvIn.map(id => `${next.lineup.indexOf(id) + 1}号艇 ${esc(racer(id).name)}`).join('・')}</div>` : ''}</div>
+        <div class="s">${meet.venue == null ? '' : VN.race({ v: meet.venue, month: C.month, rno: next.rno, nt: meet.nt }).time + '発走　'}${pos}号艇　${VN.wx(c.weather, meet.venue == null ? 0 : C.month)}・${c.ws ? dirLbl[c.dir] + c.ws + 'm' : '無風'}・波${c.wave}cm</div>${rvIn.length && !meet.grad ? `<div class="s" style="font-weight:900;color:#c2255c">ライバル対決：${rvIn.map(id => `${next.lineup.indexOf(id) + 1}号艇 ${esc(racer(id).name)}`).join('・')}</div>` : ''}</div>
         </div>${planHtml}<div class="cta" style="margin:8px 0 0"><button class="btn primary" id="crPlay">出走表へ</button></div>`;   // 当日の予定は出走表へのボタンの上
       $('#crPlay').onclick = () => { if (!meet.grad) E.applyPlan(C, meet, next.day, next.rno); save(); play(next); };
       bindPlan(meet);
@@ -138,7 +138,7 @@
     R = KY.createRace(lineup, raceCond(meet.conds[race.day - 1]), lastTilt);
     R.boats.forEach(b => { b.ast = meet.grad ? null : E.avgSt(C, b.rid); });
     const scName = race.sect === 'ser' ? meet.serName : meet.name, scKind = race.sect === 'gp' && race.kind === '優勝戦' ? 'グランプリ優勝戦' : race.sect === 'ser' && race.kind === '優勝戦' ? 'シリーズ優勝戦' : race.kind;
-    SC = { mod: CR, raceId: race.id, kind: race.kind, sect: race.sect, meet: scName, grade: meet.grade, rno: race.rno, grad: !!meet.grad, msAdv: msA, at: meet.venue == null ? null : { v: meet.venue, month: C.month, rno: race.rno }, label: `${meet.venue == null ? '' : VN.get(meet.venue).name + '　'}${scName.replace(/^(SG|G1|G2|G3|一般) /, '')} ${race.day}日目 ${race.rno}R ${scKind}` };
+    SC = { mod: CR, raceId: race.id, kind: race.kind, sect: race.sect, meet: scName, grade: meet.grade, rno: race.rno, grad: !!meet.grad, msAdv: msA, at: meet.venue == null ? null : { v: meet.venue, month: C.month, rno: race.rno, nt: meet.nt }, label: `${meet.venue == null ? '' : VN.get(meet.venue).name + '　'}${scName.replace(/^(SG|G1|G2|G3|一般) /, '')} ${race.day}日目 ${race.rno}R ${scKind}` };
     E.rtPre(C, race, meet); save(); SC.talk = raceTalk(race, 'pre');
     buildCard(); show('#scr-card');
   }

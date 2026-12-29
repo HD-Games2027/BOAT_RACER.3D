@@ -108,6 +108,7 @@
     }
     const genNames = shuffle(GEN.slice()), g3n = [G3N[(m - 1) * 2], G3N[(m - 1) * 2 + 1]];
     let gi = 0, g3i = 0; const bigUsed = {};
+    C.calY ??= m === 1 && C.year > 1 ? C.year - 1 : C.year; const vy = C.year - C.calY;   // 場の持ち回り：calY＝表のとおりの年（前からのセーブは、いまの年＝次の1月からずれる）
     C.monthMeets = slots.map((mt, i) => {
       let name;
       if (mt.sp1 && SP_NAME[mt.sp1]) name = SP_NAME[mt.sp1];
@@ -117,7 +118,7 @@
       else if (mt.grade === 'G3') name = `G3 ${g3n[g3i++]}企業杯`;
       else { const L = NAMES[mt.grade][m] || [mt.grade]; const k = bigUsed[mt.grade] = (bigUsed[mt.grade] ?? -1) + 1; name = L[k] || `${mt.grade} 波頭杯`; }
       const gp = mt.grade === 'SG' && m === 12;
-      return { idx: i, ven: VN.of(i, m), grade: mt.grade, name, days: daysOf(mt.grade), ids: mt.ids, hasPlayer: mt.ids.includes(0), winner: null, playerRes: null, ...(mt.sp1 ? { sp: mt.sp1, leg: mt.leg } : {}), ...(gp ? { gp: true, serName: 'SG 波頭グランプリシリーズ' } : {}) };
+      return { idx: i, ven: VN.of(i, m, vy), nt: VN.night(VN.of(i, m, vy), m, vy), grade: mt.grade, name, days: daysOf(mt.grade), ids: mt.ids, hasPlayer: mt.ids.includes(0), winner: null, playerRes: null, ...(mt.sp1 ? { sp: mt.sp1, leg: mt.leg } : {}), ...(gp ? { gp: true, serName: 'SG 波頭グランプリシリーズ' } : {}) };
     });
     C.restIds = [...rest];
     C.restNote = restNote;
