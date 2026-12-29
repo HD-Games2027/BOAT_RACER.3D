@@ -3,7 +3,7 @@
 // 使い方： var r = RACE.make(w); while (!r.over) { WLD.step(w); RACE.tick(r); } RACE.result(r)
 var RACE = (function () {
   var rq = typeof module !== 'undefined' && typeof require !== 'undefined' ? require : null;
-  var _W = rq ? rq('./world.js') : WLD, _C = rq ? rq('./course.js') : CRS, _WR = rq ? rq('./wreck.js') : WRK, _P = (rq ? rq('./phys.js') : PH).P, _SG = rq ? rq('./start.js') : STG, _PT = rq ? rq('./pit.js') : PIT;
+  var _W = rq ? rq('./world.js') : WLD, _C = rq ? rq('./course.js') : CRS, _WR = rq ? rq('./wreck.js') : WRK, _BD = rq ? rq('./band.js') : BAND, _P = (rq ? rq('./phys.js') : PH).P, _SG = rq ? rq('./start.js') : STG, _PT = rq ? rq('./pit.js') : PIT;
   var K = {
     LAPS: 3,
     R0: 12,                       // ターンの進みを距離に直す半径 [m]（順位を比べるためだけの値）
@@ -12,8 +12,8 @@ var RACE = (function () {
     ST_D: 15, ST_T: 5,            // 停滞：ST_T 秒で ST_D m 進めない（止まった・同じ所を回り続けた）
     CAP_T: 2.5,                   // 当たってからこの時間のうちに転覆したら、その当たりのせいとみる（仮） [s]
     CUT_T: 4,                     // 近道をしたあと、この時間のうちに来た所へ戻れば失格にしない [s]
-    OV_T: 2, OV_S: 2.9,  // 転覆のあと、避けようのない時間 [s]（気づく約0.5秒＋緩めて毎秒8mの速さの差がなくなる約1.5秒）・並んでいるとみなす前後の差 [m]（艇の長さ）
-    OV_L: 1.5, OV_W: 40, // 転覆艇の近くの追い越し：これだけ前へ出たら抜いた [m]・区間の何m手前から知らせるか
+    OV_S: 2.9, OV_B: 170, ON: 60,  // 並んでいるとみなす前後の差（艇の長さ）・通る帯を見せ始める距離・効き始めの距離 [m]
+    OV_L: 2.9, OV_W: 40, // 転覆艇の近くの追い越し：これだけ前へ出たら抜いた [m]・区間の何m手前から知らせるか
     GAP: 0.8                      // 同じ相手との接触は、これだけ離れたら別の1回と数える [s]
   };
   var X1 = _C.M1.x, X2 = _C.M2.x, LX = _C.LINE_X, LEN = _C.LEN, wrap = _C.lapWrap;
@@ -28,7 +28,7 @@ var RACE = (function () {
     var r = { w: w, laps: (o && o.laps) || K.LAPS, wait: (o && o.wait) || K.WAIT, es: [], t0: null, over: false, done: [], order: [], hits: [], marks: [], fouls: [], walls: 0, ov: {} };
     r.es = [w.me].concat(w.rivals).map(function (b) {
       var s = wrap(sAt(b.S.x, b.S.z));
-      return { b: b, s: s, p: s, q: s + bow(b.S), at: [], fin: null, dnf: false, dq: '', mp: s, mt: w.t, st: false, stN: 0, stT: 0, z: b.S.z, cut: null, lo: 0 };
+      return { b: b, s: s, p: s, q: s + bow(b.S), at: [], fin: null, dnf: false, dq: '', mp: s, mt: w.t, st: false, stN: 0, stT: 0, z: b.S.z, cut: null, lo: 0, go: {}, on: {} };
     });
     r.order = r.es.slice(); var last = {};
     function once(key) { var ok = !(w.t - last[key] < K.GAP); last[key] = w.t; return ok; }
@@ -56,7 +56,7 @@ var RACE = (function () {
   function capsize(r, e) {
     var w = r.w, S = e.b.S, me = e.b.fr, hit = w.t - S.ctT < K.CAP_T, own = false;
     r.fouls.forEach(function (f) { if (w.t - f.t < K.CAP_T) { if (f.a === me) own = true; else if (f.b === me) hit = true; } });
-    e.dq = e.dq || '転'; e.rs = hit && !own ? '外' : '責'; e.wd = e.b.wd = e.capT = w.t;
+    e.dq = e.dq || '転'; e.rs = hit && !own ? '外' : '責'; e.wd = e.b.wd = e.capT = w.t; mark(r, e);
     r.fouls.forEach(function (f) { obstruct(r, f); });
   }
   // 妨害失格：不良航法（foul.js）で当てた相手が、CAP_T 秒以内に転覆した
@@ -65,31 +65,48 @@ var RACE = (function () {
     if (!a || !b || b.capT == null || b.capT < f.t || b.capT - f.t > K.CAP_T || a.dq) return;
     a.dq = '妨'; a.rs = '責'; b.rs = '外'; f.cap = true;
   }
-  // 転覆艇の近くの追い越し（決定：不良航法）。前にいる艇を、転覆艇の手前 WRK.K.Z0〜先 Z1 m の間で OV_L m 以上抜いたら1回。
-  //  179回目（ユーザーの指摘 2026-12-29）：転覆した瞬間から取るのをやめた。転覆のあと、避けようのない間（e.ovx）の追い越しは、どの艇も数えない：
-  //   ・転覆から OV_T 秒（気づいて緩め、前の艇と速さがそろうまで）・その時にいたターンを回り終えるまで・転覆の時にもう近くにいた艇は、そこを出るまで
+  // 事故のときの決まり（182回目、ユーザー決定 2026-12-29）：転覆艇の近く（手前 WRK.K.Z0〜先 Z1 m）での追い越しと、通る帯（band.js）からのはみ出しは不良航法。どの艇も同じ
+  //  効き始めは「次のターンから」：転覆したターンを出た所（直線で転覆したら、次のターンの入口）を過ぎた艇から。それまでは、避けて通るだけで何も取らない
   //  並んでいる2艇（前後 OV_S m 以内＝1艇身）は、まだ順番が決まっていないので、どちらが前へ出ても数えない。止まりかけの艇（WRK.K.FU 未満）を抜いた分も数えない
-  function zone(r, e, pre) {
-    return !e.b.S.cap && e.wd == null && e.fin == null && r.es.some(function (q) { if (!q.b.S.cap) return false; var d = wrap(e.s - wrap(sAt(q.b.S.x, q.b.S.z))); return d > -_WR.K.Z0 - pre && d < _WR.K.Z1; });
-  }
-  function inTurn(e) { return Math.abs(e.b.S.x) > X1 - 25; }
+  var T1 = X1 - LX - 25, T1o = X1 - LX + Math.PI * K.R0 + 25, T2 = T1o + X1 - X2 - 50, T2o = T2 + 50 + Math.PI * K.R0;   // ターンの入口・出口の進み（マークの25m手前・先）
+  function startS(s) { s = ((s % LEN) + LEN) % LEN; var o2 = T2o - LEN; return s < T1 ? (s < o2 ? o2 : T1) : s < T1o ? T1o : s < T2 ? T2 : s < T2o ? T2o : T1; }
+  function mark(r, q) { q.ws = wrap(sAt(q.b.S.x, q.b.S.z)); var g = startS(q.ws); r.es.forEach(function (e) { e.go[q.b.fr] = e.p + Math.max(0, wrap(g - e.s)); }); }   // 転覆した時に1回：各艇が、どの進みから効くか
+  function live(e, q) { return !!(q.b.S.cap && e.on[q.b.fr]); }
+  function turnOn(e, q) { if (!e.on[q.b.fr] && e.go[q.b.fr] != null && e.p >= e.go[q.b.fr] && dsOf(e, q) < -K.ON) e.on[q.b.fr] = true; }   // go を過ぎて、次に転覆艇が前（ON m より先）に来た時から効く
+  function dsOf(e, q) { return wrap(e.s - wrap(sAt(q.b.S.x, q.b.S.z))); }
+  function racing(e) { return !e.b.S.cap && e.wd == null && e.fin == null; }
+  function zone(r, e, pre) { return racing(e) && r.es.some(function (q) { if (!live(e, q)) return false; var d = dsOf(e, q); return d > -_WR.K.Z0 - pre && d < _WR.K.Z1; }); }
+  function flag(r, f, i) { var w = r.w; w.ev.foul = f; w.ev.foulT = 2.5; if (w.onFoul) w.onFoul(f, i); }
   function overtake(r) {
     var w = r.w, W = r.es.filter(function (e) { return e.b.S.cap; }); if (!W.length) return;
-    var Z = r.es.map(function (e) { return zone(r, e, 0); }), now = W.some(function (e) { return w.t - e.capT < 0.02; });
-    r.es.forEach(function (e, i) { if (now) { e.ovx = true; e.ovT = w.t; } else if (e.ovx && w.t - e.ovT > K.OV_T && !Z[i] && !inTurn(e)) e.ovx = false; });
+    var Z = r.es.map(function (e) { return zone(r, e, 0); });
+    r.es.forEach(function (e, i) { W.forEach(function (q) { turnOn(e, q); }); e.b.A.wkz = racing(e) && W.some(function (q) { return live(e, q); }); band(r, e, i, W); });
     for (var i = 0; i < Z.length; i++) for (var j = i + 1; j < Z.length; j++) {
       var k = i + '-' + j, d = Z[i] && Z[j] ? wrap(r.es[i].s - r.es[j].s) : null; if (d == null) { delete r.ov[k]; continue; }
-      if (Math.abs(d) < K.OV_S && (r.ov[k] == null || r.es[i].ovx || r.es[j].ovx)) { r.ov[k] = 0; continue; }
+      if (Math.abs(d) < K.OV_S && !r.ov[k]) continue;
       var n = d > K.OV_L ? 1 : d < -K.OV_L ? -1 : 0, a = n > 0 ? i : j, b = n > 0 ? j : i; if (!n || r.ov[k] === n) continue;
-      if (r.ov[k] && !r.es[a].ovx && r.es[b].b.S.u > _WR.K.FU) { var f = { t: w.t, a: r.es[a].b.fr, b: r.es[b].b.fr, k: '追い越し', ov: true, dv: 0, push: 0, turn: 0 }; w.ev.foul = f; w.ev.foulT = 2.5; if (w.onFoul) w.onFoul(f, a); }
+      if (r.ov[k] && r.es[b].b.S.u > _WR.K.FU) flag(r, { t: w.t, a: r.es[a].b.fr, b: r.es[b].b.fr, k: '追い越し', ov: true, dv: 0, push: 0, turn: 0 }, a);
       r.ov[k] = n;
     }
   }
-  // 自分に「追い越し禁止」を知らせるか（区間の OV_W m 手前から）
-  function caution(r) { return !r.over && zone(r, r.es[0], K.OV_W); }
+  // 帯からのはみ出し：効いている区間で TOL m を超えて T 秒続いたら1回（そこを出るまで）
+  function band(r, e, i, W) {
+    var w = r.w, B = _BD.K, S = e.b.S, o = 0, c = false, x = null;
+    if (racing(e)) W.forEach(function (q) { if (!live(e, q)) return; var ds = dsOf(e, q); if (!_BD.core(ds)) return; c = true; var v = _BD.out(_BD.of(q.b.S.x, q.b.S.z), ds, _BD.dOf(S.x, S.z)); if (v > o) { o = v; x = q; } });
+    e.bo = o; if (!c) { e.bT = 0; e.bF = false; return; }
+    e.bT = o > B.TOL && !(w.t - S.ctT < B.PUSH) ? (e.bT || 0) + _W.H : 0;
+    if (e.bT > B.T && !e.bF) { e.bF = true; flag(r, { t: w.t, a: e.b.fr, b: x.b.fr, k: '帯の外', ov: true, bd: true, dv: 0, push: 0, turn: 0 }, i); }
+  }
+  // まだ効いていない転覆艇が前の OV_W＋40 m 以内にあるか（いつもどおり回って、避けて通るだけ）
+  function ahead(r) { var e = r.es[0]; return !r.over && racing(e) && r.es.some(function (q) { if (!q.b.S.cap || live(e, q)) return false; var d = dsOf(e, q); return d > -K.OV_W - _WR.K.Z0 && d < 0; }); }
+  // 自分がいま見る帯：前の OV_B m 以内にある、効いている転覆艇。{ q 転覆艇, ds 自分から見た位置, w 帯の決め方 }。なければ null
+  function bandOf(r, e) {
+    var b = null; if (r.over || !racing(e)) return null;
+    r.es.forEach(function (q) { if (!live(e, q)) return; var ds = dsOf(e, q); if (ds > -K.OV_B && ds < _BD.K.C1 + _BD.K.RAMP && (!b || ds < b.ds)) b = { q: q, ds: ds, w: _BD.of(q.b.S.x, q.b.S.z) }; }); return b;
+  }
   // いま何個目のターンか（1〜6。直線は次のターンの番号に −。例 −3＝3個目のターンへ向かう直線）
   function turnNo(e) {
-    var u = ((e.p % LEN) + LEN) % LEN, lap = Math.floor(e.p / LEN), half = LEN / 2, inT = inTurn(e);
+    var u = ((e.p % LEN) + LEN) % LEN, lap = Math.floor(e.p / LEN), half = LEN / 2, inT = Math.abs(e.b.S.x) > X1 - 25;
     var m = inT ? (e.b.S.x > 0 ? 1 : 2) : u < X1 - LX ? 1 : u < X1 - LX + half ? 2 : 3;
     return (inT ? 1 : -1) * Math.max(1, lap * 2 + m);
   }
@@ -140,6 +157,6 @@ var RACE = (function () {
     };
   }
   function dqName(q) { return q === '転' ? '転覆' : q === '妨' ? '妨害' : q; }
-  return { K: K, caution: caution, dqName: dqName, LEN: LEN, sAt: sAt, make: make, tick: tick, place: place, lapOf: lapOf, clock: clock, first: first, stOf: stOf, result: result };
+  return { K: K, ahead: ahead, bandOf: bandOf, dqName: dqName, LEN: LEN, sAt: sAt, make: make, tick: tick, place: place, lapOf: lapOf, clock: clock, first: first, stOf: stOf, result: result };
 })();
 if (typeof module !== 'undefined') module.exports = RACE;

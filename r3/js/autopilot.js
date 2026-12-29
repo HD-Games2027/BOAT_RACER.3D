@@ -411,9 +411,9 @@ var AP = (function () {
   function step(PH, A, S, dt) {
     var o = drive(PH, A, S, dt), tl = Math.abs(S.phi) + Math.max(0, S.p * Math.sign(S.phi)) * K.CP_L;
     if (A.wk) {
-      if (A.mode === 'turn') o = WR_.orbit(PH, A, S, A._os, sgn(A), o, dt); else A.wkI = null;
-      var lv = WR_.follow(S, A._os); if (lv != null) o.r = Math.min(o.r, lv);
-      o = WR_.guard(PH, A, S, A._os, o, dt);
+      if (A.wkz && A.mode === 'turn') o = WR_.orbit(PH, A, S, A._os, sgn(A), o, dt); else A.wkI = null;   // 帯が効くまでは、いつもどおり回り、ぶつかりそうなときだけ避ける（guard）
+      var lv = A.wkz ? WR_.follow(S, A._os) : null; if (lv != null) o.r = Math.min(o.r, lv);
+      o = WR_.guard(PH, A, S, A._os, o, dt, A.wkz);
     }
     // 傾きすぎて転覆しそうなら、気づいてから CP_T 秒後にハンドルとレバーを戻す
     A.cpT = !A.pre && tl > K.CP_A * D ? (A.cpT || 0) + dt : 0;
@@ -492,7 +492,7 @@ var AP = (function () {
       // 56回目：1周1Mの差しの入り方（sashi1m.js が先読みで選ぶ）。A.xp＝選んだ入り方。線・切り始め・回り始めのレバーだけを決め、回り方は今までの型のまま
       var XP = A.xp && A.k === (A.xp.k || 0) && !A.pre && !A.rcv && s > A.xp.s0 ? A.xp : null; if (XP) { tgt = Math.max(XP.dT != null ? XP.dT : A.xpD != null ? A.xpD : (A.xpD = d), xlo(A, S, d, XP.ov)); look = XP.lk;
         if (slm && XP.k) { if (A.xpO !== XP) { A.xpO = XP; A.xpA = { s: s, d: d }; } look = 40; tgt = Math.max(lo > hi ? d : lo, A.xpA.d + (XP.dT - A.xpA.d) * Math.min(1, (s + look - A.xpA.s) / Math.max(20, K.SL_S1 - A.xpA.s))); } }
-      if (A.wk) { var wt = WR_.lane(S, A._os, dir, d, tgt); if (wt !== tgt) { tgt = wt; look = Math.min(look, 35); } }   // 転覆した艇の外を通る（wreck.js）
+      if (A.wk) { var wt = WR_.lane(S, A._os, dir, d, tgt, A.wkz); if (wt !== tgt) { tgt = wt; look = Math.min(look, 35); } }   // 転覆した艇の外を通る（wreck.js）
       A.tgt = tgt;
       var tx = S.x + dir * look, tz = dir * tgt;
       var wr = !A.pre && !A.rcv && d < -0.3 && s > -125 && Math.abs(S.x) < 145;

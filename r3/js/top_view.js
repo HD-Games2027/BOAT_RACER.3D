@@ -50,6 +50,13 @@ var TOPV = (function () {
       ln.a += Math.max(-dt, Math.min(dt / 0.8, (on ? 1 : 0) - ln.a)); ln.g += Math.max(-dt, Math.min(dt / 0.8, (go ? 1 : 0) - ln.g));
       TOPW.checker(c, v.V, v.T, ln.a); TOPW.goalText(c, v.V, v.T, ln.g); TOPW.line(c, v.V);
     }
+    // 事故のときに通る帯（band_draw.js の点）：赤い帯と、進む向きの白い山形
+    function wband(w) {
+      var P = typeof BANDV !== 'undefined' && w === world ? BANDV.poly() : null, i, p, q; if (!P) return;
+      c.beginPath(); P.forEach(function (p, i) { i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]); }); for (i = P.length - 1; i >= 0; i--) c.lineTo(P[i][2], P[i][3]); c.closePath();
+      c.fillStyle = 'rgba(232,24,24,.36)'; c.fill(); c.strokeStyle = 'rgba(255,80,64,.9)'; c.lineWidth = Math.max(0.5, 2 / v.sc); c.stroke(); c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = Math.max(0.8, 2.5 / v.sc);
+      for (i = 6; i < P.length - 6; i += 9) { p = P[i]; q = P[i + 2]; c.beginPath(); c.moveTo(p[0] * 0.75 + p[2] * 0.25, p[1] * 0.75 + p[3] * 0.25); c.lineTo((q[0] + q[2]) / 2, (q[1] + q[3]) / 2); c.lineTo(p[0] * 0.25 + p[2] * 0.75, p[1] * 0.25 + p[3] * 0.75); c.stroke(); }
+    }
     // 自分で動かす艇だけ：ピットから待機位置への通り道、起こしたあとの黄色いバー（起こしの目安が基準。start.js の barX）
     function guides(w, f) {
       if (f !== w.me || f.auto) return; var m = 1 / v.sc;
@@ -115,6 +122,10 @@ var TOPV = (function () {
       c.fillStyle = '#f6f8f8'; c.fill(); c.strokeStyle = '#ff6a1f'; c.lineWidth = Math.max(0.24, 1.5 * px); c.stroke();
       c.fillStyle = 'rgba(20,40,50,.35)'; c.fillRect(-1.6, -0.55, 2.2, 1.1); c.fillStyle = '#ff6a1f'; [[0.2, 0], [-1.1, 0.25]].forEach(function (p) { c.beginPath(); c.arc(p[0], p[1], 0.27, 0, 7); c.fill(); });
       if (RSC.got(q.b)) { c.fillStyle = BOAT[q.b.fr].bg; c.beginPath(); c.arc(-0.5, -0.25, 0.28, 0, 7); c.fill(); }
+      // パトランプ：赤い光の筋が回る（一人称と同じ角度）
+      var g = c.createRadialGradient(-0.1, 0, 0, -0.1, 0, 8), t = typeof RSCV !== 'undefined' ? -RSCV.ang(performance.now() / 1000) : 0; g.addColorStop(0, 'rgba(255,60,40,.95)'); g.addColorStop(0.25, 'rgba(255,40,30,.55)'); g.addColorStop(1, 'rgba(255,20,10,0)'); c.fillStyle = g;
+      [0, Math.PI].forEach(function (o) { c.beginPath(); c.moveTo(-0.1, 0); c.arc(-0.1, 0, 8, t + o - 0.38, t + o + 0.38); c.closePath(); c.fill(); });
+      c.fillStyle = '#ff2a18'; c.strokeStyle = '#fff'; c.lineWidth = Math.max(0.1, px); c.beginPath(); c.arc(-0.1, 0, 0.42, 0, 7); c.fill(); c.stroke();
       c.restore();
     }
     // ---------- 名札 ----------
@@ -154,7 +165,7 @@ var TOPV = (function () {
     v.draw = function (w, r, o) {
       o = o || {}; var dt = o.dt == null ? 1 / 60 : o.dt, f = o.focus || w.me, e = w.opt.env, bs = [w.me].concat(w.rivals), d; if (o.auto !== false) watch(dt); v.T += dt; camera(f.S, { dt: dt, band: o.band, up: o.up }); d = dp * v.sc;
       var m = v.V, A = d * m.ca, B = d * m.sa; c.setTransform(A, B, -B, A, dp * m.cx - A * m.px + B * m.py, dp * m.cy - B * m.px - A * m.py);
-      TOPW.water(c, v.V, v.T, e, v.q, w.opt.flow); if (typeof FLOWV !== 'undefined') FLOWV.top(c, v.V, v.T, w.opt.flow); lines(w, r, f, dt); TOPK.draw(c, v.V, w, v.q); TOPW.buoys(c, v.V, v.T); TOPW.shore(c, v.V); TOPW.clock(c, v.V, STG.clock(w)); TOPW.socks(c, v.V, v.T, e); guides(w, f); if (o.under) o.under(c, v.V);
+      TOPW.water(c, v.V, v.T, e, v.q, w.opt.flow); if (typeof FLOWV !== 'undefined') FLOWV.top(c, v.V, v.T, w.opt.flow); wband(w); lines(w, r, f, dt); TOPK.draw(c, v.V, w, v.q); TOPW.buoys(c, v.V, v.T); TOPW.shore(c, v.V); TOPW.clock(c, v.V, STG.clock(w)); TOPW.socks(c, v.V, v.T, e); guides(w, f); if (o.under) o.under(c, v.V);
       RSC.tick(w).forEach(rescue);
       bs.forEach(function (b) { if (b !== f) boat(b, false); }); boat(f, true, o.sig);
       c.setTransform(dp, 0, 0, dp, 0, 0);

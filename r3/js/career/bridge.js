@@ -50,7 +50,7 @@ var CRB = (function () {
       o.co[id] = x.co; if (x.dq) { o.flags[id] = x.dq; if (x.rs) o.rs[id] = x.rs; } else if (x.time == null) o.flags[id] = '不'; else { o.order.push(id); o.time[id] = r2(x.time); }
       if (s != null) o.stam[id] = Math.round(s * 10) / 10; if (x.sT != null) o.st[id] = r2(x.sT);
     });
-    r.fouls.forEach(function (f) { var id = ids[f.a - 1]; o.foul[id] = (o.foul[id] || 0) + 1; if (f.ov) (o.ov = o.ov || {})[id] = 1; }); return o;
+    r.fouls.forEach(function (f) { var id = ids[f.a - 1]; o.foul[id] = (o.foul[id] || 0) + 1; if (f.ov) (o.ov = o.ov || {})[id] = (o.ov[id] || 0) | (f.bd ? 2 : 1); }); return o;
   }
   return { put: put, watch: watch, res: res };
 })();

@@ -55,7 +55,8 @@ var COACHV = (function () {
   // 世界を1コマ進めるたび
   function step(h) { var m = who(), k = m ? m.tac + '/' + m.pr : ''; if (k !== key || !!m !== !!c) { key = k; c = m ? CCH.make(world, m) : null; } if (!c) return; CCH.K.LEAD = st.lead; CCH.tick(c, h); }
   function draw(dt) {
-    var on = !!(c && c.on && c.path); if (!on) { hide(); return; } var sh = show(), line = sh !== 'mark', mk = sh !== 'line', top = TOPUI.on(), soon, q, w;
+    var on = !!(c && c.on && c.path) && !BANDV.now();   // 事故の帯が出ている間は、お手本をしまう
+    if (!on) { hide(); return; } var sh = show(), line = sh !== 'mark', mk = sh !== 'line', top = TOPUI.on(), soon, q, w;
     if (line) { ribbon(nodes(c, dt)); rib.visible = !top; q = c.cut; bar.visible = !top && !!q; if (q) { var s = Math.atan2(q.v, Math.max(1, q.u)); if (!last || Math.hypot(last.x - q.x, last.z - q.z) > 15) last = { x: q.x, z: q.z }; var k = 1 - Math.exp(-dt * 9); last.x += (q.x - last.x) * k; last.z += (q.z - last.z) * k; bar.position.set(last.x, 0, last.z); bar.rotation.y = q.psi + s; } else last = null; } else { rib.visible = bar.visible = false; }
     if (!mk) { pt.hidden = nx.hidden = true; } else {
       pt.hidden = false; put(pt, c.mark.th, c.mark.r); q = c.cut; soon = q ? q.t - world.t : 99; var ns = soon < K.SOON && soon > CCH.K.LEAD - 0.1; if (nx.hidden === ns) nx.hidden = !ns;

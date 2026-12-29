@@ -41,7 +41,7 @@ const R3D = (() => {
   function fill(R, o) {
     for (const b of R.boats) {
       const w = b.waku, i = o.order.indexOf(w), f = o.flags[w] || null;
-      b.status = i >= 0 ? 'fin' : 'out'; b.place = i >= 0 ? i + 1 : null; b.flag = f; b.st = o.st[w] ?? null; b.crossed = b.st != null; b.stam = o.stam[w] ?? 0; b.time3 = o.time[w] ?? null; b.foul3 = o.foul[w] || 0; b.ov3 = !!(o.ov && o.ov[w]); b.rs3 = (o.rs && o.rs[w]) || ''; b.course = (o.co && o.co[w]) || w;
+      b.status = i >= 0 ? 'fin' : 'out'; b.place = i >= 0 ? i + 1 : null; b.flag = f; b.st = o.st[w] ?? null; b.crossed = b.st != null; b.stam = o.stam[w] ?? 0; b.time3 = o.time[w] ?? null; b.foul3 = o.foul[w] || 0; b.ov3 = (o.ov && o.ov[w]) || 0; b.rs3 = (o.rs && o.rs[w]) || ''; b.course = (o.co && o.co[w]) || w;
     }
     R.kimarite = o.kim; R.result = R.boats.slice().sort((a, b) => (a.place || 9) - (b.place || 9) || a.waku - b.waku); R.trifecta = o.order.length >= 3 ? o.order.slice(0, 3).join('-') : null; R.done = true; R.r3 = true; R.sty = o.sty || null;
   }
@@ -50,7 +50,7 @@ const R3D = (() => {
     if (R !== R0 || R.done) return;
     fill(R, o); $('#resultUI').hidden = true; show('#scr-race'); showResult();
     const cut = SC && /^(予選|ドリーム戦|トライアル)/.test(SC.kind);
-    const w = R.result[0], P = R.player, bad = R.boats.filter(b => b.foul3).map(b => `${b.waku}号艇${b.ov3 ? '（転覆艇の近くで追い越し）' : ''}`);
+    const w = R.result[0], P = R.player, bad = R.boats.filter(b => b.foul3).map(b => `${b.waku}号艇${b.ov3 ? `（${[b.ov3 & 1 && '転覆艇の近くで追い越し', b.ov3 & 2 && '赤い帯の外'].filter(Boolean).join('・')}）` : ''}`);
     $('#resultUI .cta').insertAdjacentHTML('beforebegin', `<p class="note" style="margin:10px 0 0">${w.time3 ? `1着 ${clkT(w.time3)}` : ''}${P.time3 && P !== w ? `　あなた ${clkT(P.time3)}` : ''}${bad.length ? `　不良航法：${bad.join('・')}${!SC || SC.grad || SC.mod !== CR ? cut ? `（得点から${KY.FOUL_PT}点引く）` : '' : `（${cut ? `得点から${KY.FOUL_PT}点引く・` : ''}事故点${CR.E.ACC.FOUL}点）`}` : ''}</p>`);
     replay(m.rp, m.fx, m.rpe); if (trk) track(trk);
   }

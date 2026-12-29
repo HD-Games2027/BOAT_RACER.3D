@@ -2,7 +2,7 @@
 // 転覆した艇のところへ来て、選手を引き上げ、そばに止まる。絵だけの艇：レースの艇からは見えず、当たらず、レースの状態（w・b・S）には何も書かない。
 // 待っている場所・速さ・引き上げる時間は仮（公式の資料では確かめていない）。画面に依存しない（node でも動く）
 var RSC = (function () {
-  var rq = typeof module !== 'undefined' && typeof require !== 'undefined' ? require : null, _C = rq ? rq('./course.js') : CRS, _U = rq ? rq('./util.js') : UTL;
+  var rq = typeof module !== 'undefined' && typeof require !== 'undefined' ? require : null, _C = rq ? rq('./course.js') : CRS, _U = rq ? rq('./util.js') : UTL, _B = rq ? rq('./band.js') : typeof BAND !== 'undefined' ? BAND : null;
   var K = {
     WX: 251, WZ: 44, GO: 2,       // 待つ場所：マークの外側の端（中央線から WZ m）・転覆から動き出すまで [s]
     V: 9, A: 2.5, TR: 1.6,        // 速さの上限 [m/s]・加減速 [m/s²]・向きを変える速さ [rad/s]
@@ -22,7 +22,8 @@ var RSC = (function () {
   // 止まる所と、その手前の点（転覆艇は少し流されるので、毎回求める）
   function goal(q) {
     var S = q.b.S, f = _C.along(S.x, S.z), nx = -f.nx, nz = -f.nz, room = f.r || Math.abs(S.z), ax = q.x - S.x, az = q.z - S.z, s = ax * f.tx + az * f.tz >= 0 ? 1 : -1;
-    if (room < K.IN + K.MK) { nx = f.tx; nz = f.tz; s = 1; }   // 内側にすき間がなければ、先の側に止まる
+    if (_B && _B.of(S.x, S.z).side < 0) { nx = f.nx; nz = f.nz; }   // 通る帯が内側のときは、外側に止まる（帯をふさがない）
+    else if (room < K.IN + K.MK) { nx = f.tx; nz = f.tz; s = 1; }   // 内側にすき間がなければ、先の側に止まる
     q.gx = S.x + nx * K.IN; q.gz = S.z + nz * K.IN; q.px = q.gx + f.tx * s * K.AL; q.pz = q.gz + f.tz * s * K.AL;
   }
   function move(q, all, h) {
