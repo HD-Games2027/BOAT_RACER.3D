@@ -6998,11 +6998,11 @@ var SCNS = (function () {
       } },
 
     // 2 落陽：西に開けた海。防波堤の赤い灯台と沖の島、貨物船。夕日は向こう正面の海へ沈む。スタンドは白い帆のテント屋根とヤシ並木
-    { beams: [[80, 14.2, -112, 1], [330, 22.4, -28, 1]],   // 灯台の回る光（search_light.js）
+    { beams: [[80, 14.2, -112, 1], [330, 22.4, -28, 1], [-180, 20, -640, 2], [-120, 28, -640, 2], [590, 26, -205, 2], [590, 26, -160, 2]],   // 灯台の回る光と、沖の2隻の船のサーチライト（search_light.js）
       sea: [0x0f4a72, 0x2c86a0], roof: V3(200, 18.5, 74), seat: { n: 6, w: 193 },
       far: function (M) {
         M.range({ a0: -152, a1: -112, r0: 700, r1: 800, rg: 0.35, lo: 0x4f7a55, hi: 0x5d8a5f, sd: 5, hz: 0.52, ev: 0.6, pk: [[-138, 46, 7], [-125, 28, 8]] }); M.range({ a0: -66, a1: -44, r0: 720, r1: 800, rg: 0.35, lo: 0x4f7a55, hi: 0x5d8a5f, sd: 8, hz: 0.62, ev: 0.6, pk: [[-55, 34, 6]] }); M.range({ a0: 2, a1: 62, r0: 700, r1: 820, rg: 0.5, lo: 0x5d8259, hi: 0x55775a, sd: 12, hz: 0.50, ev: 0.6, pk: [[34, 66, 16]] });
-        M.hz = 0.36; M.box(-150, -1, -640, 92, 9, 14, 0x9a2f2a); M.box(-150, 8, -640, 88, 1, 13, 0x6c7376); for (var i = 0; i < 7; i++) M.box(-176 + i * 11, 9, -640, 10, 5 + 4 * hs(i, 3), 12, [0x3b6ea5, 0xc9772f, 0x5d8f5b, 0xb8bdc0][i % 4]); M.box(-112, 9, -640, 11, 17, 12, 0xf1f1ec, 2); M.cyl(-111, 26, -640, 2.6, 2.2, 6, 8, 0xd06a2a);   // 貨物船
+        M.hz = 0.36; M.box(-150, -1, -640, 92, 9, 14, 0x9a2f2a); M.box(-150, 8, -640, 88, 1, 13, 0x6c7376); for (var i = 0; i < 7; i++) M.box(-176 + i * 11, 9, -640, 10, 5 + 4 * hs(i, 3), 12, [0x3b6ea5, 0xc9772f, 0x5d8f5b, 0xb8bdc0][i % 4]); M.box(-112, 9, -640, 11, 17, 12, 0xf1f1ec, 2); M.cyl(-111, 26, -640, 2.6, 2.2, 6, 8, 0xd06a2a); var n0 = M.cnt(); M.bar([-196, 10, -632], [-150, 27, -632], 0.9, 0xb8bdc0); M.bar([-150, 27, -632], [-111, 32, -632], 0.9, 0xb8bdc0); M.bar([-111, 32, -632], [-104, 10, -632], 0.9, 0xb8bdc0); M.tag(n0, 18, function () { return [0, 1]; });   // 貨物船（夜は船首から船尾へ渡した飾りの明かり）
         M.hz = 0.3; M.box(590, -1, -190, 14, 11, 96, 0x2f4f77); M.box(590, 10, -190, 13, 1, 92, 0x7a4038); M.box(590, 11, -160, 12, 15, 10, 0xf1f1ec, 2); for (i = 0; i < 4; i++) M.bar([590, 11, -232 + i * 17], [590, 25, -232 + i * 17], 1.4, 0xe0c04a);   // もう1隻、1Mの先
       },
       near: function (M) {
@@ -7018,7 +7018,9 @@ var SCNS = (function () {
       stand: function (M) {
         tiers(M, 6, 195, 0x4aa3b8, 0xe4eef0, 0xffffff); M.box(0, 0, 112, 392, 14, 8, 0xf0ede4, 2, 0, 0xd9d6cc);
         for (var i = 0; i < 8; i++) { var x = -171.5 + i * 49, w = SCNV.rgb(0xf7f8f6), g = SCNV.rgb(0xe3e8ea), T = [x, 32, 97]; M.bar([x, 13, 97], [x, 34, 97], 0.7, 0xdfe5e8);
-          var P = [[x - 24.5, 21, 74], [x, 17.5, 72], [x + 24.5, 21, 74], [x + 24.5, 19, 118], [x, 16.5, 120], [x - 24.5, 19, 118]]; for (var j = 0; j < 6; j++) { var a = P[j], b = P[(j + 1) % 6], m = [(a[0] + b[0]) / 2 * 0.5 + T[0] * 0.5, (a[1] + b[1]) / 4 + T[1] / 2 - 3.2, (a[2] + b[2]) / 4 + T[2] / 2], a2 = a.map(function (q, k) { return (q + T[k]) / 2 - (k === 1 ? 3 : 0); }), b2 = b.map(function (q, k) { return (q + T[k]) / 2 - (k === 1 ? 3 : 0); }); M.quad(a, b, b2, a2, j % 2 ? w : g, 7); M.quad(a2, b2, T, T, j % 2 ? w : g, 7); }
+          var P = [[x - 24.5, 21, 74], [x, 17.5, 72], [x + 24.5, 21, 74], [x + 24.5, 19, 118], [x, 16.5, 120], [x - 24.5, 19, 118]]; for (var j = 0; j < 6; j++) { var a = P[j], b = P[(j + 1) % 6], m = [(a[0] + b[0]) / 2 * 0.5 + T[0] * 0.5, (a[1] + b[1]) / 4 + T[1] / 2 - 3.2, (a[2] + b[2]) / 4 + T[2] / 2], a2 = a.map(function (q, k) { return (q + T[k]) / 2 - (k === 1 ? 3 : 0); }), b2 = b.map(function (q, k) { return (q + T[k]) / 2 - (k === 1 ? 3 : 0); }); M.quad(a, b, b2, a2, j % 2 ? w : g, 7); M.quad(a2, b2, T, T, j % 2 ? w : g, 7);
+            var n0 = M.cnt(), U = function (p) { return [p[0], p[1] + 0.35, p[2] - 0.25]; }, WH = 0xf4f6f4; if (j < 2) M.bar(U(a), U(b), 0.6, WH); if (j < 3) { M.bar(U(a), U(a2), 0.45, WH); M.bar(U(a2), U(T), 0.45, WH); } M.tag(n0, 13, function (x, y) { return [x / 130 + y * 0.03, x * 0.9 + y * 2]; }); }   // 帆のふちと稜線。夜は七色の光が流れる
+         
           M.bar([x - 24.5, 0.5, 74], [x - 24.5, 21, 74], 0.45, 0xdfe5e8); M.bar([x - 24.5, 13, 118], [x - 24.5, 19, 118], 0.45, 0xdfe5e8); } M.bar([196, 0.5, 74], [196, 21, 74], 0.45, 0xdfe5e8);
       } },
 
@@ -7143,13 +7145,14 @@ var SCNS = (function () {
 // 一人称3D — 夜のサーチライト（SLIT）：岸から空へ伸びて、ゆっくり首を振る光の筋。場の景色（scenery_set.js の beams）に置き場所があるときだけ、夜だけ描く
 // ※ 描くだけで、走りには影響しない。1本＝カメラの方を向く細長い板。全部で1回の描画。動きはシェーダーの中
 // 置き場所の4つ目が1なら灯台：水平より少し上を、12秒で1回り。カメラの方を向くときは弱める（目つぶしにしない）
+// 2なら沖の船：遠くの景色と一緒に動く（scenery.js の far と同じ 0.85）。遠いので太く
 // 水面やブイを照らさず、操縦席へも向けない：サーチライトの向きは空だけで、いつもコースと反対側（奥）へ倒す
 var SLIT = (function () {
   var L = 230, N = 6, mesh = null, U = { uT: waterMat.uniforms.uT, uN: { value: SKYV.N } };   // L＝筋の長さ [m]
   var mat = new THREE.ShaderMaterial({
     uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-    // k：x 左右 −1・1、y 根元からの割合 0〜1、z 首振りのずれ、w 1＝灯台
-    vertexShader: 'uniform float uT; attribute vec4 k; varying vec2 q; varying float w; void main(){q=k.xy;float a=k.z;vec3 d=normalize(vec3(0.62*sin(uT*0.23+a),1.0,-0.30+0.26*sin(uT*0.17+a*1.7)));w=1.0;if(k.w>0.5){float r=mod(uT,12.0)*0.5235988+a;d=normalize(vec3(cos(r),0.07,sin(r)));w=1.0-0.88*smoothstep(-0.2,0.55,dot(d,normalize(cameraPosition-position)));}vec3 p=position+d*k.y*' + L.toFixed(1) + ';vec3 s=normalize(cross(d,cameraPosition-p));p+=s*k.x*(1.4+k.y*13.0);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.0);}',
+    // k：x 左右 −1・1、y 根元からの割合 0〜1、z 首振りのずれ、w 1＝灯台・2＝沖の船
+    vertexShader: 'uniform float uT; attribute vec4 k; varying vec2 q; varying float w; void main(){q=k.xy;float a=k.z;vec3 d=normalize(vec3(0.62*sin(uT*0.23+a),1.0,-0.30+0.26*sin(uT*0.17+a*1.7)));w=1.0;vec3 o=position;float z=1.0;if(k.w>1.5){o.xz+=0.85*cameraPosition.xz;z=2.0;d=normalize(vec3(0.85*sin(uT*0.26+a),1.0,-0.2));}else if(k.w>0.5){float r=mod(uT,12.0)*0.5235988+a;d=normalize(vec3(cos(r),0.07,sin(r)));w=1.0-0.88*smoothstep(-0.2,0.55,dot(d,normalize(cameraPosition-position)));}vec3 p=o+d*k.y*' + L.toFixed(1) + ';vec3 s=normalize(cross(d,cameraPosition-p));p+=s*k.x*(1.4+k.y*13.0)*z;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.0);}',
     fragmentShader: 'uniform vec4 uN; varying vec2 q; varying float w; void main(){float e=1.0-abs(q.x);float f=1.0-q.y;gl_FragColor=vec4(vec3(0.80,0.90,1.0)*e*e*(0.16+0.40*f*f)*f*w*uN.x,1.0);}'
   });
   function set(B) {
@@ -8963,7 +8966,7 @@ var R3L = (function () {
     try { if (m.r3 === 'race' || m.r3 === 'drill') opts(m.set); if (m.r3 === 'race') load(m); if (m.r3 === 'replay') replay(m); } catch (x) { send({ r3: 'bad', key: m.key, e: String(x.message || x) }); throw x; }
     requestAnimationFrame(function () { requestAnimationFrame(function () { send({ r3: 'shown', key: m.key }); }); });   // 中身を描き終えた。親はここで準備の幕を外す
   });
-  addEventListener('load', function () { send({ r3: 'ready', v: '12/30 08:27', q: '841faeac' }); });   // drill.js まで読み終えてから知らせる
+  addEventListener('load', function () { send({ r3: 'ready', v: '12/30 08:29', q: '56e63119' }); });   // drill.js まで読み終えてから知らせる
   return { put: put, send: send, stay: function () { return stay; }, guide: function () { return guide; } };
 })();
 
@@ -9411,6 +9414,6 @@ addEventListener('DOMContentLoaded', function () {
 // 3D版だけで開いたときのバージョン（139回目）。表記は、統合版の表紙と同じ「Ver. 月/日 時:分」。更新のたびに日時を書き換える（報告にも同じものを書く）
 // 統合版（R3L がある）では、表紙のほうに出るので何もしない
 (function () {
-  var VER = '12/30 08:26'; addEventListener('load', function () { if (typeof R3L !== 'undefined') return; ['stGo', 'panel'].forEach(function (id) { var e = document.createElement('div'); e.className = 'ver'; e.textContent = 'Ver. ' + VER; document.getElementById(id).appendChild(e); }); });
+  var VER = '12/30 08:28'; addEventListener('load', function () { if (typeof R3L !== 'undefined') return; ['stGo', 'panel'].forEach(function (id) { var e = document.createElement('div'); e.className = 'ver'; e.textContent = 'Ver. ' + VER; document.getElementById(id).appendChild(e); }); });
 })();
 
