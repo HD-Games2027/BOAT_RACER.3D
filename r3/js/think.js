@@ -47,6 +47,7 @@ var THK = (function () {
   function wants(w, b) {
     var A = b.A, S = b.S; if (A.en && A.en.k === A.k && A.mode !== 'turn') return false;   // 59回目：技ターンの入り方は entry.js が決める
     if (A.xp && A.k === 0 && A.mode !== 'turn') return false;   // 56回目：1周1Mの差しの入り方を選んだ艇は、それをやり切る（sashi1m.js）
+    if (A.mode === 'turn' && A.sw_ && A.sw_.ld) return false;   // 185回目：いちばん内の艇がマークの近くを回る線は、出口までで得をする。ここの先読み（T 秒＝ターンの途中まで）で比べると「外を大きく」が良く見え、途中でやめて遅れていた
     if (!(b.auto || b.tp) || b.cr != null || b.wd != null || b.pt && !b.pt.set || A.pre || A.rd || A.rcv || A.wd || A.fin || b.thJ) return false;
     if (b.sg && !b.sg.over && w.sg) return false;
     if (b.thT != null && w.t - b.thT < K.RE && w.t >= b.thT) return false;

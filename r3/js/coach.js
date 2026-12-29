@@ -74,7 +74,7 @@ var CCH = (function () {
   function tick(c, h) {
     var w = c.w; if (!can(w)) { if (c.on || c.g) off(c); return; }
     if (!c.g || c.t0 !== w.t0 || c.S !== w.me.S || c.g.rivals.length !== w.rivals.length) begin(c);
-    var g = c.g.me, A = g.A, S = g.S, u; c.g.t = w.t; g.inT = w.me.inT; g.inD = w.me.inD; A.fin = w.me.A.fin; A.er = A.em = _SK.mean(g);
+    var g = c.g.me, A = g.A, S = g.S, u; c.g.t = w.t; g.inT = w.me.inT; g.inD = w.me.inD; A.cch = 1; A.fin = w.me.A.fin; A.er = A.em = _SK.mean(g);
     // 考え：CPU と同じ順番（world.js の step）。使う計算の量だけ小さくする
     var use = _TL.K.BUD - K.THB; u = use + _S1.tick(c.g, use); _TH.tick(c.g, u + _TL.tick(c.g, u));
     _AP.sense(A, S, w._all, h, w.opt.wake ? w.waveOf(w.me) : null); var md = A.mode; _AP.step(_PH, A, S, h); base(A, S, md);
