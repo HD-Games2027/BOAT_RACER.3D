@@ -7024,6 +7024,9 @@ var SCNS = (function () {
             var n0 = M.cnt(), U = function (p) { return [p[0], p[1] + 0.35, p[2] - 0.25]; }, WH = 0xf4f6f4; if (j < 2) M.bar(U(a), U(b), 0.6, WH); if (j < 3) { M.bar(U(a), U(a2), 0.45, WH); M.bar(U(a2), U(T), 0.45, WH); } M.tag(n0, 13.25, function (x, y) { return [x / 130 + y * 0.03, x * 0.9 + y * 2]; }); }   // 帆のふちと稜線。夜だけ七色の光が流れる（13.25＝昼は描かない。帆の上に暗い線が出るため）
          
           M.bar([x - 24.5, 0.5, 74], [x - 24.5, 21, 74], 0.45, 0xdfe5e8); M.bar([x - 24.5, 13, 118], [x - 24.5, 19, 118], 0.45, 0xdfe5e8); } M.bar([196, 0.5, 74], [196, 21, 74], 0.45, 0xdfe5e8);
+        // 夜だけの明かり：客席の段のふちに海の色の波、柱に金色の光がのぼる
+        for (i = 0; i < 6; i++) { n0 = M.cnt(); var y = 2.2 * i + 1.8, z = 74.8 + 5 * i; M.quad([-195, y, z], [195, y, z], [195, y + 0.42, z], [-195, y + 0.42, z], SCNV.rgb([0x1f7dff, 0x1f9dff, 0x22bdf5, 0x2ad6e0, 0x4be6d0, 0x8af0dc][i]), 0); M.tag(n0, 20, function (x) { return [x * 0.075 + i * 0.8, 0]; }); }
+        n0 = M.cnt(); for (i = 0; i < 9; i++) { x = -196 + i * 49; M.bar([x, 0.5, 73.7], [x, 20.6, 73.7], 0.42, 0xffc860); if (i < 8) M.bar([x + 24.5, 13.2, 96.5], [x + 24.5, 33.6, 96.5], 0.5, 0xffc860); } M.tag(n0, 20, function (x, y) { return [y * 0.35 + x * 0.05, 0]; });
       } },
 
     // 3 潮騒：川と海が出合う港（造船所）。赤白のクレーン、タンクと煙突、奥に白い斜張橋。スタンドは工場のようなのこぎり屋根
@@ -7281,7 +7284,8 @@ var SCNV = (function () {
       'float h2(vec2 p){p=fract(p*vec2(0.1031,0.1130));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*43.7);}',
       'float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}',
       'void main(){float t=floor(vK.x+0.05),sn=(vK.x-t)*2.5;vec2 q=vK.zw;vec3 c=vC,n=normalize(vN),em=vec3(0.0);',
-      'if(t>12.5&&t<13.5&&sn>0.3){if(uN.x<0.02)discard;sn=0.0;}if(t>18.5){float p=0.5+0.5*sin(q.x*0.32-uT*2.4);em=vec3(1.0,0.70,0.32)*(0.45+0.65*p*p)*uN.x;c*=1.0-0.7*uN.x;}else if(t>17.5){float p=0.5+0.5*sin(q.x-uT*1.3);if(q.y>0.5)p=q.y>1.5?p*1.6+0.6:0.75;em=c*(0.42+0.55*p)*uN.x;c*=1.0-0.6*uN.x;}else if(t>15.5){if(t>16.5)c*=1.0-0.22*smoothstep(0.75,0.95,abs(fract(q.x/1.4)-0.5)*2.0);em=c*vec3(0.80,0.67,0.47)*(0.95-0.45*smoothstep(0.0,18.0,q.y))*(1.0-0.6*abs(n.y))*sn*uN.x;sn=0.0;}else if(t>13.5){if(t>14.5){float a=0.05+0.5*fwidth(q.x);if(abs(nz(q*3.1)-0.5)>a&&abs(nz(q*5.7+7.0)-0.5)>a)discard;c*=0.75+0.4*nz(q*6.0);}else c*=0.62+0.42*nz(q*3.0)+0.34*nz(q*8.0);em=min(c*c,1.0)*vec3(0.98,0.80,0.84)*(0.36+0.6*clamp(0.5-0.6*n.y,0.0,1.0))*sn*uN.x;sn=0.0;}else if(t>9.5){if(t>12.5){float p=0.5+0.5*sin(q.y*0.12-uT*1.6);em=rb(q.x-uT*0.07)*(0.55+0.65*p)*uN.x;c*=1.0-0.7*uN.x;}else if(t>11.5){float p=0.5+0.5*sin(q.x*0.2094-uT*2.4);p*=p;em=mix(c*0.3,c*c*(0.22+1.25*p)+vec3(0.35)*p*p,uN.x);}else if(t>10.5){float p=0.5+0.5*sin(q.x*4.0+q.y*0.2-uT*2.0);vec3 g=mix(c,rb(q.x*0.159+uT*0.05),0.45);em=mix(c*0.3,g*(0.28+1.05*p*p),uN.x);}}else if(t>4.5&&t<5.5){em=mix(c*0.3,c*c*1.25,uN.x);}',
+      'if(t>19.5){if(uN.x<0.02)discard;float p=0.5+0.5*sin(q.x-uT*1.5);em=c*(0.30+0.85*p*p)*uN.x;c*=0.3;}else '+   // 20＝夜だけ描く、流れる明かり（昼は何も描かない）
+      'if(t>12.5&&t<13.5&&sn>0.3){if(uN.x<0.02)discard;sn=0.0;}if(t>19.5){}else if(t>18.5){float p=0.5+0.5*sin(q.x*0.32-uT*2.4);em=vec3(1.0,0.70,0.32)*(0.45+0.65*p*p)*uN.x;c*=1.0-0.7*uN.x;}else if(t>17.5){float p=0.5+0.5*sin(q.x-uT*1.3);if(q.y>0.5)p=q.y>1.5?p*1.6+0.6:0.75;em=c*(0.42+0.55*p)*uN.x;c*=1.0-0.6*uN.x;}else if(t>15.5){if(t>16.5)c*=1.0-0.22*smoothstep(0.75,0.95,abs(fract(q.x/1.4)-0.5)*2.0);em=c*vec3(0.80,0.67,0.47)*(0.95-0.45*smoothstep(0.0,18.0,q.y))*(1.0-0.6*abs(n.y))*sn*uN.x;sn=0.0;}else if(t>13.5){if(t>14.5){float a=0.05+0.5*fwidth(q.x);if(abs(nz(q*3.1)-0.5)>a&&abs(nz(q*5.7+7.0)-0.5)>a)discard;c*=0.75+0.4*nz(q*6.0);}else c*=0.62+0.42*nz(q*3.0)+0.34*nz(q*8.0);em=min(c*c,1.0)*vec3(0.98,0.80,0.84)*(0.36+0.6*clamp(0.5-0.6*n.y,0.0,1.0))*sn*uN.x;sn=0.0;}else if(t>9.5){if(t>12.5){float p=0.5+0.5*sin(q.y*0.12-uT*1.6);em=rb(q.x-uT*0.07)*(0.55+0.65*p)*uN.x;c*=1.0-0.7*uN.x;}else if(t>11.5){float p=0.5+0.5*sin(q.x*0.2094-uT*2.4);p*=p;em=mix(c*0.3,c*c*(0.22+1.25*p)+vec3(0.35)*p*p,uN.x);}else if(t>10.5){float p=0.5+0.5*sin(q.x*4.0+q.y*0.2-uT*2.0);vec3 g=mix(c,rb(q.x*0.159+uT*0.05),0.45);em=mix(c*0.3,g*(0.28+1.05*p*p),uN.x);}}else if(t>4.5&&t<5.5){em=mix(c*0.3,c*c*1.25,uN.x);}',
       // 葉の落ちた枝：模様の等高線の所だけ残して、細い枝に見せる
       'else if(t>8.5){float a=0.05+0.5*fwidth(q.x);if(abs(nz(q*3.1)-0.5)>a&&abs(nz(q*5.7+7.0)-0.5)>a)discard;c*=0.75+0.4*nz(q*6.0);}else if(t>7.5){c*=0.62+0.42*nz(q*3.0)+0.34*nz(q*8.0);}else if(t>6.5){em=c*vec3(0.62,0.52,0.38)*(0.8+0.2*n.y)*uN.x;}else if(t>5.5&&t<6.5){float a=fwidth(q.x)*1.2,s=abs(fract(q.x/1.4)-0.5)*2.0;c*=mix(1.0-0.22*smoothstep(0.75,0.95,s),0.96,clamp(a,0.0,1.0));}',
       'else if(t>3.5){float f=clamp(fwidth(vP.x)+fwidth(vP.z),0.0,8.0);c*=0.86+0.30*nz(vP.xz*0.06)+0.16*(nz(vP.xz*0.9)-0.5)*(1.0-smoothstep(0.3,1.5,f));}',
@@ -8968,7 +8972,7 @@ var R3L = (function () {
     try { if (m.r3 === 'race' || m.r3 === 'drill') opts(m.set); if (m.r3 === 'race') load(m); if (m.r3 === 'replay') replay(m); } catch (x) { send({ r3: 'bad', key: m.key, e: String(x.message || x) }); throw x; }
     requestAnimationFrame(function () { requestAnimationFrame(function () { send({ r3: 'shown', key: m.key }); }); });   // 中身を描き終えた。親はここで準備の幕を外す
   });
-  addEventListener('load', function () { send({ r3: 'ready', v: '12/30 08:33', q: '6bb9ddc6' }); });   // drill.js まで読み終えてから知らせる
+  addEventListener('load', function () { send({ r3: 'ready', v: '12/30 08:35', q: '11e12c1e' }); });   // drill.js まで読み終えてから知らせる
   return { put: put, send: send, stay: function () { return stay; }, guide: function () { return guide; } };
 })();
 
@@ -9416,6 +9420,6 @@ addEventListener('DOMContentLoaded', function () {
 // 3D版だけで開いたときのバージョン（139回目）。表記は、統合版の表紙と同じ「Ver. 月/日 時:分」。更新のたびに日時を書き換える（報告にも同じものを書く）
 // 統合版（R3L がある）では、表紙のほうに出るので何もしない
 (function () {
-  var VER = '12/30 08:32'; addEventListener('load', function () { if (typeof R3L !== 'undefined') return; ['stGo', 'panel'].forEach(function (id) { var e = document.createElement('div'); e.className = 'ver'; e.textContent = 'Ver. ' + VER; document.getElementById(id).appendChild(e); }); });
+  var VER = '12/30 08:33'; addEventListener('load', function () { if (typeof R3L !== 'undefined') return; ['stGo', 'panel'].forEach(function (id) { var e = document.createElement('div'); e.className = 'ver'; e.textContent = 'Ver. ' + VER; document.getElementById(id).appendChild(e); }); });
 })();
 
