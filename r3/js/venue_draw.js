@@ -1,6 +1,6 @@
 // 一人称3D — 場の形（course.js の V）に合わせて、スタンド・大時計・標識ポール・スタートラインの絵・外側のブイを動かす
 // 描くだけ。main.js が毎コマ venueDraw() を呼ぶが、形が変わったときしか計算しない。振りのないコースでは全部もとの位置のまま
-var LINE_G = new THREE.Group(); LINE_G.matrixAutoUpdate = false; scene.add(LINE_G);   // スタートラインの市松（goal_line.js）と ST0 のバー（start_draw.js）の親。ラインの傾きに合わせてずらす
+var LINE_G = new THREE.Group(); LINE_G.matrixAutoUpdate = false; scene.add(LINE_G);   // スタートラインの市松（goal_line.js）と 黄色いバー（start_draw.js）の親。ラインの傾きに合わせてずらす
 var venueDraw = (function () {
   var key = '';
   return function () {

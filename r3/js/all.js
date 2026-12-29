@@ -2563,10 +2563,13 @@ var STG = (function () {
   }
   // 越えたあと：自分のハンドルの効き 0〜1（FREE_T 秒でなめらかに戻る）
   function ease(w, b) { var g = b.sg; if (!w.sg || !g || g.ovT == null) return 1; var x = (w.t - g.ovT) / K.FREE_T; return x >= 1 ? 1 : x * x * (3 - 2 * x); }
-  // 起こした後の ST0 のバー：今の速さから全開で残り時間を走ると、ちょうど0秒にラインへ着く位置の x。なければ null
-  function barX(w, b) { var t = clock(w), g = b.sg; return !g || g.oko == null || g.over || t >= 0 ? null : _C.lineX(b.S.z) - dist(b.S.u, -t, b.S); }
+  // 起こしの目安が狙うST [s]。目安のひとこと（start_ui.js）と黄色いバーの両方がこれを使う
+  function hintST(b) { return (b.ab ? _SK.stMean(b.ab.start) : K.HINT) - K.GRIP; }
+  // 起こした後の黄色いバー：目安の時刻に起こして全開で行った艇が、今いるはずの切っ先の x。なければ null
+  //  151回目（ユーザー決定 2026-12-28）：前は大時計の0秒が基準で、早めに起こしてバーまで緩めれば ST を0の近くへ合わせられた。今は合わせても目安のSTになる。0秒の位置は画面のどこにも出さない
+  function barX(w, b) { var t = clock(w), g = b.sg, q = g && hintST(b) - t; return !g || g.oko == null || g.over || q <= 0 ? null : _C.lineX(b.S.z) - dist(b.S.u, q, b.S); }
   function stText(st, dq) { return dq === 'L' ? 'L' : st == null ? '—' : (dq === 'F' ? 'F' : '') + '.' + ('0' + Math.min(99, Math.floor(Math.abs(st) * 100 + 1e-6))).slice(-2); } // ST の書き方：.15／F.03／L
-  return { K: K, headFor: headFor, runOf: runOf, table: table, need: need, bowX: bowX, togo: togo, clock: clock, tapAt: tapAt, put: put, hold: hold, begin: begin, wait: wait, lever: lever, locked: locked, keep: keep, ease: ease, barX: barX, stText: stText };
+  return { K: K, headFor: headFor, runOf: runOf, table: table, need: need, bowX: bowX, togo: togo, clock: clock, tapAt: tapAt, put: put, hold: hold, begin: begin, wait: wait, lever: lever, locked: locked, keep: keep, ease: ease, hintST: hintST, barX: barX, stText: stText };
 })();
 if (typeof module !== 'undefined') module.exports = STG;
 
@@ -4420,7 +4423,7 @@ var land = new THREE.Mesh(new THREE.BoxGeometry(1600, 14, 40), new THREE.MeshLam
 // ==== js/venue_draw.js
 // 一人称3D — 場の形（course.js の V）に合わせて、スタンド・大時計・標識ポール・スタートラインの絵・外側のブイを動かす
 // 描くだけ。main.js が毎コマ venueDraw() を呼ぶが、形が変わったときしか計算しない。振りのないコースでは全部もとの位置のまま
-var LINE_G = new THREE.Group(); LINE_G.matrixAutoUpdate = false; scene.add(LINE_G);   // スタートラインの市松（goal_line.js）と ST0 のバー（start_draw.js）の親。ラインの傾きに合わせてずらす
+var LINE_G = new THREE.Group(); LINE_G.matrixAutoUpdate = false; scene.add(LINE_G);   // スタートラインの市松（goal_line.js）と 黄色いバー（start_draw.js）の親。ラインの傾きに合わせてずらす
 var venueDraw = (function () {
   var key = '';
   return function () {
@@ -4888,8 +4891,8 @@ var goalLine = (function () {
 
 ;
 // ==== js/start_draw.js
-// 一人称3D — 起こした後の ST0 のバー（水面の光る帯と低い光の幕）。切っ先がバーに重なったまま全開で走ると、ちょうど0秒でラインに着く
-// ※ 位置の計算は start.js（STG.barX）。ここは描くだけ。黄＝まだ前にある、赤＝切っ先が追い越した（このままだとフライング）
+// 一人称3D — 起こした後の黄色いバー（水面の光る帯と低い光の幕）。切っ先がバーに重なったまま全開で走ると、起こしの目安のSTになる（0秒ではない）
+// ※ 位置の計算は start.js（STG.barX）。ここは描くだけ
 var startBar = (function () {
   var Z0 = 3, Z1 = CRS.STAND_Z + 2, L = Z1 - Z0, g = new THREE.Group(), U = { uT: waterMat.uniforms.uT, uC: { value: new THREE.Color(0xffd21a) } };
   function add(geo, frag) {
@@ -4902,7 +4905,7 @@ var startBar = (function () {
   var b = new THREE.PlaneGeometry(L, 0.45, 32, 1); b.rotateY(Math.PI / 2); b.translate(0, 0.225, 0);  // 低い光の幕（目の高さ約1mから遠くても見えるように）
   add(b, 'float k=1.0-q.y;gl_FragColor=vec4(uC,0.12+0.6*k*k);');
   g.position.set(0, 0, (Z0 + Z1) / 2); g.visible = false; LINE_G.add(g); // LINE_G：venue_draw.js
-  return function (x, early) { g.visible = x != null; if (x == null) return; g.position.x = x - CRS.V.tilt * world.me.S.z; U.uC.value.setHex(early ? 0xff3322 : 0xffd21a); };
+  return function (x) { g.visible = x != null; if (x == null) return; g.position.x = x - CRS.V.tilt * world.me.S.z; };
 })();
 
 ;
@@ -6982,7 +6985,7 @@ var WINDI = (function () {
 // ※ 計算は start.js（STG）と race.js。ここは表示とボタンだけ。mode.js から arm（やり直すたび）・draw（毎コマ）を呼ぶ
 var STUI = (function () {
   var el = function (id) { return document.getElementById(id); }, cv = el('stClock'), c = cv.getContext('2d'), N = cv.width, hint = null, key = '', tEnd = 0, lk = 0, cap0 = el('stickCap').textContent;
-  var K = { AHEAD: 10 };   // 起こしの目安は、起こす時刻のこの秒数前から出す [s]。針は1周12秒なので、12より短ければ、出たときには1周前の同じ目盛りを過ぎている
+  var K = { AHEAD: 10, EARLY: 2, EARLY_T: 2 };   // 起こしの目安は、起こす時刻のこの秒数前から出す [s]。針は1周12秒なので、12より短ければ、出たときには1周前の同じ目盛りを過ぎている。EARLY：起こしてから EARLY_T 秒だけ、切っ先が黄色いバーよりこれだけ前なら「目安より早い」と出す [m]（約0.1秒。目安の表示は0.1秒きざみ）。出し続けると、札が消えるまで緩めて0秒に近づけられる
   var SHOW = 2.5; // STの並び・失格の札を出しておく時間（大時計の0秒から [s]。1Mの入口は約5秒）
   function show(id, on) { if (el(id).hidden === on) el(id).hidden = !on; }
   // k：0 ふだん、1 ラインまで直進、2 ピット離れ〜コースに入るまで（33回目l）
@@ -7001,13 +7004,13 @@ var STUI = (function () {
   }
   function draw() {
     if (!race || !world.sg) return; var t = STG.clock(world), me = world.me, g = me.sg, S = me.S; lockUI(lkOf(me)); PITUI.draw(); if (t == null || PIT.on(me)) return;
-    if (hint == null && (S.u < 2.2 || t > -STG.K.LEAD)) { hint = STG.tapAt(t, STG.togo(S), (me.ab ? SKL.stMean(me.ab.start) : STG.K.HINT) - STG.K.GRIP, S); el('stHint').innerHTML = 'この位置なら <b>' + (-hint).toFixed(1) + '<small>秒前</small></b> に起こす感じだな…'; }
+    if (hint == null && (S.u < 2.2 || t > -STG.K.LEAD)) { hint = STG.tapAt(t, STG.togo(S), STG.hintST(me), S); el('stHint').innerHTML = 'この位置なら <b>' + (-hint).toFixed(1) + '<small>秒前</small></b> に起こす感じだな…'; }
     var wait = g.oko == null && t < STG.K.LATE && !g.over; show('stClock', wait); show('stHint', wait && hint != null && t >= hint - K.AHEAD); if (wait) face(t);
-    var x = STG.barX(world, me), early = x != null && x < STG.bowX(S), e = race.es[0], tag = '';
-    startBar(x, early);
+    var x = STG.barX(world, me), early = x != null && !me.auto && t - g.oko < K.EARLY_T && x < STG.bowX(S) - K.EARLY, e = race.es[0], tag = '';
+    startBar(x);
     if (me.pt && me.pt.late && t < me.pt.P.late + 2.5) tag = '間に合わないので、待機位置へ移しました';
     else if (wait && !me.auto && !g.free && (me.pt || t > -STG.K.LEAD + 0.3)) tag = '一度スティックから指を放す';
-    else if (early) tag = '早い！レバーを緩める';
+    else if (early) tag = '目安より早い';
     else if (e.dq === '失' && world.t - e.wd < 5) tag = 'マークを回らずに近道：失格（自動でピットへ）';
     else if (e.dq === '妨' && world.t - e.wd < 5) tag = '不良航法で相手が転覆：妨害失格（自動でピットへ）';
     else if ((e.dq === 'F' || e.dq === 'L') && t < SHOW) tag = e.dq === 'F' ? 'フライング：失格（1マークのあと自動でピットへ）' : '出遅れ：失格（自動でピットへ）';
@@ -7295,11 +7298,11 @@ var TOPV = (function () {
       ln.a += Math.max(-dt, Math.min(dt / 0.8, (on ? 1 : 0) - ln.a)); ln.g += Math.max(-dt, Math.min(dt / 0.8, (go ? 1 : 0) - ln.g));
       TOPW.checker(c, v.V, v.T, ln.a); TOPW.goalText(c, v.V, v.T, ln.g); TOPW.line(c, v.V);
     }
-    // 自分で動かす艇だけ：ピットから待機位置への通り道、起こしたあとの「ST0のバー」（切っ先がバーより前＝フライングの危険＝赤）
+    // 自分で動かす艇だけ：ピットから待機位置への通り道、起こしたあとの黄色いバー（起こしの目安が基準。start.js の barX）
     function guides(w, f) {
       if (f !== w.me || f.auto) return; var m = 1 / v.sc;
       if (PIT.on(f)) { var P = f.pt.P, a = true; c.strokeStyle = 'rgba(255,220,70,.85)'; c.lineWidth = Math.max(0.45, 2 * m); c.setLineDash([2.2, 1.8]); c.lineDashOffset = -v.T * 3; c.beginPath(); for (var i = 0; i < P.p.length && P.S[i] < P.sA + 8; i += 2) if (P.S[i] > f.pt.s + 3) { a ? c.moveTo(P.p[i][0], P.p[i][1]) : c.lineTo(P.p[i][0], P.p[i][1]); a = false; } c.stroke(); c.setLineDash([]); return; }
-      var x = STG.barX(w, f); if (x == null) return; var rgb = x < STG.bowX(f.S) ? '255,77,79' : '255,210,63', h = TOPW.B - TOPW.Z0, g = c.createLinearGradient(x - 9, 0, x, 0); g.addColorStop(0, 'rgba(' + rgb + ',0)'); g.addColorStop(1, 'rgba(' + rgb + ',.42)'); c.fillStyle = g; c.save(); TOPW.skew(c, f.S.z); c.fillRect(x - 9, TOPW.Z0, 9, h); c.fillStyle = 'rgb(' + rgb + ')'; c.fillRect(x - m, TOPW.Z0, m * 1.5, h); c.restore();
+      var x = STG.barX(w, f); if (x == null) return; var rgb = '255,210,63', h = TOPW.B - TOPW.Z0, g = c.createLinearGradient(x - 9, 0, x, 0); g.addColorStop(0, 'rgba(' + rgb + ',0)'); g.addColorStop(1, 'rgba(' + rgb + ',.42)'); c.fillStyle = g; c.save(); TOPW.skew(c, f.S.z); c.fillRect(x - 9, TOPW.Z0, 9, h); c.fillStyle = 'rgb(' + rgb + ')'; c.fillRect(x - m, TOPW.Z0, m * 1.5, h); c.restore();
     }
     // ---------- 追っている艇の輪 ----------
     // 2D版の輪：やわらかい光と、ゆっくり回る破線
@@ -8309,7 +8312,7 @@ var R3L = (function () {
     try { if (m.r3 === 'race' || m.r3 === 'drill') opts(m.set); if (m.r3 === 'race') load(m); if (m.r3 === 'replay') replay(m); } catch (x) { send({ r3: 'bad', key: m.key, e: String(x.message || x) }); throw x; }
     requestAnimationFrame(function () { requestAnimationFrame(function () { send({ r3: 'shown', key: m.key }); }); });   // 中身を描き終えた。親はここで準備の幕を外す
   });
-  addEventListener('load', function () { send({ r3: 'ready', v: '12/27 23:18', q: 'f69e9b3c' }); });   // drill.js まで読み終えてから知らせる
+  addEventListener('load', function () { send({ r3: 'ready', v: '12/28 23:58', q: 'ad467fc1' }); });   // drill.js まで読み終えてから知らせる
   return { put: put, send: send, stay: function () { return stay; } };
 })();
 
@@ -8439,7 +8442,7 @@ var DRL = (function () {
     { s: '#stClock', t: '大時計の黄色', h: '0秒から1秒の間だ。<b>針が黄色の中にある間に、艇の先がスタートラインを越える。</b>' },
     { s: '#stClock', t: 'フライングと出遅れ', h: '針が真上より前に越えたら<b>フライング（F）</b>、黄色を過ぎたら<b>出遅れ（L）</b>。どちらも、その場で競走から外れる。' },
     { s: '#stHint', t: '起こしの目安', h: '<b>君のスタート能力で読んだ、起こしの時間</b>だ。いまの位置からなら、0秒の何秒前に起こせばいいかを示す。起こす時刻の' + STUI.K.AHEAD + '秒前になると出る。<b>起こす＝レバーを握って加速を始めること。</b>' },
-    { s: '#stHint', t: '目安の使い方', h: '針では、5の数字から三角の目盛りを数えると読みやすい。能力が上がるほど、読みは0秒に近い、きわどいスタートになる。この目安は、<b>一気にいっぱいまで握ったとき</b>の時間だ。ゆっくり握れば、その分だけ遅く着く。最後は針と線を見て合わせろ。' }
+    { s: '#stHint', t: '目安の使い方', h: '針では、5の数字から三角の目盛りを数えると読みやすい。能力が上がるほど、読みは0秒に近い、きわどいスタートになる。この目安は、<b>一気にいっぱいまで握ったとき</b>の時間だ。ゆっくり握れば、その分だけ遅く着く。最後は針とスタートラインを見て合わせろ。' }
   ];
   function look() {
     // sceneA だけ弱い風と波を入れる（アイコンの矢印を見せるため。練習ではないので、成績には関係しない）
@@ -8535,7 +8538,7 @@ var DRL = (function () {
     function out() { finish(res.n ? res : null); }
     function intro() {
       var x = SS[i];
-      card({ t: x.t, n: i + 1 + '／' + SS.length, h: '<p>' + x.h + '</p>' + (i ? '' : '<p>手順は4つ。<br>1. 待機中は<b>' + OFF() + '</b>。スロットルレバーを放しても、艇はゆっくり進み続ける。<br>2. オレンジの針が<b>薄い間は、まだ1周前</b>。起こすな。真上を通って濃くなったら、最後の1周だ。<br>3. 濃い針が<b>目安の秒</b>の目盛りに来たら、スティックを<b>真上へいっぱい</b>。これが起こしだ。<br>4. 水面に出る横線は、<b>全開のままなら0秒ちょうどに着く位置</b>。艇の先が線より前に出たら早い。少し緩めろ。</p><p>ラインを越えるまでハンドルは効かない。レバーだけに集中しろ。</p>') + '<p>' + leftText(i) + '</p>', b: [['授業を終える', out], ['始める', run, 1]] });
+      card({ t: x.t, n: i + 1 + '／' + SS.length, h: '<p>' + x.h + '</p>' + (i ? '' : '<p>手順は4つ。<br>1. 待機中は<b>' + OFF() + '</b>。スロットルレバーを放しても、艇はゆっくり進み続ける。<br>2. オレンジの針が<b>薄い間は、まだ1周前</b>。起こすな。真上を通って濃くなったら、最後の1周だ。<br>3. 濃い針が<b>目安の秒</b>の目盛りに来たら、スティックを<b>真上へいっぱい</b>。これが起こしだ。<br>4. 起こすと水面に出る黄色い横線は、<b>目安どおりに起こした艇が、いまいる位置</b>だ。0秒の線ではない。艇の先が線より前なら目安より早い。後ろなら遅い。</p><p>ラインを越えるまでハンドルは効かない。レバーだけに集中しろ。</p>') + '<p>' + leftText(i) + '</p>', b: [['授業を終える', out], ['始める', run, 1]] });
     }
     function run() {
       ready(SS[i].fr, SS[i].n, true); WLD.skipPit(world); var e = race.es[0], fin = false;
@@ -8718,6 +8721,6 @@ var VPICK = (function () {
 // 3D版だけで開いたときのバージョン（139回目）。表記は、統合版の表紙と同じ「Ver. 月/日 時:分」。更新のたびに日時を書き換える（報告にも同じものを書く）
 // 統合版（R3L がある）では、表紙のほうに出るので何もしない
 (function () {
-  var VER = '12/27 23:16'; addEventListener('load', function () { if (typeof R3L !== 'undefined') return; ['stGo', 'panel'].forEach(function (id) { var e = document.createElement('div'); e.className = 'ver'; e.textContent = 'Ver. ' + VER; document.getElementById(id).appendChild(e); }); });
+  var VER = '12/28 23:57'; addEventListener('load', function () { if (typeof R3L !== 'undefined') return; ['stGo', 'panel'].forEach(function (id) { var e = document.createElement('div'); e.className = 'ver'; e.textContent = 'Ver. ' + VER; document.getElementById(id).appendChild(e); }); });
 })();
 

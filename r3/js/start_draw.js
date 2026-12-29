@@ -1,5 +1,5 @@
-// 一人称3D — 起こした後の ST0 のバー（水面の光る帯と低い光の幕）。切っ先がバーに重なったまま全開で走ると、ちょうど0秒でラインに着く
-// ※ 位置の計算は start.js（STG.barX）。ここは描くだけ。黄＝まだ前にある、赤＝切っ先が追い越した（このままだとフライング）
+// 一人称3D — 起こした後の黄色いバー（水面の光る帯と低い光の幕）。切っ先がバーに重なったまま全開で走ると、起こしの目安のSTになる（0秒ではない）
+// ※ 位置の計算は start.js（STG.barX）。ここは描くだけ
 var startBar = (function () {
   var Z0 = 3, Z1 = CRS.STAND_Z + 2, L = Z1 - Z0, g = new THREE.Group(), U = { uT: waterMat.uniforms.uT, uC: { value: new THREE.Color(0xffd21a) } };
   function add(geo, frag) {
@@ -12,5 +12,5 @@ var startBar = (function () {
   var b = new THREE.PlaneGeometry(L, 0.45, 32, 1); b.rotateY(Math.PI / 2); b.translate(0, 0.225, 0);  // 低い光の幕（目の高さ約1mから遠くても見えるように）
   add(b, 'float k=1.0-q.y;gl_FragColor=vec4(uC,0.12+0.6*k*k);');
   g.position.set(0, 0, (Z0 + Z1) / 2); g.visible = false; LINE_G.add(g); // LINE_G：venue_draw.js
-  return function (x, early) { g.visible = x != null; if (x == null) return; g.position.x = x - CRS.V.tilt * world.me.S.z; U.uC.value.setHex(early ? 0xff3322 : 0xffd21a); };
+  return function (x) { g.visible = x != null; if (x == null) return; g.position.x = x - CRS.V.tilt * world.me.S.z; };
 })();
