@@ -17,6 +17,7 @@ var R3L = (function () {
   css.textContent += ':root{--mw:min(62vw,270px)}body.flow{--mw:min(62vw,270px,calc(100vw - 178px))}#mapWrap,body.topv #mapWrap{display:grid;grid-template-columns:auto var(--mw);grid-template-rows:auto auto;justify-items:end;align-items:start;gap:6px}#mapWrap .br{display:none}#mini{grid-column:2;grid-row:1;width:var(--mw);height:calc(var(--mw)/3)}#mapWrap>#fsBtn{grid-column:1;grid-row:2;min-height:44px}@media(orientation:portrait) and (max-width:480px){#mapWrap>#fsBtn{position:fixed;left:10px;top:calc(118px + env(safe-area-inset-top))}}' +
     '#r3Row{grid-column:2;grid-row:2;width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#r3Row button{min-width:0;min-height:44px;padding:4px 0;font-size:0}#r3Row button::after{font-size:15px;font-weight:700}#asBtn::after{content:"セミ"}#apBtn::after{content:"自動"}#topBtn::after{content:"真上"}body.topv #topBtn::after{content:"一人称"}' +
     '.tv-hud{padding-right:10px}.tv-r{flex-direction:row!important;width:var(--mw)}.tv-sock,.tv-mini{height:56px!important}.tv-sock{width:46px!important}.tv-mini{width:auto!important;flex:1;min-width:0}body.topv #mapWrap{top:calc(72px + env(safe-area-inset-top))!important}' +
+    '@media(max-width:374px){#evTag.big{font-size:15px}}@media(max-width:340px){#evTag.big{font-size:14px}}@media(max-height:480px) and (max-width:739px){#evTag.big{left:176px!important}}' +   // 反則・注意の大きい札：狭い画面でも1行のまま、画面の端とボタンにかからない
     '@media(max-height:480px){#stRow{top:calc(10px + env(safe-area-inset-top));right:calc(56px + var(--mw))}}';
   document.head.appendChild(css);
   (function () { var g = function (i) { return document.getElementById(i); }, row = document.createElement('div'); row.id = 'r3Row'; row.append(g('asBtn'), g('apBtn'), g('topBtn')); g('mini').after(row); g('mapWrap').append(g('fsBtn')); })();
@@ -79,6 +80,6 @@ var R3L = (function () {
     try { if (m.r3 === 'race' || m.r3 === 'drill') opts(m.set); if (m.r3 === 'race') load(m); if (m.r3 === 'replay') replay(m); } catch (x) { send({ r3: 'bad', key: m.key, e: String(x.message || x) }); throw x; }
     requestAnimationFrame(function () { requestAnimationFrame(function () { send({ r3: 'shown', key: m.key }); }); });   // 中身を描き終えた。親はここで準備の幕を外す
   });
-  addEventListener('load', function () { send({ r3: 'ready', v: '12/30 00:42', q: '744378c2' }); });   // drill.js まで読み終えてから知らせる
+  addEventListener('load', function () { send({ r3: 'ready', v: '12/30 01:37', q: 'cfee01c4' }); });   // drill.js まで読み終えてから知らせる
   return { put: put, send: send, stay: function () { return stay; }, guide: function () { return guide; } };
 })();

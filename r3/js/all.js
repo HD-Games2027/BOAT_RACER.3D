@@ -8036,14 +8036,15 @@ var RSCV = (function () {
 ;
 // ==== js/band_draw.js
 // 一人称3D — 事故のときに通る帯の絵（182回目、ユーザーの指定：広めの帯・赤）。どこを通るかは band.js、いつ効くかは race.js（bandOf）。ここは描くだけ
-// 赤い帯の中を、進む向きの白い山形が流れる（入るなの赤と読み違えないように）。真上の画（top_view.js）は poly() の点を塗る
+// 赤い帯の中に、進む向きの白い山形（入るなの赤と読み違えないように）。
+// 186回目（ユーザーの指摘「常にブレる」）：帯は波で上下させず平らに置き、奥行きだけ手前へ寄せて波に隠れないようにする。山形は流さず水面に止め、遠くて細かい縞になる所では消す。真上の画（top_view.js）は poly() の点を塗る
 var BANDV = (function () {
-  var N = 90, pos = new Float32Array(N * 6), q = new Float32Array(N * 6), idx = [], i, cur = null, key = null, P = []; for (i = 0; i < N - 1; i++) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
+  var N = 90, pos = new Float32Array(N * 6), q = new Float32Array(N * 6), idx = [], i, cur = null, key = null, kx = 0, kz = 0, P = []; for (i = 0; i < N - 1; i++) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
   var geo = new THREE.BufferGeometry(), aP = new THREE.BufferAttribute(pos, 3), aQ = new THREE.BufferAttribute(q, 3); geo.setAttribute('position', aP); geo.setAttribute('q', aQ); geo.setIndex(idx);
   // q：x 横 −1〜1・y 進み [m]・z 濃さ
-  var mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uT: waterMat.uniforms.uT },
-    vertexShader: WAKE_SH_H + 'attribute vec3 q; varying vec3 vq; void main(){vq=q;vec4 w=modelMatrix*vec4(position,1.0);w.y+=h(w.xz)+0.06;gl_Position=projectionMatrix*viewMatrix*w;}',
-    fragmentShader: 'uniform float uT; varying vec3 vq; void main(){float e=smoothstep(0.9,0.95,abs(vq.x));float m=fract((vq.y+abs(vq.x)*16.0-uT*6.0)/16.0);float c=step(m,0.16)*step(abs(vq.x),0.42);gl_FragColor=vec4(mix(mix(vec3(0.93,0.08,0.08),vec3(1.0,0.3,0.25),e),vec3(1.0),c),(0.36+0.5*e+0.42*c)*vq.z);}' }));
+  var mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, extensions: { derivatives: true },
+    vertexShader: 'attribute vec3 q; varying vec3 vq; void main(){vq=q;vec4 v=viewMatrix*modelMatrix*vec4(position,1.0);v.xyz*=0.8;gl_Position=projectionMatrix*v;}',
+    fragmentShader: 'varying vec3 vq; void main(){float ax=abs(vq.x),wx=fwidth(vq.x)+0.001,g=vq.y+ax*16.0,wg=fwidth(g)+0.001;float e=smoothstep(0.92-max(0.03,wx),0.92+max(0.03,wx),ax);float m=abs(mod(g,16.0)-8.0);float c=(1.0-smoothstep(1.3-wg*0.5,1.3+wg*0.5,m))*(1.0-smoothstep(0.42-wx,0.42+wx,ax))*(1.0-smoothstep(1.2,3.5,wg));gl_FragColor=vec4(mix(mix(vec3(0.93,0.08,0.08),vec3(1.0,0.3,0.25),e),vec3(1.0),c),(0.36+0.5*e+0.42*c)*vq.z);}' }));
   mesh.frustumCulled = false; mesh.renderOrder = 2; mesh.visible = false; scene.add(mesh);
   function build(b) {
     var S = b.q.b.S, s0 = RACE.sAt(S.x, S.z), K = BAND.K, a = -b.w.C - K.RAMP + 0.5, z = K.C1 + K.RAMP - 0.5; P = [];
@@ -8054,10 +8055,13 @@ var BANDV = (function () {
     aP.needsUpdate = aQ.needsUpdate = true;
   }
   function draw() {
-    cur = race ? RACE.bandOf(race, race.es[0]) : null; if (!cur) { mesh.visible = false; key = null; return; }
-    var S = cur.q.b.S, k = cur.q.b.fr + '/' + Math.round(S.x) + '/' + Math.round(S.z) + '/' + cur.w.side; if (k !== key) { key = k; build(cur); } mesh.visible = !TOPUI.on();
+    cur = race ? RACE.bandOf(race, race.es[0]) : null; if (!cur) { mesh.visible = false; key = null; oOn = false; return; }
+    var S = cur.q.b.S, k = cur.q.b.fr + '/' + cur.w.side; if (k !== key || Math.hypot(S.x - kx, S.z - kz) > 0.1) { key = k; kx = S.x; kz = S.z; build(cur); } mesh.visible = !TOPUI.on();
   }
-  return { draw: draw, now: function () { return cur; }, poly: function () { return cur ? P : null; } };
+  // 「帯の外」の札：ふちの上で文が行き来しないよう、反則と同じ量で出し、1.5m 戻るまで（少なくとも 1 秒は）そのままにする
+  var oOn = false, oT = 0;
+  function out(bo, t) { if (t < oT) oOn = false; if (bo > BAND.K.TOL) { oOn = true; oT = t; } else if (oOn && bo < BAND.K.TOL - 1.5 && t - oT > 1) oOn = false; return oOn; }
+  return { draw: draw, out: out, now: function () { return cur; }, poly: function () { return cur ? P : null; } };
 })();
 
 ;
@@ -8664,11 +8668,11 @@ function frame(now) {
   } else hud.rv.textContent = 'なし';
   }
   evTag.classList.toggle('fl', EV.foulT > 0);
-  var evBig = EV.foulT > 0 && EV.foul.ov && EV.foul.a === me.fr;   // 大きく出す：転覆艇の近くの追い越し（注意と、自分の反則）
+  var evBig = EV.foulT > 0 && (EV.foul.ov && EV.foul.a === me.fr || !!BANDV.now());   // 帯が出ている間はほかの艇の反則も同じ大きさ・同じ場所に出す（186回目：札が跳ねないように）
   if (EV.foulT > 0) { var FL = EV.foul, mF = me.fr; evTag.hidden = false; evTag.classList.remove('wk'); evTag.textContent = FL.ov ? (FL.a === mF ? '不良航法！' : FL.a + '号艇が不良航法') + (FL.bd ? '（通る帯の外）' : '（転覆艇の近くで追い越し）') : FL.a === mF ? '不良航法！（' + FL.b + '号艇への' + FL.k + '）' : FL.a + '号艇が不良航法（' + (FL.b === mF ? 'あなた' : FL.b + '号艇') + 'への' + FL.k + '）'; }
   else if (EV.mkT > 0 && EV.mkT >= EV.hitT) { evTag.hidden = false; evTag.classList.remove('wk'); evTag.textContent = 'ターンマークに接触！（' + EV.mkN + '回目）'; }
   else if (EV.hitT > 0) { evTag.hidden = false; evTag.classList.remove('wk'); evTag.textContent = '接触！ ' + EV.who + '号艇（' + EV.hitN + '回目）'; }
-  else if (BANDV.now()) { var bo = race.es[0].bo > BAND.K.TOL; evBig = true; evTag.hidden = false; evTag.classList.remove('wk'); evTag.textContent = bo ? '赤い帯の外：不良航法になる' : (BANDV.now().w.side < 0 ? '「内」の指示：' : '転覆艇：') + '赤い帯を順番のまま通る'; }
+  else if (BANDV.now()) { var bo = BANDV.out(race.es[0].bo, world.t); evBig = true; evTag.hidden = false; evTag.classList.remove('wk'); evTag.textContent = bo ? '赤い帯の外：不良航法になる' : (BANDV.now().w.side < 0 ? '「内」の指示：' : '転覆艇：') + '赤い帯を順番のまま通る'; }
   else if (RACE.ahead(race)) { evBig = true; evTag.hidden = false; evTag.classList.remove('wk'); evTag.textContent = '転覆艇に注意：避けて通過'; }
   else if (S.bar > 0.1) { evTag.hidden = false; evTag.classList.remove('wk'); evTag.textContent = '小回り防止の帯に接触'; }
   else if ((S.wvVent || 0) > 0.25) { evTag.hidden = false; evTag.classList.add('wk'); evTag.textContent = '引き波：ペラが空気を噛む'; }
@@ -8824,6 +8828,7 @@ var R3L = (function () {
   css.textContent += ':root{--mw:min(62vw,270px)}body.flow{--mw:min(62vw,270px,calc(100vw - 178px))}#mapWrap,body.topv #mapWrap{display:grid;grid-template-columns:auto var(--mw);grid-template-rows:auto auto;justify-items:end;align-items:start;gap:6px}#mapWrap .br{display:none}#mini{grid-column:2;grid-row:1;width:var(--mw);height:calc(var(--mw)/3)}#mapWrap>#fsBtn{grid-column:1;grid-row:2;min-height:44px}@media(orientation:portrait) and (max-width:480px){#mapWrap>#fsBtn{position:fixed;left:10px;top:calc(118px + env(safe-area-inset-top))}}' +
     '#r3Row{grid-column:2;grid-row:2;width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#r3Row button{min-width:0;min-height:44px;padding:4px 0;font-size:0}#r3Row button::after{font-size:15px;font-weight:700}#asBtn::after{content:"セミ"}#apBtn::after{content:"自動"}#topBtn::after{content:"真上"}body.topv #topBtn::after{content:"一人称"}' +
     '.tv-hud{padding-right:10px}.tv-r{flex-direction:row!important;width:var(--mw)}.tv-sock,.tv-mini{height:56px!important}.tv-sock{width:46px!important}.tv-mini{width:auto!important;flex:1;min-width:0}body.topv #mapWrap{top:calc(72px + env(safe-area-inset-top))!important}' +
+    '@media(max-width:374px){#evTag.big{font-size:15px}}@media(max-width:340px){#evTag.big{font-size:14px}}@media(max-height:480px) and (max-width:739px){#evTag.big{left:176px!important}}' +   // 反則・注意の大きい札：狭い画面でも1行のまま、画面の端とボタンにかからない
     '@media(max-height:480px){#stRow{top:calc(10px + env(safe-area-inset-top));right:calc(56px + var(--mw))}}';
   document.head.appendChild(css);
   (function () { var g = function (i) { return document.getElementById(i); }, row = document.createElement('div'); row.id = 'r3Row'; row.append(g('asBtn'), g('apBtn'), g('topBtn')); g('mini').after(row); g('mapWrap').append(g('fsBtn')); })();
@@ -8886,7 +8891,7 @@ var R3L = (function () {
     try { if (m.r3 === 'race' || m.r3 === 'drill') opts(m.set); if (m.r3 === 'race') load(m); if (m.r3 === 'replay') replay(m); } catch (x) { send({ r3: 'bad', key: m.key, e: String(x.message || x) }); throw x; }
     requestAnimationFrame(function () { requestAnimationFrame(function () { send({ r3: 'shown', key: m.key }); }); });   // 中身を描き終えた。親はここで準備の幕を外す
   });
-  addEventListener('load', function () { send({ r3: 'ready', v: '12/30 00:42', q: '744378c2' }); });   // drill.js まで読み終えてから知らせる
+  addEventListener('load', function () { send({ r3: 'ready', v: '12/30 01:37', q: 'cfee01c4' }); });   // drill.js まで読み終えてから知らせる
   return { put: put, send: send, stay: function () { return stay; }, guide: function () { return guide; } };
 })();
 
@@ -9334,6 +9339,6 @@ addEventListener('DOMContentLoaded', function () {
 // 3D版だけで開いたときのバージョン（139回目）。表記は、統合版の表紙と同じ「Ver. 月/日 時:分」。更新のたびに日時を書き換える（報告にも同じものを書く）
 // 統合版（R3L がある）では、表紙のほうに出るので何もしない
 (function () {
-  var VER = '12/30 00:39'; addEventListener('load', function () { if (typeof R3L !== 'undefined') return; ['stGo', 'panel'].forEach(function (id) { var e = document.createElement('div'); e.className = 'ver'; e.textContent = 'Ver. ' + VER; document.getElementById(id).appendChild(e); }); });
+  var VER = '12/30 01:33'; addEventListener('load', function () { if (typeof R3L !== 'undefined') return; ['stGo', 'panel'].forEach(function (id) { var e = document.createElement('div'); e.className = 'ver'; e.textContent = 'Ver. ' + VER; document.getElementById(id).appendChild(e); }); });
 })();
 

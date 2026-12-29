@@ -89,11 +89,11 @@ function frame(now) {
   } else hud.rv.textContent = 'なし';
   }
   evTag.classList.toggle('fl', EV.foulT > 0);
-  var evBig = EV.foulT > 0 && EV.foul.ov && EV.foul.a === me.fr;   // 大きく出す：転覆艇の近くの追い越し（注意と、自分の反則）
+  var evBig = EV.foulT > 0 && (EV.foul.ov && EV.foul.a === me.fr || !!BANDV.now());   // 帯が出ている間はほかの艇の反則も同じ大きさ・同じ場所に出す（186回目：札が跳ねないように）
   if (EV.foulT > 0) { var FL = EV.foul, mF = me.fr; evTag.hidden = false; evTag.classList.remove('wk'); evTag.textContent = FL.ov ? (FL.a === mF ? '不良航法！' : FL.a + '号艇が不良航法') + (FL.bd ? '（通る帯の外）' : '（転覆艇の近くで追い越し）') : FL.a === mF ? '不良航法！（' + FL.b + '号艇への' + FL.k + '）' : FL.a + '号艇が不良航法（' + (FL.b === mF ? 'あなた' : FL.b + '号艇') + 'への' + FL.k + '）'; }
   else if (EV.mkT > 0 && EV.mkT >= EV.hitT) { evTag.hidden = false; evTag.classList.remove('wk'); evTag.textContent = 'ターンマークに接触！（' + EV.mkN + '回目）'; }
   else if (EV.hitT > 0) { evTag.hidden = false; evTag.classList.remove('wk'); evTag.textContent = '接触！ ' + EV.who + '号艇（' + EV.hitN + '回目）'; }
-  else if (BANDV.now()) { var bo = race.es[0].bo > BAND.K.TOL; evBig = true; evTag.hidden = false; evTag.classList.remove('wk'); evTag.textContent = bo ? '赤い帯の外：不良航法になる' : (BANDV.now().w.side < 0 ? '「内」の指示：' : '転覆艇：') + '赤い帯を順番のまま通る'; }
+  else if (BANDV.now()) { var bo = BANDV.out(race.es[0].bo, world.t); evBig = true; evTag.hidden = false; evTag.classList.remove('wk'); evTag.textContent = bo ? '赤い帯の外：不良航法になる' : (BANDV.now().w.side < 0 ? '「内」の指示：' : '転覆艇：') + '赤い帯を順番のまま通る'; }
   else if (RACE.ahead(race)) { evBig = true; evTag.hidden = false; evTag.classList.remove('wk'); evTag.textContent = '転覆艇に注意：避けて通過'; }
   else if (S.bar > 0.1) { evTag.hidden = false; evTag.classList.remove('wk'); evTag.textContent = '小回り防止の帯に接触'; }
   else if ((S.wvVent || 0) > 0.25) { evTag.hidden = false; evTag.classList.add('wk'); evTag.textContent = '引き波：ペラが空気を噛む'; }

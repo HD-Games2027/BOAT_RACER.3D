@@ -132,6 +132,9 @@ body.stg #apTag,body.stg #evTag,body.stg #velMark{display:none!important}
 #evTag.fl{background:#d4141f;font-size:14px;padding:6px 14px}
 /* 117回目：転覆と、転覆艇の近くの追い越しの知らせは大きく（12→17px）。上のタグ（apTag）は下のタグに重ならないよう、大きくなった分だけ上げる */
 #evTag.big,#apTag.big{font-size:17px;line-height:1.25;padding:7px 16px;z-index:5;width:max-content;max-width:calc(100vw - 20px);box-sizing:border-box;white-space:normal;text-align:center;text-wrap:balance;border-radius:20px}#apTag.big{margin-top:-10px}
+#evTag.big{min-width:min(290px,calc(100vw - 20px))}
+@media (max-height:480px){#evTag.big{left:max(155px,calc(50vw - 190px))!important}}
+@media (min-height:481px){body:not(.tcp) #evTag.big,.vp.tcp #evTag.big{top:calc(205px + env(safe-area-inset-top))!important}}   /* 186回目：動く「進行方向の円」に重ならない場所・文が変わっても同じ幅 */
 @media (max-height:480px){#evTag.big,#apTag.big{left:calc(50vw - 145px);max-width:calc(100vw - 300px)}}   /* 横画面：右上のコース図とボタンに重ならないよう左へ寄せる */
 .flb{margin-left:6px;color:#ff8a7a!important;opacity:1!important;font-weight:700}
 
