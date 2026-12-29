@@ -17,9 +17,20 @@ bindRange('sDz', function (v) { return v + '%'; }, function (v) { IN.dz = v / 10
 bindRange('sRel', function (v) { return v.toFixed(1) + '秒'; }, function (v) { IN.relT = v; });
 var showVel = true;
 document.getElementById('sVel').addEventListener('change', function (e) { showVel = e.target.checked; });
+try { var cv0 = JSON.parse(localStorage.getItem('fpvCurve') || '""'); if (SLOW.CV[cv0]) SLOW.K.CV = cv0; } catch (e) {}   // 154回目：スティックの角度→モーター角の形
+document.getElementById('sCurve').value = SLOW.K.CV;
+document.getElementById('sCurve').addEventListener('change', function (e) { SLOW.K.CV = e.target.value; UTL.save('fpvCurve', SLOW.K.CV); drawStick(); });
+// 155回目：レバーを緩めたときの減り方（全艇に同じ。比べるための試作）
+//  [まっすぐのとき digC0, 横に滑っているとき digCq]。soft2（157回目）＝曲がりながら緩めたときの抵抗も弱める
+var CST = { '': [P.digC0, P.digCq], soft: [1.0, P.digCq], soft2: [1.0, 3.0] };
+function coastSet(k) { var c = CST[k] || CST['']; P.digC0 = c[0]; P.digCq = c[1]; }
+(function () { var el = document.getElementById('sCoast'), k = ''; try { k = JSON.parse(localStorage.getItem('fpvCoast') || '""'); } catch (e) {} el.value = CST[k] ? k : ''; coastSet(el.value); el.addEventListener('change', function () { coastSet(el.value); UTL.save('fpvCoast', el.value); }); })();
 document.getElementById('sKnee').value = String(IN.knee);
 document.getElementById('sKnee').addEventListener('change', function (e) { IN.knee = +e.target.value; UTL.save('fpvKnee', IN.knee); drawStick(); });   // 77回目：スティックの距離→レバーの形
-document.getElementById('sHold').addEventListener('change', function (e) { IN.hold = e.target.checked; });
+// 158回目：保持のチェックも端末に残す
+try { IN.hold = localStorage.getItem('fpvHold') === 'true'; } catch (e) {}
+document.getElementById('sHold').checked = IN.hold;
+document.getElementById('sHold').addEventListener('change', function (e) { IN.hold = e.target.checked; if (!IN.hold && !IN.active) IN.th = IN.r = 0; UTL.save('fpvHold', IN.hold); });
 document.getElementById('sQ').addEventListener('change', function (e) { qMode = e.target.value; if (qMode !== 'auto') applyQ(qMode); else { qAuto.done = false; qAuto.t = 0; qAuto.n = 0; applyQ('mid'); } });
 document.getElementById('gear').onclick = function () { document.getElementById('panel').hidden = !document.getElementById('panel').hidden; };
 // ---- 艇：枠番・モーター番号 ----
@@ -105,11 +116,11 @@ function drawStick() {
   var rf = R * (1 + IN.full) / 2; // 全開の帯（ここに指があればレバー100%）
   h += '<path d="M' + (cx - rf) + ',' + cy + ' A' + rf + ',' + rf + ' 0 0 1 ' + (cx + rf) + ',' + cy + '" fill="none" stroke="rgba(255,225,74,.2)" stroke-width="' + R * (1 - IN.full) + '"/>';
   [[1, .25], [.66, .18], [.33, .12]].forEach(function (q) { h += '<path d="M' + (cx - R * q[0]) + ',' + cy + ' A' + R * q[0] + ',' + R * q[0] + ' 0 0 1 ' + (cx + R * q[0]) + ',' + cy + '" fill="none" stroke="rgba(255,255,255,' + q[1] + ')"/>'; });
-  var L = P.LIN_DEG, angs = [-90, -75, -60, -45, -L, 0, L, 45, 60, 75, 90].filter(function (a, i, arr) { return arr.indexOf(a) === i; });
+  var cv = !!SLOW.K.CV, L = cv ? SLOW.K.PLAY : P.LIN_DEG, angs = [-90, -75, -60, -45, -30, -L, 0, L, 30, 45, 60, 75, 90].filter(function (a, i, arr) { return arr.indexOf(a) === i; });
   angs.forEach(function (a) {
     var t = a * D, x2 = cx + Math.sin(t) * R, y2 = cy - Math.cos(t) * R, lab = Math.abs(SLOW.hand(PH, a) / D), lin = Math.abs(a) === L;
     h += '<line x1="' + cx + '" y1="' + cy + '" x2="' + x2 + '" y2="' + y2 + '" stroke="rgba(255,255,255,' + (lin ? .6 : .15) + ')" stroke-dasharray="' + (lin ? '4 3' : '') + '"/>';
-    if (a && Math.abs(a) !== 90) h += '<text x="' + (cx + Math.sin(t) * (R - 13)) + '" y="' + (cy - Math.cos(t) * (R - 13) + 3) + '" fill="#ffe680" font-size="10" font-weight="700" text-anchor="middle">' + lab.toFixed(lab < 10 ? 1 : 0) + '</text>';
+    if (a && Math.abs(a) !== 90 && !(cv && lin)) h += '<text x="' + (cx + Math.sin(t) * (R - 13)) + '" y="' + (cy - Math.cos(t) * (R - 13) + 3) + '" fill="#ffe680" font-size="10" font-weight="700" text-anchor="middle">' + lab.toFixed(lab < 10 ? 1 : 0) + '</text>';
   });
   h += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (R * IN.dz) + '" fill="rgba(255,255,255,.12)"/>';
   if (IN.knee) h += '<path d="M' + (cx - R * KR) + ',' + cy + ' A' + R * KR + ',' + R * KR + ' 0 0 1 ' + (cx + R * KR) + ',' + cy + '" fill="none" stroke="rgba(255,225,74,.55)"/>';   // 握りの折れ目（距離30%）

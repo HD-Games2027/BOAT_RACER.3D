@@ -52,7 +52,7 @@ var RPV = (function () {
     var c = a || now, S = el('rpSc'); sc.forEach(function (s) { s.b.classList.toggle('on', s === c); }); if (c && c !== cur) { cur = c; S.scrollLeft = c.b.offsetLeft - (S.clientWidth - c.b.offsetWidth) / 2; }
   }
   function open(d, o) {
-    if (!d || !d.n) return; D = d; opt = o || {}; if (!v) { v = TOPV.make(el('rpCv')); h = TOPH.make(el('rpHud'), { clock: false }); if (document.fonts) document.fonts.ready.then(v.fonts); }
+    if (!d || !d.n) return; D = d; opt = o || {}; if (!v) { v = TOPV.make(el('rpCv')); v.fixLab = true; h = TOPH.make(el('rpHud'), { clock: false }); if (document.fonts) document.fonts.ready.then(v.fonts); }
     CRS.setVenue(D.venue); box.hidden = false; document.body.classList.add('rep'); tw = null; world_(); size(); scenes();
     var F = el('rpFo'); F.innerHTML = ''; btn(F, '全体', function () { follow(-1); });
     D.bs.forEach(function (b, i) { var q = btn(F, b.fr, function () { follow(i); }); q.style.cssText = css(b.fr) + ';order:' + b.fr; q.setAttribute('aria-label', b.fr + '号艇を追う'); if (!i) q.classList.add('me'); });

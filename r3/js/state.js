@@ -25,7 +25,7 @@ function rvSetN(n) { WLD.setN(world, n); rvPaint(); }
 var trail = []; // ミニマップの自分の航跡
 function recClear() { REC.length = 0; recT = 0; }
 world.onStart = recClear;
-function reset() { recKeep(); recClear(); trail.length = 0; MOTUI.draw(); SKLUI.draw(); ENVUI.draw(); TUNUI.draw(); WLD.reset(world); rvPaint(); MODE.arm(); }
+function reset() { recKeep(); recClear(); if (!IN.active) IN.th = IN.r = 0; trail.length = 0; MOTUI.draw(); SKLUI.draw(); ENVUI.draw(); TUNUI.draw(); WLD.reset(world); rvPaint(); MODE.arm(); }
 // ---------- 自動運転 ----------
 var apBtn = document.getElementById('apBtn'), apTag = document.getElementById('apTag');
 function setAuto(on) {

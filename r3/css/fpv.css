@@ -287,3 +287,6 @@ body.vic>*:not(#cv):not(#rainCv):not(#vicUI){display:none!important}
 @media (min-height:481px){.vp #pitBar{top:calc(270px + env(safe-area-inset-top))}.vp:not(.tgd):not(.tcp) #apTag{top:calc(272px + env(safe-area-inset-top))}.vp:not(.tgd):not(.tcp) #evTag{top:calc(300px + env(safe-area-inset-top))}.vp #stRow,.vp.tcp #apTag{top:calc(270px + env(safe-area-inset-top))}}
 /* 横画面：レバーの円に掛からないよう、小さい「❚❚」にする。円の四角い枠より手前に置いて、押せるようにする */
 @media (max-height:480px){#mapWrap{z-index:1}#mapWrap>#pzBtn{grid-column:1;width:44px;min-height:0;height:34px;padding:0;font-size:0}#mapWrap>#r3Row~#pzBtn{grid-column:2}#pzBtn::after{content:"";display:inline-block;width:4px;height:14px;border:solid #fff;border-width:0 4px;vertical-align:middle}}
+
+/* 進行方向の円の中の近くの艇（near_ring.js） */
+#velMark .nr path{stroke:rgba(255,255,255,.85);stroke-width:1.4}#velMark .nr.ok path{stroke:#35f07a;stroke-width:4}#velMark .nr.bad path{stroke:#ff3b30;stroke-width:5;animation:auB .4s steps(1) infinite}

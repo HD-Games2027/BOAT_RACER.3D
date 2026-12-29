@@ -6,12 +6,15 @@
 // 49回目：手動のふだんの対応 hand。自動運転は PH.stickToDelta のまま（走りは変わらない）
 //  ・モーター25〜30°が一番速い（35°を保つとペラが空気を噛んで1ターン0.3〜0.5秒遅い・20°では足りない）のに、前は約80〜85°の狭い所にあり、指は73°前後で止まっていた → 75°で28°・90°で35°
 //  ・LIN_DEG（30°）までは前と同じ。その外は 75°までなめらかに増え、75〜90°はゆるく増える
+// 154回目：手動の対応を4つから選べる（設定「操作」。比べるための試作、標準は今までのまま）。t＝遊び5°の外の割合 (a−5)/85：lin＝t、sq＝t²、mix＝その真ん中。どれも90°で最大。自動運転・CPUは変わらない
 var SLOW = (function () {
-  var K = { ON: 1, U0: 9, U1: 7, A0: 15, A1: 35, HA: 75, HD: 28, HP: 0.3 }; // 速さ [m/s]（32km/h・25km/h）、スティック [°]（A1 より外は、倒した角度に比例＝90°で最大）
+  var CV = { lin: function (t) { return t; }, sq: function (t) { return t * t; }, mix: function (t) { return (t + t * t) / 2; } };
+  var K = { ON: 1, U0: 9, U1: 7, A0: 15, A1: 35, HA: 75, HD: 28, HP: 0.3, CV: '', PLAY: 5 }; // 速さ [m/s]（32km/h・25km/h）、スティック [°]（A1 より外は、倒した角度に比例＝90°で最大）
   var s3 = (typeof module !== 'undefined' && typeof require !== 'undefined' ? require('./util.js') : UTL).smooth;
   function hand(PH, th) {
     var a = Math.min(90, Math.abs(th)), P = PH.P, M = P.MOTOR_MAX_DEG, L = P.LIN_DEG, top = K.HD / 35 * M, b = M * Math.min(a, K.HA) / 540, g;
-    if (a <= L) g = b; else if (a <= K.HA) { var x = (a - L) / (K.HA - L), q = x * x; g = b + (top - M * K.HA / 540) * q * (1 + K.HP - K.HP * q); } else g = top + (M - top) * (a - K.HA) / (90 - K.HA);
+    if (CV[K.CV]) g = M * CV[K.CV](Math.max(0, a - K.PLAY) / (90 - K.PLAY));
+    else if (a <= L) g = b; else if (a <= K.HA) { var x = (a - L) / (K.HA - L), q = x * x; g = b + (top - M * K.HA / 540) * q * (1 + K.HP - K.HP * q); } else g = top + (M - top) * (a - K.HA) / (90 - K.HA);
     return -Math.sign(th) * g * PH.D;
   }
   function delta(PH, S, th) {
@@ -20,6 +23,6 @@ var SLOW = (function () {
     var lin = -Math.sign(th) * PH.P.MOTOR_MAX_DEG * PH.D * a / 90;
     return d + (lin - d) * s3((K.U0 - V) / (K.U0 - K.U1)) * s3((a - K.A0) / (K.A1 - K.A0));
   }
-  return { K: K, hand: hand, delta: delta };
+  return { K: K, CV: CV, hand: hand, delta: delta };
 })();
 if (typeof module !== 'undefined') module.exports = SLOW;

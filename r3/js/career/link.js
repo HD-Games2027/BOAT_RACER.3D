@@ -28,16 +28,18 @@ var R3L = (function () {
 
   // 「スティックを離したとき」が「離した所に残る」のとき：指を離しても、レバーもハンドルもその位置のまま（中央へ戻して離せば放したことになる）
   //  待機行動の間は残さない（放すと自動に戻る決まりのため）。自動運転・ゴールのあと・画面を隠したときも、いつもどおり放す
-  var stay = false, free0 = stkFree;
-  stkFree = function (e) {
-    var m = world.me; if (!stay || document.hidden || !IN.active || IN.r < IN.dz || PIT.on(m) || m.auto || m.cr != null || m.wd != null) return free0(e);
+  //  「レバーだけ戻る」（lvb）のとき：3D版の「保持」（sHold。159回目からハンドルもレバーも残す）を使い、レバーだけ放す
+  var stay = false, lvb = false, free0 = stkFree;
+  stkFree = function (e, drop) {
+    var m = world.me; if (!stay || document.hidden || !IN.active || IN.r < IN.dz || PIT.on(m) || m.auto || m.cr != null || m.wd != null) { free0(e, drop); if (lvb) IN.r = 0; return; }
     if (e) STK.up = { x: e.clientX, y: e.clientY, t: performance.now() }; STK.id = null; STK.wait = 0;
   };
   // 遊ぶ人の設定（親のトップの「操作の設定」。レースと授業の両方で受け取る）。3D版の設定の欄に入れて、元の処理に任せる。開発用の数字は出さない
   function opts(o) {
     function put1(id, v, ev) { var el = document.getElementById(id), ck = el.type === 'checkbox'; if (ck ? el.checked === v : el.value === v) return; if (ck) el.checked = v; else el.value = v; el.dispatchEvent(new Event(ev)); }
-    put1('vDev', false, 'change'); if (!o) return;
-    put1('sKnee', o.knee, 'change'); put1('sDz', o.dz, 'input'); stay = o.rel === 'stay'; put1('sHold', o.rel === 'hold', 'change'); if (o.rel !== 'hold' && !stay) put1('sRel', o.rel, 'input');
+    put1('vDev', false, 'change'); put1('sCurve', '', 'change'); put1('sCoast', '', 'change'); put1('vRing', false, 'change');   // 154・155・157・160回目の試作は、が選ぶまで「今まで」・切
+    if (!o) return;
+    put1('sKnee', o.knee, 'change'); put1('sDz', o.dz, 'input'); stay = o.rel === 'stay'; lvb = o.rel === 'hold'; put1('sHold', o.rel === 'hold', 'change'); if (o.rel !== 'hold' && !stay) put1('sRel', o.rel, 'input');
     put1('vTurn', o.turn === '1', 'change'); put1('vNear', o.near === '1', 'change'); put1('vShake', o.shake === '1', 'change'); put1('sQ', o.q, 'change'); if (o.snd != null) put1('sSnd', o.snd, 'input');
   }
   // 条件を入れて、スタート前の状態にする（レースと、養成所の授業 drill.js の両方で使う）
@@ -77,6 +79,6 @@ var R3L = (function () {
     try { if (m.r3 === 'race' || m.r3 === 'drill') opts(m.set); if (m.r3 === 'race') load(m); if (m.r3 === 'replay') replay(m); } catch (x) { send({ r3: 'bad', key: m.key, e: String(x.message || x) }); throw x; }
     requestAnimationFrame(function () { requestAnimationFrame(function () { send({ r3: 'shown', key: m.key }); }); });   // 中身を描き終えた。親はここで準備の幕を外す
   });
-  addEventListener('load', function () { send({ r3: 'ready', v: '12/29 09:57', q: '325c323d' }); });   // drill.js まで読み終えてから知らせる
+  addEventListener('load', function () { send({ r3: 'ready', v: '12/29 12:06', q: '3e9c4fd7' }); });   // drill.js まで読み終えてから知らせる
   return { put: put, send: send, stay: function () { return stay; } };
 })();

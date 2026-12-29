@@ -31,8 +31,16 @@ function nearMeasure() {
 }
 addEventListener('resize', function () { nearBand = null; });
 function nearGap(f, l) { return Math.hypot(Math.max(0, Math.abs(f) - NEAR.L), Math.max(0, Math.abs(l) - NEAR.W)); } // 向きがほぼ同じときの、艇と艇のすき間 [m]
+// 今の速度のまま WARN_T 秒進めて、当たりそうか（円の中の印 near_ring.js と共通）。f・l＝相手の前後・左右 [m]、g＝今のすき間
+function nearWarn(S, O, f, l, g) {
+  var c = Math.cos(S.psi), sn = Math.sin(S.psi), co = Math.cos(O.psi), so = Math.sin(O.psi);
+  var vx = (O.u * co - O.v * so) - (S.u * c - S.v * sn), vz = (-O.u * so - O.v * co) - (-S.u * sn - S.v * c), vf = vx * c - vz * sn, vl = -vx * sn - vz * c, warn = g < NEAR.WARN_G;
+  for (var t = 0.2; t <= NEAR.WARN_T + 1e-6 && !warn; t += 0.2) warn = nearGap(f + vf * t, l + vl * t) < NEAR.WARN_G;
+  return warn;
+}
 function nearDraw(dt) {
   var S = world.me.S, R = world.rivals, c = Math.cos(S.psi), sn = Math.sin(S.psi), on = VIEW.near && world.go && !world.me.rt && !PIT.any(world) && Math.hypot(S.u, S.v) > NEAR.MINU;
+  if (NRR.draw(dt, on)) on = false;   // 160回目：円の中に出しているときは、端の印は出さない
   if (on && !nearBand) nearMeasure();
   var put = [];
   for (var i = 0; i < 5; i++) {
@@ -46,9 +54,7 @@ function nearDraw(dt) {
     }
     if (!show) { if (N.on) { N.on = false; N.s = 0; N.el.hidden = true; } continue; }
     // 近さ 0〜1、当たりそうか（今の速度のまま進めた先のすき間）
-    var x = Math.max(0, Math.min(1, (NEAR.R - g) / (NEAR.R - NEAR.FULL)), soon < Infinity ? 1 - 0.6 * soon / NRC.K.T : 0), co = Math.cos(O.psi), so = Math.sin(O.psi);
-    var vx = (O.u * co - O.v * so) - (S.u * c - S.v * sn), vz = (-O.u * so - O.v * co) - (-S.u * sn - S.v * c), vf = vx * c - vz * sn, vl = -vx * sn - vz * c, warn = g < NEAR.WARN_G;
-    for (var t = 0.2; t <= NEAR.WARN_T + 1e-6 && !warn; t += 0.2) warn = nearGap(f + vf * t, l + vl * t) < NEAR.WARN_G;
+    var x = Math.max(0, Math.min(1, (NEAR.R - g) / (NEAR.R - NEAR.FULL)), soon < Infinity ? 1 - 0.6 * soon / NRC.K.T : 0), warn = nearWarn(S, O, f, l, g);
     if (!N.on) { N.on = true; N.hold = NRC.K.HOLD; N.el.hidden = false; N.s = x; }
     N.s += (x - N.s) * Math.min(1, dt * 12);
     if (N.fr !== o.fr) { N.fr = o.fr; var F = FRAMES[o.fr]; N.path.setAttribute('fill', F.main); N.no.textContent = o.fr; N.no.style.color = o.fr === 1 || o.fr === 5 ? '#111' : '#fff'; }

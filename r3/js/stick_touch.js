@@ -6,7 +6,11 @@
 //  ・起きたことを STK.ev に残し、航跡の先頭に書く（走りが途切れた原因を後から見るため）
 var STK = { CANCEL_T: 0.8, RE_T: 1.2, RE_D: 130, PAD: 45, up: null, pts: {}, id: null, wait: 0, ev: [] };
 function stkLog(k, e) { STK.ev.push({ t: world.t, k: k, th: Math.round(IN.th), r: IN.r.toFixed(2), x: e ? Math.round(e.clientX) : '', y: e ? Math.round(e.clientY) : '' }); if (STK.ev.length > 300) STK.ev.shift(); }
-function stkFree(e) { if (e) STK.up = { x: e.clientX, y: e.clientY, t: performance.now() }; STK.id = null; STK.wait = 0; IN.active = false; IN.r = 0; IN.rel = 0; if (!IN.hold && IN.relT <= 0) IN.th = 0; }
+// 159回目：「離しても保持」なら、レバーも離した所のまま。中心から HOLD_R より内側で離したら、ハンドルもレバーも放す。レースの外・待機行動の間は、レバーは保持しない（あとで勝手な起こしにならないように）
+STK.HOLD_R = 0.25;
+function stkHeld() { return !IN.active && IN.hold && !world.me.auto && (IN.r > 0 || !!IN.th); }
+function stkFree(e, drop) { if (e) STK.up = { x: e.clientX, y: e.clientY, t: performance.now() }; STK.id = null; STK.wait = 0; IN.active = false; IN.rel = 0;
+  var c = IN.hold && IN.r < STK.HOLD_R; if (!IN.hold || c || drop || !world.go || PIT.on(world.me)) IN.r = 0; if (c || !IN.hold && IN.relT <= 0) IN.th = 0; }
 function stkNext() { for (var k in STK.pts) return STK.pts[k]; return null; } // まだ触れている別の指
 function stkTake(e) { STK.id = e.pointerId; STK.wait = 0; stickSet(e); }
 function stkDown(e, out) {
@@ -43,7 +47,7 @@ function stkLost(n) { var k = Object.keys(STK.pts); if (k.length <= n) return; i
   k = k.filter(function (q) { return q !== STK.last; }); k.slice(0, k.length + 1 - n).forEach(function (q) { delete STK.pts[q]; }); if (STK.id != null && !STK.pts[STK.id]) { stkLog('離した（届かず）'); stkTake(STK.pts[STK.last]); } }
 ['touchend', 'touchcancel', 'touchstart'].forEach(function (k) { document.addEventListener(k, function (e) { stkN = e.touches.length; setTimeout(function () { stkLost(stkN); }, 50); }, { capture: true, passive: true }); });
 // 画面が隠れたら全部離したことにする
-function stkReset() { STK.pts = {}; if (STK.id != null || STK.wait > 0) { stkLog('画面が隠れた'); stkFree(); } }
+function stkReset() { STK.pts = {}; if (STK.id != null || STK.wait > 0 || stkHeld()) { stkLog('画面が隠れた'); stkFree(null, true); } }
 document.addEventListener('visibilitychange', function () { if (document.hidden) stkReset(); });
 // 毎コマ：取り消しのあと保つ時間を数える
 function stkTick(dt) { if (STK.wait > 0 && STK.id == null) { STK.wait -= dt; if (STK.wait <= 0) { stkLog('時間切れ'); stkFree(); } } }

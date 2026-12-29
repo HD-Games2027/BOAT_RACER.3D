@@ -123,14 +123,16 @@ var TOPV = (function () {
     function labels(w, r, bs, f, dt, sg) {
       var wd = word(f.S, sg) ? wordAt(f.S) : null;   // 点滅の消えている間も場所を空けておく（名札が揺れない）
       var P = bs.map(function (b) { var p = hull(b.S); return { b: b, x: p.x, y: p.y }; }), done = [], hr = Math.max(5, 1.3 * v.sc), t = STG.clock(w); c.textBaseline = 'middle';
+      // 161回目：俯瞰リプレイ（v.fixLab）では、名札をいつも艇の真上に置く。よけて動かさない
+      var UP = v.fixLab ? DIR.slice(0, 1) : DIR, RN = v.fixLab ? 1 : 2;
       P.slice().sort(function (a, b) { return (b.b === f) - (a.b === f) || a.b.fr - b.b.fr; }).forEach(function (p) {
         if (p.x < -20 || p.y < -20 || p.x > v.W + 20 || p.y > v.H + 20) { delete lab[p.b.fr]; return; }
         var me = p.b === f, lr = (v.sc < 5 ? 7.5 : 10) * (me ? 1.3 : 1), o = lab[p.b.fr], best = null, bc = 1e9;
-        for (var ring = 0; ring < 2; ring++) DIR.forEach(function (d, i) {
+        for (var ring = 0; ring < RN; ring++) UP.forEach(function (d, i) {
           var L = (me ? 4.6 : 2.4) * v.sc * (me ? Math.max(1, K.MINPX / 3 / v.sc) : 1) * 0.75 + lr + 4 + (me && sg ? Math.max(0, K.SIGR - 3.45 * v.sc) : 0) + ring * (lr * 2 + 2), x = p.x + d[0] * L, y = p.y + d[1] * L, s = i * 1.2 + ring * 7 - (o && o.k === i + ring * 8 ? 6 : 0);
           if (wd) [-18, 0, 18].forEach(function (q) { s += 4 * Math.max(0, lr + 10 - Math.hypot(wd.x + q - x, wd.y - y)); }); P.forEach(function (q) { if (q !== p) s += 2.2 * Math.max(0, lr + hr - Math.hypot(q.x - x, q.y - y)); }); done.forEach(function (q) { s += 4 * Math.max(0, lr + q.lr + 1 - Math.hypot(q.x - x, q.y - y)); }); if (s < bc) { bc = s; best = { k: i + ring * 8, dx: d[0] * L, dy: d[1] * L }; }
         });
-        if (!o) o = lab[p.b.fr] = { dx: best.dx, dy: best.dy }; var k = 1 - Math.exp(-dt * 9); o.k = best.k; o.dx += (best.dx - o.dx) * k; o.dy += (best.dy - o.dy) * k; done.push({ b: p.b, x: p.x + o.dx, y: p.y + o.dy, px: p.x, py: p.y, lr: lr, me: me, up: best.k === 0 });
+        if (!o || v.fixLab) o = lab[p.b.fr] = { dx: best.dx, dy: best.dy }; var k = 1 - Math.exp(-dt * 9); o.k = best.k; o.dx += (best.dx - o.dx) * k; o.dy += (best.dy - o.dy) * k; done.push({ b: p.b, x: p.x + o.dx, y: p.y + o.dy, px: p.x, py: p.y, lr: lr, me: me, up: best.k === 0 });
       });
       done.reverse().forEach(function (p) {
         var n = p.b.fr, C = BOAT[n], lr = p.lr, m = lr + 6;

@@ -20,11 +20,11 @@ function stickSet(e) {
   var g = stickGeom(), dx = e.clientX - g.cx, dy = g.cy - e.clientY;
   var dist = Math.hypot(dx, dy), rr = Math.min(1, dist / g.R);
   var th = Math.atan2(dx, Math.max(dy, 0)) / D; if (dy < 0) th = dx >= 0 ? 90 : -90;
-  IN.r = rr; IN.th = rr < IN.dz ? 0 : Math.max(-90, Math.min(90, th)); IN.active = true;
+  IN.r = rr; IN.th = rr < IN.dz ? 0 : Math.max(-90, Math.min(90, th)); IN.active = true; IN.rH = rr;
 }
 // 触れている指の管理（触れた・離した・取り消し・2本目）は stick_touch.js
 // 指を離した直後：レバーはすぐ落ち、ハンドルは relT 秒だけそのまま残ってから戻る（ターン中に一瞬離してレバーだけ落とせるように。21回目）
-function stickRelax(dt) { stkTick(dt); if (IN.active || IN.hold || !IN.th) return; IN.rel += dt; if (IN.rel >= IN.relT) IN.th = 0; }
+function stickRelax(dt) { stkTick(dt); if (IN.active || IN.hold && !PIT.on(world.me) || !IN.th) return; IN.rel += dt; if (IN.rel >= IN.relT) IN.th = 0; }
 // 振り返り
 var look = 0, lookT = 0;
 function holdBtn(id, v) {

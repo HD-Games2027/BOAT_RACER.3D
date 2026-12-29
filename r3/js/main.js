@@ -103,6 +103,8 @@ function frame(now) {
   thBar.style.height = (inThr * 100) + '%';
   // スティックのつまみ
   var kr = IN.active ? IN.r : 0, kth = IN.active ? IN.th : (IN.hold ? IN.th : 0);
+  // 158回目：離しても保持しているときは、つまみを離した所に薄く残す（159回目：レバーも保持）。前は中央に描いていて、戻ったように見えた
+  var held = stkHeld() && !(kbTh || kbR) && me.hz == null && !autoOn; if (held) kr = IN.r || Math.max(0.5, IN.rH || 0); knob.style.opacity = held ? 0.55 : '';
   if (!IN.active && (kbTh || kbR)) { kr = kbR; kth = kbTh; }
   if (tcT) { apTag.classList.remove('semi'); apTag.hidden = false; apTag.textContent = tcT; }
   if (me.hz != null && !autoOn) { kr = 1; kth = 0; }   // 61回目：指を離していても全開で直進中

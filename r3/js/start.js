@@ -98,7 +98,8 @@ var STG = (function () {
   // ラインを越えるまでのレバー。thr＝自分の入力か自動運転が出したレバー
   function lever(w, b, thr) {
     var g = b.sg, t = clock(w), S = b.S; if (!g || g.over) return thr;
-    var d = togo(S); if (d <= 0) { g.over = true; g.ovT = w.t; b.A.pre = false; if (S.hs) b.A.ei = 0; return thr; }   // S.hs：斜めの助走の間にたまった「向きのずれ」（自動運転の積分）は、越えたら忘れる
+    var d = togo(S); if (d <= 0) { g.over = true; g.ovT = w.t; b.A.pre = false; b.A.ei = 0; return thr; }   // 163回目：斜めの助走でなくても、いつも消す。ラインまでのハンドルは keep なので、待機行動の間にたまった積分がラインのあとで急に効き、内の艇が外へ約3mふくらんで隣に触れていた
+      // S.hs：斜めの助走の間にたまった「向きのずれ」（自動運転の積分）は、越えたら忘れる
     if (b.auto || b.wd != null) { // 56回目b：欠場の手動の艇も自動で起こす
       b.A.pre = true; if (b.A.hold == null) b.A.hold = S.z;      // 越えるまでは自分の進路をまっすぐ
       // 38回目：起こす前（微速）は速さを微速の値として見積もる。隣の波で微速が少し速くなると、表の「全開で加速し始めた所」と取り違えて、残りの時間を短く見ていた（3号艇が2号艇の波で約0.03秒遅れた）

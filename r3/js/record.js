@@ -10,12 +10,13 @@ function recRow(t) {
     f(S.wvVent || 0, 2), f(S.wvLift || 0, 2), f(S.wvI || 0, 2), Math.round((S.wvCapNow == null ? 1 : S.wvCapNow) * 100), f(EV.jRow, 0), f(EV.mkRow, 0), f((S.phi || 0) / D, 1), f(S.bar || 0, 2), f(S.sv || 0, 2)].concat(R.map(function (o) { return [f(o.S.x, 1), f(o.S.z, 1), f(o.S.psi / D, 0), f(o.S.u, 1), f(o.S.wvVent || 0, 2), Math.round(o.S.thr * 100), Math.round((o.S.wvCapNow == null ? 1 : o.S.wvCapNow) * 100), f(o.S.side, 2), o.A.mode === 'turn' ? f(o.A.opn || 0, 2) : 0, f(o.S.jRow || 0, 0), o.S.jRow ? o.S.jWho : 0, o.A.yld || 0, o.A.ep && o.A.ep.k === o.A.k ? f(o.A.ep.eT, 1) : '', o.rsRow || 0].join(','); })).join(','));
   WLD.clearRow(world);
   if (REC.length > (race ? REC_RACE : REC_MAX)) REC.shift();
+  if (race && !race.snapF && race.es.some(function (e) { return e.b === world.me && e.fin != null; })) { race.snapF = true; recSnap(); }   // 156回目：自分がゴールしたら、いったん残す
 }
 function recText() {
   var R = world.rivals;
   var head = race ? 'レース（' + race.laps + '周）　順位 ' + race.order.map(function (e) { return e.b.fr + '号艇' + (e.fin != null ? '=' + (e.fin - race.t0).toFixed(2) + 's' : '=走行中'); }).join(' ') + '　自分は' + world.me.fr + '号艇　時計の0は t=' + (race.t0 == null ? '-' : (race.t0 - world.t0).toFixed(2)) + (world.sg ? '（大時計の0秒）' + (world.me.pt ? '　ピット離れから（t=0がピット離れ）' + (world.me.pt.late ? '・待機位置に間に合わず移した' : '') : '') + (race.fouls.length ? '　不良航法 ' + race.fouls.map(function (f) { return (f.t - world.t0).toFixed(1) + '秒 ' + f.a + '→' + f.b + '号艇 ' + f.k + '（相手の減速' + f.dv.toFixed(0) + 'km/h・横' + f.push.toFixed(1) + 'm・向き' + f.turn.toFixed(0) + '°）'; }).join(' ') : '　不良航法なし') + '　スタート ' + race.es.map(function (e) { var g = e.b.sg; return e.b.fr + '号艇=ST' + STG.stText(RACE.stOf(race, e), e.dq) + '/起こし' + (g.oko == null ? '-' : g.oko.toFixed(2)); }).join(' ') : '') : '練習';
   return ['# 一人称3D 航跡 ' + new Date().toLocaleString('ja-JP'), '# ' + head,
-    '# MOTOR_MAX_DEG=' + P.MOTOR_MAX_DEG + ' LIN_DEG=' + P.LIN_DEG + ' MOTOR_RATE=' + P.MOTOR_RATE + ' 不感帯=' + Math.round(IN.dz * 100) + '% 距離30%のレバー=' + (IN.knee ? IN.knee * 100 + '%' : '直線') + ' 全開の帯=' + Math.round(IN.full * 100) + '%から 保持=' + (IN.hold ? 1 : 0) + ' 離した後のハンドル=' + IN.relT + 's 手動の対応=' + [45, 60, 75, 90].map(function (a) { return a + '°→' + Math.abs(SLOW.hand(PH, a) / D).toFixed(0) + '°'; }).join('・') + ' 走りの版=' + SIM.VER, stkText(),
+    '# MOTOR_MAX_DEG=' + P.MOTOR_MAX_DEG + ' LIN_DEG=' + P.LIN_DEG + ' MOTOR_RATE=' + P.MOTOR_RATE + ' 不感帯=' + Math.round(IN.dz * 100) + '% ハンドルの効き方=' + (SLOW.K.CV || '今まで') + ' 緩めたとき=' + (P.digC0 === P.digCq ? '今まで' : P.digC0 + '/' + P.digCq) + ' 距離30%のレバー=' + (IN.knee ? IN.knee * 100 + '%' : '直線') + ' 全開の帯=' + Math.round(IN.full * 100) + '%から 保持=' + (IN.hold ? 1 : 0) + ' 離した後のハンドル=' + IN.relT + 's 手動の対応=' + [45, 60, 75, 90].map(function (a) { return a + '°→' + Math.abs(SLOW.hand(PH, a) / D).toFixed(0) + '°'; }).join('・') + ' 走りの版=' + SIM.VER, stkText(),
     '# 1M=(150,0) 2M=(-150,0) マークの間の帯z=0(±' + CRS.WALL_HALF + '、x=' + CRS.BUOY_X + '〜' + CRS.POLE_X + 'は開いている) スタンド側=+z 座標[m] 向き[°]0=+x方向・左回りが+',
     '# t秒,x,z,向き,前速m/s,横速m/s(+左),回頭°/s(+左),モーター°(+左),スティック°(+右),レバー%,サイド0-1,自動運転0/1（2＝技ターンの自動）,セミ(0=OFF 1=ON 2=出口の補助中 3=当て舵の補助中)',
     '# 自動運転の設定：2D版の進路ルール＋14回目（進路は出口から考え続ける・好み±' + AP.K.P_OFF + 'm・並ぶ艇を越えない・内に並ばれたら待つ・引き波は損で比べる・迫られた先頭は締める・前と同じ線ならずらす・ブイ際の艇の後ろなら外へ振る）ターンマークの当たり判定あり基準の線' + AP.C.LANE + 'm 切り始め' + AP.C.TRIG + '° 落とすレバー' + Math.round(AP.C.DROP_LEV * 100) + '% 落とす時間' + AP.C.DROP_T + 's（ap列=1が自動運転中）',
@@ -33,10 +34,18 @@ var LAST_KEY = 'fpvLastTrack', lastTrack = null;
 try { lastTrack = localStorage.getItem(LAST_KEY); } catch (e) {}
 // 艇やモードを変える前・記録を消す前に呼ぶ。走り始めたレースだけ、1レースにつき1回残す
 function recKeep() {
-  if (!race || race.kept || !world.go || REC.length < 20) return;
-  race.kept = true; lastTrack = recText();
-  try { localStorage.setItem(LAST_KEY, lastTrack); } catch (e) {}
+  if (recSnap()) race.kept = true;
 }
+// 156回目：今のレースを、ここまでの分で残す（このあとも走り続ければ、次に残すときに全部入りで上書きする）。自分のゴール・画面が隠れたとき・recKeep から呼ぶ
+//  前は、全艇のゴールかやり直しまで残さなかったので、その前にアプリを閉じると、開き直したあとに前のレースが出ていた
+function recSnap() {
+  if (!race || race.kept || !world.go || REC.length < 20) return false;
+  lastTrack = recText();
+  try { localStorage.setItem(LAST_KEY, lastTrack); } catch (e) { try { localStorage.removeItem(LAST_KEY); localStorage.setItem(LAST_KEY, lastTrack); } catch (x) {} }   // 入りきらないときは、古い記録を消してから
+  return true;
+}
+document.addEventListener('visibilitychange', function () { if (document.hidden) recSnap(); });
+addEventListener('pagehide', recSnap);
 // レース中・ゴール後なら今のレース、それ以外は直前のレース。なければ null
 function raceTrack() { return race && world.go && !race.kept && REC.length ? recText() : lastTrack; }
 // 文字をコピーする。msg：結果を書く要素、box：コピーできないときに出す枠、ok：できたときの文
