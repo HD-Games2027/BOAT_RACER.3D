@@ -1,0 +1,23 @@
+// ---------- 更新のお知らせ：遊び方が変わる更新だけ、起動したとき表紙のウインドウで説明する（2026-12-29 依頼） ----------
+// 書き足し方：LIST の先頭に1つ足す。id は日付＋記号で、前より後ろの順になる文字にする（読んだ所を id で覚える）。細かい直しは載せない
+//  its：t 見出し、was 前（なければ省く）、now 今、how 遊び方への影響
+// 読んだ印はセーブと同じようにアカウントにも置くので、別の端末でも1回だけ。初めての人（セーブなし）には出さず、読んだことにする（授業で今の遊び方を習うため）
+const NEWS = (() => {
+  const KEY = 'hagashira.news', MAX = 3;   // 久しぶりに開いた人に出すのは、新しい方から MAX 回分まで
+  const LIST = [
+    { id: '2026-12-29a', d: '12/29', t: 'スタートの黄色いバーが変わりました', its: [
+      { t: 'バーの意味', was: '全開のままなら、0秒ちょうどにラインへ着く位置', now: '起こしの目安どおりに起こした艇が、いまいる位置',
+        how: 'バーに合わせると、STは0ではなく、あなたのスタート能力の平均くらいになります。もっと早いSTを狙うときは、大時計とスタートラインを見て、自分で攻めてください。' }] }
+  ];
+  const itH = x => `<div class="nwi"><b>${x.t}</b><dl>${x.was ? `<dt>前</dt><dd>${x.was}</dd>` : ''}<dt class="nw">今</dt><dd>${x.now}</dd></dl><p>${x.how}</p></div>`;
+  // 表紙が出ていて、まだ読んでいないお知らせがあれば出す。データの確認が終わってから呼ぶ
+  function open() {
+    const rd = store.get(KEY) || '', L = LIST.filter(n => n.id > rd).slice(0, MAX); if (!L.length || document.querySelector('.rvmodal')) return;
+    const done = () => store.set(KEY, LIST[0].id);
+    if (!CR.summary()) return done();
+    const el = document.createElement('div'); el.className = 'rvmodal';
+    el.innerHTML = `<div role="dialog" aria-modal="true" aria-label="更新のお知らせ"><div class="rvt">更新のお知らせ</div>${L.map(n => `<h3>${n.t}<small class="nwd">${n.d}</small></h3>${n.its.map(itH).join('')}`).join('')}<div class="cta" style="margin:12px 0 0"><button class="btn primary">わかった</button></div></div>`;
+    document.body.appendChild(el); el.querySelector('button').onclick = () => { done(); el.remove(); };
+  }
+  return { open };
+})();

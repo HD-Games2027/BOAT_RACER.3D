@@ -317,4 +317,10 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 input, textarea { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 input[type=range] { touch-action: auto; }
 .limst { width: 100%; margin: 8px 0 0; } table.limst th { text-align: left; white-space: nowrap; } table.limst td { font-size: 12px; white-space: normal; text-align: left; } .limst tr.on { background: #f6f3ff; } .limst tr.on th { color: #5f3dc4; }
+/* 更新のお知らせ（14c_news.js） */
+.rvmodal > div:has(.nwi) > .cta { position: sticky; bottom: -12px; padding: 8px 0 12px; margin-bottom: -12px !important; background: #fff; }   /* 低い画面でも「わかった」が見える */
+.nwd { margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--muted); }
+.nwi { border: 1px solid rgba(15,29,38,.16); border-radius: 10px; padding: 9px 11px; margin: 8px 0; font-size: 14px; line-height: 1.6; } .nwi p { margin: 6px 0 0; }
+.nwi dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 8px; margin: 5px 0 0; } .nwi dd { margin: 0; }
+.nwi dt { align-self: start; margin-top: 2px; padding: 0 7px; border-radius: 4px; font-size: 12px; font-weight: 900; background: #e9edf0; color: #55636c; } .nwi dt.nw { background: #ffd84a; color: #3a2c00; }
 .r3trk{display:none!important}   /* 航跡の書き出しは開発用 */
