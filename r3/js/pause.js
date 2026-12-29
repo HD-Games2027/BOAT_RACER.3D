@@ -8,7 +8,7 @@ var PAUSE = (function () {
   function set(k) { if (k === on) return; on = k; bx.hidden = !k; bt.textContent = k ? '再開' : '一時停止'; MSND.hold(k); }
   bt.addEventListener('click', function () { if (live()) set(true); });
   // 止めている間は、画面全体を覆ってほかの操作を受けない。元のボタンの場所を押しても再開する
-  bx.addEventListener('click', function (e) { var r = bt.getBoundingClientRect(); if (e.target.tagName === 'BUTTON' || e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) set(false); });
+  bx.addEventListener('click', function (e) { var r = bt.getBoundingClientRect(); if (e.target.id === 'gear') return; if (e.target.tagName === 'BUTTON' || e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) set(false); });
   addEventListener('keydown', function (e) { if ((e.key === 'p' || e.key === 'P' || e.key === 'Escape') && !e.repeat && live() && !(document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))) set(!on); });   // PC：2D版と同じ P・Esc
   // 毎コマ（main.js のループの初め）。止まっていれば true
   function frame() { var k = live(); if (bt.hidden === k) bt.hidden = !k; if (on && !k) set(false); return on; }

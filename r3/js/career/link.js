@@ -37,14 +37,14 @@ var R3L = (function () {
   // 遊ぶ人の設定（親のトップの「操作の設定」。レースと授業の両方で受け取る）。3D版の設定の欄に入れて、元の処理に任せる。開発用の数字は出さない
   function opts(o) {
     function put1(id, v, ev) { var el = document.getElementById(id), ck = el.type === 'checkbox'; if (ck ? el.checked === v : el.value === v) return; if (ck) el.checked = v; else el.value = v; el.dispatchEvent(new Event(ev)); }
-    put1('vDev', false, 'change'); put1('sCurve', '', 'change'); put1('sCoast', '', 'change'); put1('vRing', false, 'change');   // 154・155・157・160回目の試作は、が選ぶまで「今まで」・切
+    put1('vDev', false, 'change'); put1('sCurve', 'mix', 'change'); put1('sCoast', 'soft2', 'change'); put1('vRing', true, 'change');   // ハンドルは半々・緩めは曲がりながらも・近くの艇は円の中（決定 2026-12-29）。選択肢には出さないので、端末に前の値が残っていても、いつもこれにする
     if (!o) return;
     put1('sKnee', o.knee, 'change'); put1('sDz', o.dz, 'input'); stay = o.rel === 'stay'; lvb = o.rel === 'hold'; put1('sHold', o.rel === 'hold', 'change'); if (o.rel !== 'hold' && !stay) put1('sRel', o.rel, 'input');
     put1('vTurn', o.turn === '1', 'change'); put1('vNear', o.near === '1', 'change'); put1('vShake', o.shake === '1', 'change'); put1('sQ', o.q, 'change'); if (o.snd != null) put1('sSnd', o.snd, 'input');
   }
   // 条件を入れて、スタート前の状態にする（レースと、養成所の授業 drill.js の両方で使う）
   function put(q) {
-    var o = q.opt, k = 0; free0();
+    var o = q.opt, k = 0; free0(); o.coach = false;   // 師匠のお手本：小回り防止ブイに当たる不具合が直るまで出さない（2026-12-29）
     CRB.put(world, q); WLD.setCap(world, o.cap);
     q.nos.forEach(function (n, j) { if (j + 1 !== o.meFr) RV_NO[k++] = n; });
     paintBoat(o.meFr, q.nos[o.meFr - 1]); world.me.fr = o.meFr; world.me.auto = false;
@@ -79,6 +79,6 @@ var R3L = (function () {
     try { if (m.r3 === 'race' || m.r3 === 'drill') opts(m.set); if (m.r3 === 'race') load(m); if (m.r3 === 'replay') replay(m); } catch (x) { send({ r3: 'bad', key: m.key, e: String(x.message || x) }); throw x; }
     requestAnimationFrame(function () { requestAnimationFrame(function () { send({ r3: 'shown', key: m.key }); }); });   // 中身を描き終えた。親はここで準備の幕を外す
   });
-  addEventListener('load', function () { send({ r3: 'ready', v: '12/29 12:06', q: '3e9c4fd7' }); });   // drill.js まで読み終えてから知らせる
+  addEventListener('load', function () { send({ r3: 'ready', v: '12/29 14:24', q: 'cc89e667' }); });   // drill.js まで読み終えてから知らせる
   return { put: put, send: send, stay: function () { return stay; } };
 })();

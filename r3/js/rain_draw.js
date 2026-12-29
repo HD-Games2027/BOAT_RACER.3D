@@ -1,6 +1,7 @@
 // 一人称3D — 雨の見た目（RAINV、122回目）：落ちてくる雨・遠くのかすみ・空と水面の色・ヘルメットのシールドに当たって流れる雨粒。世界は読むだけで、走りには影響しない
 // ※ 雨の強さの段階と雨量は env.js（ENV.RAIN）。見え方は雨量 R [mm/h] から計算する
 //  ・遠くの見え方：雨が光をさえぎる割合 σ＝0.16·R^0.74 [1/km]（Shipley ら 1974 の実測の式）。強い雨は 1km 先で約2割、激しい雨は約7%しか景色が残らない。ふだんのかすみに掛け合わせる
+//    168回目：それに、もや・しぶきの分 MIST を足す。景色が2割だけ残る距離は、小雨 約390m・雨 約285m・強い雨 約180m・激しい雨 約110m（晴れは約500m）。CPUの走りと真上の画は変わらない
 //  ・雨粒の大きさと数：マーシャル・パルマーの分布 N＝8000·exp(−Λd) [個/m³/mm]、Λ＝4.1·R^−0.21。真ん中の大きさ 3.67/Λ mm。落ちる速さ 9.65−10.3·exp(−0.6d) [m/s]（アトラスら 1973）
 //  ・シールドの雨粒：向かってくる空気と落ちる速さで当たる数が決まり、重さ・空気に押される力・表面張力で留まる力の差で流れる。止まっていれば下へ、走れば上へ流れる
 //  ・冬の開催（world.opt.month が12・1・2）は雪（145回目）：雪片は遅く落ち、風に流される。遠くは雨よりずっと見えにくい。シールドに当たった雪はすぐ溶けて水の粒になり、あとは雨粒と同じに流れる。水面では溶けて消えるので輪は出ない
@@ -23,7 +24,8 @@ var RAINV = (function () {
       EXP: 1 / 220, PX: 2.8,                 // 雪は1片ずつの形が見えるように、線にする時間を短く [s]・見える大きさの下限を大きく [画素]（どちらも見やすさのための仮）
       HIT: 0.3, MELT: 1.2                    // 軽いので空気と一緒によけていき、シールドに当たるのは一部（仮）・当たってから溶けるまで [s]（仮）
     },
-    FILM: 0.14                               // 激しい雨の中を全速で走るとき、シールドの水の膜で景色が白くなる割合（仮）
+    MIST: [0, 2, 4, 7, 12],                  // 168回目（の決定 2026-12-29「雨天時の視界を悪くする」）：雨と一緒に出る、もや・水しぶきの細かい粒が光をさえぎる割合 [1/km]（仮。雨粒だけの式では、300m先のマークもほとんどかすまない）
+    FILM: 0.2, FILMP: 0.6                    // 激しい雨の中を全速で走るとき、シールドの水の膜で景色が白くなる割合・弱い雨での減り方（仮。168回目：0.14・1→）
   };
   var SKY0 = SKY.clone(), FOG0 = FOG.clone(), SEA0 = SEASKY.clone(), SK1 = new THREE.Color(0x98a5ac), FG1 = new THREE.Color(0xa3afb5), NEAR = SEA.x, FAR = SEA.y, SUN0 = sun.intensity, AMB0 = skyLight.intensity;
   var SKS = new THREE.Color(0xaeb8be), FGS = new THREE.Color(0xc2cbd0);   // 雪の日の空・かすみ（雨より白い）
@@ -33,6 +35,7 @@ var RAINV = (function () {
   // c＝世界の条件（ENV.cond）。雨なしなら、前とまったく同じ見た目
   function set(c) {
     lv = c && c.rain || 0; var cl = !lv && !!(c && c.cloud); var F = ENV.falls(world.opt.month), top = F[4].mm, Q = K.SNOW; snow = !!lv && ENV.winter(world.opt.month); R = F[lv].mm; var L = lam = snow ? 2.55 * Math.pow(R, -0.48) : 4.1 * Math.pow(R || 1, -0.21), sig = !R ? 0 : (snow ? Q.EA * Math.pow(R, Q.EB) : 0.16 * Math.pow(R, 0.74)) / 1000, k = lv ? 0.35 + 0.65 * Math.pow(R / top, 0.5) : cl ? 0.28 : 0;   // 曇りは小雨より少し明るい灰色
+    if (lv) sig = Math.max(snow ? sig : 0, (0.16 * Math.pow(R, 0.74) + K.MIST[lv]) / 1000);   // 雪は、もとの式のほうが見えにくければそのまま
     D50 = 3.67 / L; fall = 9.65 - 10.3 * Math.exp(-0.6 * D50); nDrop = R ? 8000 / L * Math.exp(-L) : 0; nVis = R ? 8000 / L * Math.exp(-L * K.DV) : 0; dMin = K.DV;
     if (snow) { fall = Q.FALL; dMin = Q.D1; nDrop = 3800 * Math.pow(R, -0.87) / L * Math.exp(-L * Q.D1); nVis = nDrop * Q.HIT; }
     wind.x = !c ? 0 : c.dir === 'tail' ? c.ws : c.dir === 'head' ? -c.ws : 0; wind.z = !c ? 0 : c.dir === 'left' ? c.ws : c.dir === 'right' ? -c.ws : 0;
@@ -124,7 +127,7 @@ var RAINV = (function () {
     }
     // 描く
     if (!spr) { spr = sprite(); flk = flake(); tail = tailSprite(); } c2.clearRect(0, 0, W, H);
-    film += (K.FILM * Math.min(1, R * flux / (45 * 22)) - film) * Math.min(1, dt * 2); if (film > 0.004) { c2.fillStyle = 'rgba(205,216,221,' + film.toFixed(3) + ')'; c2.fillRect(0, 0, W, H); }
+    film += (K.FILM * Math.pow(Math.min(1, R * flux / (45 * 22)), K.FILMP) - film) * Math.min(1, dt * 2); if (film > 0.004) { c2.fillStyle = 'rgba(205,216,221,' + film.toFixed(3) + ')'; c2.fillRect(0, 0, W, H); }
     for (i = 0; i < V.length; i++) {
       o = V[i]; var X = W / 2 + o.x * px, Y = H / 2 + o.y * px, gone = Math.abs(o.x) > hw + 0.006 || Math.abs(o.y) > hh + 0.006, r = (o.r + K.PUP) * px * 1.18, sp = Math.hypot(o.vx, o.vy), st = 1 + Math.min(1.6, sp * 5);
       if (o.hit > 0) { // 叩きつけられた瞬間：しぶきの細かい粒が輪になって飛び散る

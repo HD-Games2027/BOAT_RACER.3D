@@ -297,6 +297,12 @@ body.vic>*:not(#cv):not(#rainCv):not(#vicUI){display:none!important}
 
 /* 進行方向の円の中の近くの艇（near_ring.js） */
 #velMark .nr path{stroke:rgba(255,255,255,.85);stroke-width:1.4}#velMark .nr.ok path{stroke:#35f07a;stroke-width:4}#velMark .nr.bad path{stroke:#ff3b30;stroke-width:5;animation:auB .4s steps(1) infinite}
+/* 師匠のお手本（coach_draw.js） */
+#coachPt,#coachNx{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;pointer-events:none;box-sizing:border-box}
+#coachPt{background:rgba(255,40,32,.38);border:4px solid #ff2a20;box-shadow:0 0 0 1.5px rgba(255,255,255,.75),0 0 10px rgba(255,40,30,.8)}
+#coachNx{border:3px dashed #ff7a70}
+#coachPt[hidden],#coachNx[hidden]{display:none}
+#stickCap.coach{font-size:13px;font-weight:700;opacity:1;text-shadow:0 1px 3px #000}
 </style>
 <style>
 /* 真上から見た画：上に重ねる情報（2D版の theme.css の見た目：すりガラス・角丸）。クラス名は tv- で始め、3D版の画面とぶつからないようにする */
@@ -368,12 +374,12 @@ body.topv #mapWrap { top: calc(64px + env(safe-area-inset-top)); }
   <label>モーターが首を振る速さ <span class="v" id="sRateV"></span></label>
   <input type="range" id="sRate" min="20" max="180" step="5" value="60">
   <label>ハンドルの効き方（スティックの角度とモーター角）</label>
-  <select id="sCurve"><option value="">今まで（30°で1.9°・60°で16°）</option><option value="lin">直線（5°まで0、30°で10.3°・60°で22.6°）</option><option value="mix">半々（5°まで0、30°で6.7°・60°で18.6°）</option><option value="sq">2次（5°まで0、30°で3.0°・60°で14.7°）</option></select>
+  <select id="sCurve"><option value="">前の形（30°で1.9°・60°で16°）</option><option value="lin">直線（5°まで0、30°で10.3°・60°で22.6°）</option><option value="mix">半々（標準。5°まで0、30°で6.7°・60°で18.6°）</option><option value="sq">2次（5°まで0、30°で3.0°・60°で14.7°）</option></select>
   <label>レバーを緩めたときの減り方（全艇に同じ）</label>
-  <select id="sCoast"><option value="">今まで（80km/hで放すと1秒後44km/h）</option><option value="soft">まっすぐのときだけゆるめる（1秒後63km/h）</option><option value="soft2">曲がりながらもゆるめる</option></select>
-  <small>シミュレーション（集計）は、いつも「今まで」で計算します。</small>
+  <select id="sCoast"><option value="">前の減り方（80km/hで放すと1秒後44km/h）</option><option value="soft">まっすぐのときだけゆるめる（1秒後63km/h）</option><option value="soft2">曲がりながらもゆるめる（標準）</option></select>
+  <small>シミュレーション（集計）は、いつも標準で計算します。</small>
   <label>レバーの握り方（中心からの距離とレバー）</label>
-  <select id="sKnee"><option value="0">直線（距離30%で27%。今まで）</option><option value="0.5">早め（距離30%で50%）</option><option value="0.7">もっと早め（距離30%で70%）</option></select>
+  <select id="sKnee"><option value="0">直線（距離30%で27%）</option><option value="0.5">早め（標準。距離30%で50%）</option><option value="0.7">もっと早め（距離30%で70%）</option></select>
   <label>中心の不感帯 <span class="v" id="sDzV"></span></label>
   <input type="range" id="sDz" min="0" max="25" step="1" value="10">
   <label><input type="checkbox" id="sVel" checked> 実際に進んでいる方向の印を表示（円の位置＝進んでいる方向。白い艇＝艇首、左の目盛り＝2M・右の目盛り＝1M、次のマークの側が黄色）</label>
@@ -382,12 +388,21 @@ body.topv #mapWrap { top: calc(64px + env(safe-area-inset-top)); }
   <small>進行方向の円の中で、もう戻してよいと円が緑になり「戻す」と出ます。</small>
   <label>指を離したあとハンドルが残る時間 <span class="v" id="sRelV"></span></label>
   <input type="range" id="sRel" min="0" max="1.5" step="0.1" value="0.5">
+  <label>師匠のお手本（手動のとき）</label>
+  <select id="coShow"><option value="both">水面の線と、スティックの赤い印</option><option value="line">線だけ</option><option value="mark">赤い印だけ</option><option value="off">出さない</option></select>
+  <label>師匠の得意戦法</label>
+  <select id="coTac"><option value="sen">逃げ</option><option value="sashi">差し</option><option value="makuri">まくり</option></select>
+  <label>師匠の性格</label>
+  <select id="coPr"><option value="0.2">慎重</option><option value="0.5">ふつう</option><option value="0.8">強気</option></select>
+  <label>赤い印を先に動かす時間</label>
+  <select id="coLead"><option value="0.25">短い（0.25秒先）</option><option value="0.4">ふつう（0.4秒先）</option><option value="0.55">長い（0.55秒先）</option></select>
+  <small>赤い丸に指を合わせると、師匠の走りになります。線の白は握る所、オレンジはレバーを緩める所、赤い帯は切り始めです。</small>
   <label><input type="checkbox" id="sHold"> 指を離しても、ハンドルとレバーをずっと保持（スティックの中央に触れて離すと放す）</label>
   <label>モーター音 <span class="v" id="sSndV"></span></label>
   <input type="range" id="sSnd" min="0" max="100" step="5">
   <label>画質 <span class="v" id="qNow"></span></label>
   <select id="sQ"><option value="auto">自動</option><option value="high">高</option><option value="mid">中</option><option value="low">低</option></select>
-  <small>スティック：中心から離すほど握る／左右の角度でハンドル。点線の内側は「今まで」ならハンドルと1:1、ほかの3つなら遊び（0°）。外へ行くほど大きく切れる。目盛りの数字はモーター角。</small>
+  <small>スティック：中心から離すほど握る／左右の角度でハンドル。点線の内側は、「前の形」ならハンドルと1:1、ほかの3つなら遊び（0°）。外へ行くほど大きく切れる。目盛りの数字はモーター角。</small>
   <small>セミ：切ったままでも次の直線の向きで止まるよう先回りして戻す。スティックを中央寄りにすると、余計な回頭を反対へ当てて止める。PCは S キー。</small>
   </div>
   <div class="tab" id="tAp" hidden>
@@ -455,7 +470,7 @@ body.topv #mapWrap { top: calc(64px + env(safe-area-inset-top)); }
   <small>前の艇の真後ろの泡の中では、プロペラの推力が落ちます。泡で水が軽くなる分、艇底の摩擦も減ります。泡が濃いほど強く効き、ターンの出口の加速も鈍ります（36km/hより遅いときは、遅いほど弱まります）。波の高さの影響は、これとは別に計算しています。</small>
   <label><input type="checkbox" id="rvHit" checked> ぶつかり（接触）</label>
   <label><input type="checkbox" id="vNear" checked> 近くの艇マーク（画面に映らない横・後ろの艇を左右の端に出す）</label>
-  <label><input type="checkbox" id="vRing"> 近くの艇を、進行方向の円の中に出す（艇の形と色だけ。画面の端の印の代わり）</label>
+  <label><input type="checkbox" id="vRing" checked> 近くの艇を、進行方向の円の中に出す（艇の形と色だけ。画面の端の印の代わり）</label>
   <label><input type="checkbox" id="vShake" checked> 引き波で画面を揺らす（酔うときは外す）</label>
   <small>レース：ピットを離れ、小回り防止ブイと2マークを左に回ってコースに入ります（飛ばせます）。1〜3号艇はスロー、4〜6号艇はダッシュの待機位置から、大時計で起こしてスタートします（0秒より前に越えるとF、1秒より遅いと出遅れ。どちらも失格扱いで最後まで走れます）。</small>
   <small>相手の艇：同じ物理・同じ入力（スティックとレバー）で走ります。先マイ＝線16m・左前46°で60%に0.8秒／まくり＝線22m・46°で全開のまま（すぐ内の艇が下がって先行艇との間が6m以上空いていれば、マークの16m手前で60%に放して切り込む「まくり差し」）／差し＝線10m・マークの20m手前で30%に0.8秒。内の艇と並んでいたら、60m手前から落として待ち、後ろを差す。1周1Mで外にいる差しの艇（主に3〜6コース）は、握ったまま早めに切って斜めに入る・内へ寄せてから差す・そのまま外を回る、などから先読みで選ぶ。差しの艇も、1周1Mの手前（マークの60m手前まで）ですぐ内の艇より1艇身以上前に出ていれば、まくりに変える。前に自分がいると追突しないようレバーを緩めますが、横からは避けません。</small>
@@ -516,7 +531,7 @@ window.R3LD = 1;
   addEventListener('load', function () { late = true; });
   function next() {
     if (i === L.length) { if (late) dispatchEvent(new Event('load')); return; }   // 取り直しで遅れたときは、読み終わりの合図をもう一度出す
-    var s = document.createElement('script'); s.src = L[i][0] + '?v=3e9c4fd7' + (n ? '-' + n : ''); s.onerror = again;
+    var s = document.createElement('script'); s.src = L[i][0] + '?v=cc89e667' + (n ? '-' + n : ''); s.onerror = again;
     s.onload = function () { if (!window[L[i][1]]) return again(); i++; n = 0; next(); }; document.body.appendChild(s);
   }
   function again() {

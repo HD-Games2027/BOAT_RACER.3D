@@ -17,14 +17,14 @@ bindRange('sDz', function (v) { return v + '%'; }, function (v) { IN.dz = v / 10
 bindRange('sRel', function (v) { return v.toFixed(1) + '秒'; }, function (v) { IN.relT = v; });
 var showVel = true;
 document.getElementById('sVel').addEventListener('change', function (e) { showVel = e.target.checked; });
-try { var cv0 = JSON.parse(localStorage.getItem('fpvCurve') || '""'); if (SLOW.CV[cv0]) SLOW.K.CV = cv0; } catch (e) {}   // 154回目：スティックの角度→モーター角の形
+try { var cv0 = JSON.parse(localStorage.getItem('fpvCurve') || 'null'); if (cv0 === '' || SLOW.CV[cv0]) SLOW.K.CV = cv0; } catch (e) {}   // 154回目：スティックの角度→モーター角の形
 document.getElementById('sCurve').value = SLOW.K.CV;
 document.getElementById('sCurve').addEventListener('change', function (e) { SLOW.K.CV = e.target.value; UTL.save('fpvCurve', SLOW.K.CV); drawStick(); });
 // 155回目：レバーを緩めたときの減り方（全艇に同じ。比べるための試作）
 //  [まっすぐのとき digC0, 横に滑っているとき digCq]。soft2（157回目）＝曲がりながら緩めたときの抵抗も弱める
-var CST = { '': [P.digC0, P.digCq], soft: [1.0, P.digCq], soft2: [1.0, 3.0] };
+var CST = { '': [8.204, 8.204], soft: [1.0, 8.204], soft2: [P.digC0, P.digCq] };   // 170回目から soft2 が標準（phys.js の値そのもの）。端末で選んである人は、その選択のまま
 function coastSet(k) { var c = CST[k] || CST['']; P.digC0 = c[0]; P.digCq = c[1]; }
-(function () { var el = document.getElementById('sCoast'), k = ''; try { k = JSON.parse(localStorage.getItem('fpvCoast') || '""'); } catch (e) {} el.value = CST[k] ? k : ''; coastSet(el.value); el.addEventListener('change', function () { coastSet(el.value); UTL.save('fpvCoast', el.value); }); })();
+(function () { var el = document.getElementById('sCoast'), k = 'soft2'; try { k = JSON.parse(localStorage.getItem('fpvCoast') || '"soft2"'); } catch (e) {} el.value = CST[k] ? k : 'soft2'; coastSet(el.value); el.addEventListener('change', function () { coastSet(el.value); UTL.save('fpvCoast', el.value); }); })();
 document.getElementById('sKnee').value = String(IN.knee);
 document.getElementById('sKnee').addEventListener('change', function (e) { IN.knee = +e.target.value; UTL.save('fpvKnee', IN.knee); drawStick(); });   // 77回目：スティックの距離→レバーの形
 // 158回目：保持のチェックも端末に残す

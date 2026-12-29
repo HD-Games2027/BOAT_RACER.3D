@@ -1,4 +1,4 @@
-// 一人称3D — 近くの艇を「進行方向」の円の中に出す（NRR、160回目。試作：設定「操作」で切り替え）
+// 一人称3D — 近くの艇を「進行方向」の円の中に出す（NRR、160回目。165回目から標準。設定で切れる）
 // ※ 画面のファイルはページ全体で変数を共有する（vel_dir.js・near_draw.js の後に読む）。走りには手を出さない
 //  ・真ん中の自分の艇（上が艇首）のまわりに、近くの艇を実際の位置・向き・大きさの比で、艇の形と色だけの半透明で出す。番号は出さない
 //  ・近いほど濃い。当たりそうなときは、画面の端の印と同じ決まり（near_draw.js の nearWarn）でフチを赤（自分の不良航法になりそう）か緑に
@@ -11,7 +11,7 @@ var NRR = (function () {
   function hide(e) { if (e.on) { e.on = false; e.g.style.display = 'none'; } }
   // 円が画面に出ていて、設定が入っているときだけ。使えないときは false（near_draw.js が端の印を出す）
   function draw(dt, go) {
-    var ok = VIEW.ring && vm.style.display !== 'none'; mode(ok); if (!ok) return false;
+    var ok = VIEW.nbr && vm.style.display !== 'none'; mode(ok); if (!ok) return false;
     var S = world.me.S, R = world.rivals, c = Math.cos(S.psi), n = Math.sin(S.psi);
     E.forEach(function (e, i) {
       var o = go && R[i] && !R[i].rt ? R[i] : null; if (!o) return hide(e);

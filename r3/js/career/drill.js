@@ -38,7 +38,7 @@ var DRL = (function () {
   function card(o) {
     shut(); paused = true; say('');
     var ck = document.getElementById('stClock'), ht = document.getElementById('stHint'); if (o.clk) ck.hidden = false; document.body.classList.toggle('drck', !ck.hidden); document.body.classList.toggle('drht', !ck.hidden && !ht.hidden);
-    if (o.on) { vm0 = el0.className; el0.className = o.on; }
+    if (o.on) { vm0 = el0.className; el0.className = o.on; } if (o.nr) nrShow();
     var d = mk('div', 'drDim'), b; if (o.spot) spot(d, o); b = mk('div', 'drBox', d); if (o.pos) b.className = o.pos;
     b.innerHTML = '<div class="tc"><i>教官</i>' + cfg.tc + (o.n ? '<span>' + o.n + '</span>' : '') + '</div>' + (o.t ? '<h3>' + o.t + '</h3>' : '') + o.h;
     [o.six, o.b].forEach(function (L, k) {
@@ -47,7 +47,10 @@ var DRL = (function () {
     });
     if (o.at && ck.hidden) place(b, o.at);
   }
-  function shut() { if (el.drDim) { el.drDim.remove(); el.drDim = null; } document.body.classList.remove('drck', 'drht'); if (vm0 != null) { el0.className = vm0; vm0 = null; } paused = false; }
+  // 説明の間だけ、円の中に近くの艇の見本を2つ出す（左＝4号艇の色、右＝2号艇の色でフチが緑）
+  var nrs = [];
+  function nrShow() { var a = el0.querySelector('.nr'); if (!a) return; [[-24, 14, 4, 'nr'], [21, -16, 2, 'nr ok']].forEach(function (x) { var c = a.cloneNode(true); c.setAttribute('class', x[3]); c.style.display = ''; c.style.opacity = 0.85; c.firstChild.setAttribute('fill', FRAMES[x[2]].main); c.setAttribute('transform', 'translate(' + x[0] + ' ' + x[1] + ') rotate(-90) scale(' + (NRR.K.PX * 2.9 / 27).toFixed(3) + ')'); a.parentNode.insertBefore(c, a); nrs.push(c); }); }
+  function shut() { nrs.splice(0).forEach(function (c) { c.remove(); }); if (el.drDim) { el.drDim.remove(); el.drDim = null; } document.body.classList.remove('drck', 'drht'); if (vm0 != null) { el0.className = vm0; vm0 = null; } paused = false; }
   function spot(d, o) { // 部品の所だけ明るくする。カードの置き場所は place
     var r = null; [].concat(o.spot).forEach(function (s) { var e = typeof s === 'string' ? document.querySelector(s) : null, q; if (typeof s === 'string' ? !e : !s) return; q = e ? e.getBoundingClientRect() : s; if (!q.width) return; r = r ? { l: Math.min(r.l, q.left), t: Math.min(r.t, q.top), r: Math.max(r.r, q.right), b: Math.max(r.b, q.bottom) } : { l: q.left, t: q.top, r: q.right, b: q.bottom }; });
     if (!r) return; d.className = 'spot'; var p = o.pad == null ? 5 : o.pad, h; r.r += (o.padR || p) - p; h = document.createElement('div'); h.id = 'drHole'; d.appendChild(h);
@@ -105,6 +108,7 @@ var DRL = (function () {
     { s: '#envIc', t: '風と波', h: '左が<b>風</b>、右が<b>波</b>だ。絵の上が、<b>自分の艇の前</b>。矢印は進む向きで、艇が曲がると回る。' },
     { s: '#velMark', pad: 26, t: '進行方向の円', h: '<b>いちばん大事な印だ。</b>円の位置が、艇が<b>実際に進んでいる先</b>だ。' },
     { s: '#velMark', pad: 26, t: '円の中の白い艇', h: '白い艇は、<b>艇首の向き</b>。ボートは滑りながら曲がるので、進む先とはずれる。' },
+    { s: '#velMark', pad: 26, nr: 1, t: '円の中の色の付いた艇', h: '<b>近くの相手</b>だ。枠の色で、近いほど濃い。<b>当たりそうだとフチが緑か赤になる。赤は、君の反則になりそうな合図</b>だ。' },
     { s: '#velMark', pad: 26, t: '円の「1M」「2M」', h: '<b>マークのある方向</b>だ。次に向かうマークが黄色になる。' },
     { s: '#velMark', pad: 26, t: '円のまわりの弧', h: '<b>残りの体力</b>だ。走ると減り、接触や技でも減る。少ないと直線が伸びず、切り返しも遅れる。' },
     { s: '#velMark', pad: 26, padR: 72, on: 'tg go', t: '緑の円と「戻す」', h: 'ターンの途中で円が<b>緑</b>になり「戻す」と出たら、<b>ハンドルを戻してよい合図</b>だ。' },
@@ -131,7 +135,7 @@ var DRL = (function () {
       if (i < 0) i = 0; if (i >= L.length) return L === RUN ? sceneB() : end();
       var x = L[i], s = x.all ? ['#lookL', '#lookR'] : x.s;
       if (L === STC) dial(x.clk);
-      card({ t: x.t, h: '<p>' + x.h + '</p>', n: (L === RUN ? i : RUN.length + i) + 1 + '／' + (RUN.length + STC.length), spot: s, pad: x.pad, padR: x.padR, on: x.on, b: [i ? ['戻る', function () { i--; hold(show); }] : ['やめる', function () { finish(null); }], ['次へ', function () { i++; hold(show); }, 1]] });
+      card({ t: x.t, h: '<p>' + x.h + '</p>', n: (L === RUN ? i : RUN.length + i) + 1 + '／' + (RUN.length + STC.length), spot: s, pad: x.pad, padR: x.padR, on: x.on, nr: x.nr, b: [i ? ['戻る', function () { i--; hold(show); }] : ['やめる', function () { finish(null); }], ['次へ', function () { i++; hold(show); }, 1]] });
     }
     function dial(t) { var c = STG.clock; if (t != null) STG.clock = function () { return t; }; STUI.draw(); STG.clock = c; }   // 説明用に、大時計だけを t 秒の姿で描く（なければいまの時刻）
     function hold(f) { paused = true; f(); }
