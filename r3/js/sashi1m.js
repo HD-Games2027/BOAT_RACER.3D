@@ -63,6 +63,7 @@ var S1M = (function () {
     for (i = 0; i < M.length; i++) {
       q = M[i]; var thr = q.thr, del = q.del;
       if (!q.man) { _AP.sense(q.A, q.S, J.os, h, null); var o = _AP.step(_PH, q.A, q.S, h); thr = o.r; del = _PH.holdCut(q.S, _PH.stickToDelta(o.th), 19); }
+      if (!i) { q.lv = thr; q.dl = del; }   // 先頭の艇の操作（coach.js が読む）
       _PH.step(q.S, { thr: thr, delta: del, wv: i || !J.wv ? null : J.w }, h); _C.hitWall(q.S, q.W, h); _C.hitStand(q.S, h);
     }
     for (i = 0; i < M.length; i++) for (j = i + 1; j < M.length; j++) { var jj = _PH.collide(M[i].S, M[j].S); if (!i) { if (jj > 30) J.hit = Math.max(J.hit, Math.min(1, jj / 300)); var gx = M[0].S.x - M[j].S.x, gz = M[0].S.z - M[j].S.z, gg = gx * gx + gz * gz; if (gg < J.gap) J.gap = gg; } }

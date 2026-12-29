@@ -28,7 +28,7 @@ var AS = (function () {
     var dp = _SL.delta(PH, S, th);
     st.mode = 0; st.act = 0;
     if (!C.ON || S.u < 4) { A.exit = false; return dp; }
-    var a = Math.abs(th), lim = C.LIM * D;
+    var lim = C.LIM * D;
     // ① 出口（左回り。1Mのまわりなら次は −x 方向＝180°、2Mなら +x＝0°）
     var nearMark = Math.abs(S.x) > C.X_MARK;
     var cutting = th <= -C.TH_CUT;
@@ -46,15 +46,18 @@ var AS = (function () {
     }
     if (!cutting) A.exit = false;
     // ② 当て舵・直線
-    var w = Math.max(0, Math.min(1, (C.TH_CUT - a) / (C.TH_CUT - C.TH_FULL))) * Math.min(1, S.u / 8);
-    if (w <= 0) return dp;
+    st.act = damp(PH, S, th, dp); if (Math.abs(st.act) > 0.5 * D) st.mode = 2;
+    return dp + st.act;
+  }
+  // ② の補う量 [rad]。状態は変えない（師匠の印 coach.js が、スティックの位置を逆に求めるときにも使う）
+  function damp(PH, S, th, dp) {
+    var lim = C.LIM * D, w = Math.max(0, Math.min(1, (C.TH_CUT - Math.abs(th)) / (C.TH_CUT - C.TH_FULL))) * Math.min(1, S.u / 8);
+    if (w <= 0) return 0;
     var rss = Math.max(-0.75, Math.min(0.75, C.KSS * S.u * dp));
     var e = S.r - rss, db = C.DB * D;
     e = Math.sign(e) * Math.max(0, Math.abs(e) - db);
-    var dA = Math.max(-lim, Math.min(lim, dp - C.K * e));
-    st.act = w * (dA - dp); if (Math.abs(st.act) > 0.5 * D) st.mode = 2;
-    return dp + st.act;
+    return w * (Math.max(-lim, Math.min(lim, dp - C.K * e)) - dp);
   }
-  return { C: C, delta: delta, reset: reset, st: st };
+  return { C: C, delta: delta, damp: damp, reset: reset, st: st };
 })();
 if (typeof module !== 'undefined') module.exports = AS;

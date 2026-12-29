@@ -33,6 +33,8 @@ var WLD = (function () {
   }
   // 戦法を付ける。cfgM＝状況がまくりなら切り替える先（shibori.js の favor）、cfg2＝2つ目のターンからの走り方（87回目：差し・まくりは1周1Mのもの。そのあとは全艇が先マイの型・LANE2 の線。ST1＝1周1Mの戦法）
   function tactic(A, k) { A.cfg = cfgOf(k); A.cfgM = k === 'sashi' ? cfgOf('makuri') : null; A.cfg2 = Object.assign(cfgOf('sen'), { LANE: STRAT.sen.LANE2, ST1: k }); }
+  // 師匠のお手本（coach.js）の頭：戦法 k・性格 pers の自動運転を1つ。艇は動かさない
+  function mindA(b, k, pers) { var A = _AP.make(cfgOf(k)); _PL.setPers(A, pers); A.id = b.fr; tactic(A, k); return A; }
   function place(S, x, z, psi) { S.x = x; S.z = z; S.psi = psi; return S; }
   // 47回目：艇の状態を新しく作る。機力は w.motOf（画面の側で決める関数）か opt.mot（枠番の順の配列）から。どちらもなければ全艇平均
   function newS(w, b) { b.mo = (w.motOf ? w.motOf(b) : w.opt.mot && w.opt.mot[b.fr - 1]) || null;
@@ -167,6 +169,6 @@ var WLD = (function () {
   }
   // 記録の1行ぶんの撃力を読み終えたら0に戻す
   function clearRow(w) { w.ev.jRow = w.ev.mkRow = 0; w.rivals.forEach(function (b) { b.S.jRow = 0; b.rsRow = 0; }); }
-  return { H: H, K: WLD_K, RV_MAX: RV_MAX, STRAT: STRAT, make: make, setCap: setCap, setFrame: setFrame, setN: setN, setStrat: setStrat, setPers: setPers, setAuto: setAuto, driven: driven, cruise: cruise, withdraw: withdraw, start: start, begin: begin, skipPit: skipPit, reset: reset, step: step, clearRow: clearRow };
+  return { H: H, K: WLD_K, RV_MAX: RV_MAX, STRAT: STRAT, make: make, setCap: setCap, setFrame: setFrame, setN: setN, setStrat: setStrat, setPers: setPers, setAuto: setAuto, driven: driven, cruise: cruise, mindA: mindA, withdraw: withdraw, start: start, begin: begin, skipPit: skipPit, reset: reset, step: step, clearRow: clearRow };
 })();
 if (typeof module !== 'undefined') module.exports = WLD;

@@ -17,6 +17,7 @@ var turnGuide = (function () {
     fn.st = null;
     if (!VIEW.turn || !world.go || b.auto || b.tp || b.cr != null || S.pre || PIT.any(world)) { if (g.on) g = TGD.make(); hide(); return; }
     TGD.step(g, S, Math.max(inThr, 0), lastStick < -12, dt);
+    if (COACHV.on()) g.go = false;   // 師匠の印が出ている間は、そちらが戻す時機を示す（「戻す」と二重に出さない）
     fn.st = g.on ? g : null;
     if (!g.on) { hide(); return; }
     if (TOP && box.hidden) { box.hidden = false; document.body.classList.add('tgd'); place(); }

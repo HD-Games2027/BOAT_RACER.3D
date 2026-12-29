@@ -13,5 +13,5 @@ var TOPUI = (function () {
   // 輪で知らせること。条件は進行方向の円（vel_dir.js）と同じ
   var sg = {};
   function sig(b) { var g = turnGuide.st; sg.auto = WLD.driven(b); sg.rsv = !sg.auto && TECUI.reserved(); sg.fast = !b.auto && b.cr == null && b.wd == null && !!TEC.soon(b, world.t); sg.go = !sg.auto && !!g && g.go; sg.ok = !sg.auto && !!g && !g.go && g.done; return sg; }
-  return { on: function () { return on; }, wreck: wreck, draw: function (dt) { if (race !== r0) { r0 = race; v.cut(); } var g = stickGeom(), land = innerWidth > innerHeight; v.draw(world, race, { dt: dt, up: true, band: { top: h.band() + 6, bot: land ? innerHeight : g.cy - g.R - 30 }, sig: world.me.S.cap ? null : sig(world.me) }); h.draw(world, world.me, dt, v.V.rot); } };
+  return { on: function () { return on; }, wreck: wreck, draw: function (dt) { if (race !== r0) { r0 = race; v.cut(); } var g = stickGeom(), land = innerWidth > innerHeight; v.draw(world, race, { dt: dt, up: true, under: COACHV.top, band: { top: h.band() + 6, bot: land ? innerHeight : g.cy - g.R - 30 }, sig: world.me.S.cap ? null : sig(world.me) }); h.draw(world, world.me, dt, v.V.rot); } };
 })();
