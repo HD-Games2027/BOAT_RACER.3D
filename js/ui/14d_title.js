@@ -116,4 +116,5 @@ store.onStatus(st => {
 })();
 
 buildSetup(); goTop();
+document.querySelectorAll('.ttbtns button:disabled').forEach(b => { if (b.id !== 'ttCont') b.disabled = false; });   // 表紙のボタンは、読み込みが終わるまで押せない（index.html で disabled）。「続きから」だけは goTop が決める
 })();
