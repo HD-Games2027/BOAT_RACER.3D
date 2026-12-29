@@ -13,6 +13,7 @@ var STG = (function () {
     SKIP: 15,                                  // 位置どりを飛ばしたとき、最初の艇が起こすまでに最低あける時間 [s]
     IDLE: 0.07,                                // 待機中のレバー（エンジンをかけたままの微速。約1.9m/s＝7km/h）
     OKO: 0.2,                                  // 手動：レバーがこれを超えたら起こし
+    GON: 0.98,                                 // 177回目：レバーがここまで上がったら、力が戻りきったとみなす
     HINT: 0.15,                                // 目安のひとことが狙うST [s]（48回目：能力があるときはスタート能力の平均ST）
     ST_M: 0.165, ST_S0: 0.035, ST_S1: 0.04, ST_MAX: 0.45, // 自動の艇の狙いのST：平均、ばらつき（標準偏差）＝S0＋S1×性格（2D版と同じく強気ほど大きい）、上限
     GRIP: 0,                                   // 49回目：手動の目安に足す時間 [s]。指では全開まで約1秒かかり、一気に全開のときよりこれだけ遅れて着く（12/23の航跡の実測）。97回目：0.15→0（ユーザー決定 2026-12-26 14:51。一気に握れば、ちょうど狙いのSTになる目安にする）
@@ -31,8 +32,10 @@ var STG = (function () {
     return tb = full(s);
   }
   function str8(s) { return s.eT == null || !s.eZ ? 0 : Math.max(-0.0873, Math.min(0.0873, 1.6 * (Math.atan2(s.z, 40) - s.psi - Math.atan2(s.v, Math.max(1, s.u))) - 0.35 * s.r)); }   // keep と同じ当て舵
+  // 178回目：微速で流れる、岸から見た速さ。風が水面の水を流す分（env.js の CU、風速の3%）と川の流れが入る。前は風の分が抜けていて、向かい風では起こしの目安が遅く、追い風では早くなっていた
+  function gnd(s) { if (s.eT == null) return s.u + (s.cX || 0); var a = {}, k; for (k in s) a[k] = s[k]; _PH.step(a, { thr: K.IDLE, delta: str8(a) }, DT); return (a.x - s.x) / DT; }
   function full(s) { // 微速の状態 s から全開
-    var X = [], U = [], x0 = s.x, T = { X: X, U: U, idle: s.u, gnd: s.u + (s.cX || 0), s0: {} }, k; for (k in s) T.s0[k] = s[k];
+    var X = [], U = [], x0 = s.x, T = { X: X, U: U, idle: s.u, gnd: gnd(s), s0: {} }, k; for (k in s) T.s0[k] = s[k];
     for (var i = 0; i < 120 * 22; i++) { X.push(s.x - x0); U.push(s.u); _PH.step(s, { thr: 1, delta: str8(s) }, DT); }
     return T;
   }
@@ -123,11 +126,18 @@ var STG = (function () {
   function ease(w, b) { var g = b.sg; if (!w.sg || !g || g.ovT == null) return 1; var x = (w.t - g.ovT) / K.FREE_T; return x >= 1 ? 1 : x * x * (3 - 2 * x); }
   // 起こしの目安が狙うST [s]。目安のひとこと（start_ui.js）と黄色いバーの両方がこれを使う
   function hintST(b) { return (b.ab ? _SK.stMean(b.ab.start) : K.HINT) - K.GRIP; }
+  // 177回目：いまの艇を全開にして、レバー（ペラの力）が上がりきるまで先へ走らせる。t かかる時間 [s]・x 進む距離 [m]・u そのときの速さ。
+  //  need と dist の表は「もう全開」の艇なので、緩めたあとに使うと、握り直して力が戻るまでの遅れ（約0.1秒）を見落としていた
+  function grip(S) {
+    if (S.thr >= K.GON) return { t: 0, x: 0, u: S.u }; var s = {}, k, n = 0, x0 = S.x, z0 = S.z; for (k in S) s[k] = S[k];
+    while (s.thr < K.GON && n < 180) { _PH.step(s, { thr: 1, delta: 0 }, DT); n++; }
+    return { t: n * DT, x: Math.sqrt((s.x - x0) * (s.x - x0) + (s.z - z0) * (s.z - z0)), u: s.u };
+  }
   // いまから全開で行くと、目安のSTより何秒早くラインに着くか [s]（遅ければ負）
-  function early(w, b) { return hintST(b) - clock(w) - need(b.S.u, togo(b.S), b.S); }
+  function early(w, b) { var p = grip(b.S); return hintST(b) - clock(w) - p.t - need(p.u, togo(b.S) - p.x, b.S); }
   // 起こした後の黄色いバー：目安の時刻に起こして全開で行った艇が、今いるはずの切っ先の x。なければ null
   //  151回目（ユーザー決定 2026-12-28）：前は大時計の0秒が基準で、早めに起こしてバーまで緩めれば ST を0の近くへ合わせられた。今は合わせても目安のSTになる。0秒の位置は画面のどこにも出さない
-  function barX(w, b) { var t = clock(w), g = b.sg, q = g && hintST(b) - t; return !g || g.oko == null || g.over || q <= 0 ? null : _C.lineX(b.S.z) - dist(b.S.u, q, b.S); }
+  function barX(w, b) { var t = clock(w), g = b.sg, q = g && hintST(b) - t; if (!g || g.oko == null || g.over || q <= 0) return null; var p = grip(b.S); return _C.lineX(b.S.z) - (q > p.t ? p.x + dist(p.u, q - p.t, b.S) : p.x * q / p.t); }
   function stText(st, dq) { return dq === 'L' ? 'L' : st == null ? '—' : (dq === 'F' ? 'F' : '') + '.' + ('0' + Math.min(99, Math.floor(Math.abs(st) * 100 + 1e-6))).slice(-2); } // ST の書き方：.15／F.03／L
   return { K: K, headFor: headFor, runOf: runOf, table: table, need: need, bowX: bowX, togo: togo, clock: clock, tapAt: tapAt, put: put, hold: hold, begin: begin, wait: wait, lever: lever, locked: locked, keep: keep, ease: ease, hintST: hintST, early: early, barX: barX, stText: stText };
 })();

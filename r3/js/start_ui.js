@@ -1,7 +1,7 @@
 // 一人称3D — スタートの画面：「レース開始」・大時計・目安のひとこと・STの並び
 // ※ 計算は start.js（STG）と race.js。ここは表示とボタンだけ。mode.js から arm（やり直すたび）・draw（毎コマ）を呼ぶ
 var STUI = (function () {
-  var el = function (id) { return document.getElementById(id); }, cv = el('stClock'), c = cv.getContext('2d'), N = cv.width, hint = null, said = null, key = '', tEnd = 0, lk = 0, cap0 = el('stickCap').textContent;
+  var el = function (id) { return document.getElementById(id); }, cv = el('stClock'), c = cv.getContext('2d'), N = cv.width, hint = null, fix = false, said = null, key = '', tEnd = 0, lk = 0, cap0 = el('stickCap').textContent;
   var K = { AHEAD: 10 };   // 起こしの目安は、起こす時刻のこの秒数前から出す [s]。針は1周12秒なので、12より短ければ、出たときには1周前の同じ目盛りを過ぎている
   var SHOW = 2.5; // STの並び・失格の札を出しておく時間（大時計の0秒から [s]。1Mの入口は約5秒）
   function show(id, on) { if (el(id).hidden === on) el(id).hidden = !on; }
@@ -9,7 +9,7 @@ var STUI = (function () {
   function lockUI(k) { if (k === lk) return; lk = k; document.body.classList.toggle('stlock', k > 0); el('stickCap').textContent = k === 1 ? 'ラインまで直進／レバーだけ' : k === 2 ? '触れている間は手動／放すと自動' : cap0; }
   function lkOf(me) { return me.auto || !world.sg ? 0 : PIT.on(me) ? 2 : STG.locked(world, me) ? 1 : 0; }
   function arm() {
-    hint = said = null; key = ''; tEnd = 0; startBar(null); var on = !!world.sg;
+    hint = said = null; fix = false; key = ''; tEnd = 0; startBar(null); var on = !!world.sg;
     show('stGo', on); ENVUI.show(); MOTUI.table(); ['stClock', 'stHint', 'stRow', 'stTag'].forEach(function (k) { show(k, false); }); document.body.classList.toggle('stg', on); lockUI(lkOf(world.me)); PITUI.arm();
   }
   function face(t) { // 文字盤：1周12秒。0が真上、針が真上に来たら0秒。見た目は dial.js（コースに立つ大時計と同じ）。12秒前より前は針を薄く
@@ -21,9 +21,10 @@ var STUI = (function () {
   }
   function draw() {
     if (!race || !world.sg) return; var t = STG.clock(world), me = world.me, g = me.sg, S = me.S; lockUI(lkOf(me)); PITUI.draw(); if (t == null || PIT.on(me)) return;
-    if (hint == null && (S.u < 2.2 || t > -STG.K.LEAD)) { hint = STG.tapAt(t, STG.togo(S), STG.hintST(me), S); el('stHint').innerHTML = 'この位置なら <b>' + (-hint).toFixed(1) + '<small>秒前</small></b> に起こす感じだな…'; }
+    var due = hint != null && !fix && t >= hint - K.AHEAD;   // 178回目：早くから計算しておいた目安は、出す時にいまの位置と水面で1回だけ計算し直す（出したあとは変えない）
+    if (hint == null && (S.u < 2.2 || t > -STG.K.LEAD) || due) { hint = STG.tapAt(t, STG.togo(S), STG.hintST(me), S); if (due) fix = true; el('stHint').innerHTML = 'この位置なら <b>' + (-hint).toFixed(1) + '<small>秒前</small></b> に起こす感じだな…'; }
     var wait = g.oko == null && t < STG.K.LATE && !g.over; show('stClock', wait); if (!wait && !me.auto && said == null && g.oko != null && !g.over && (me.inT >= 0.95 || t - g.oko >= STSAY.K.WAIT)) { said = { t: t, s: g.lure ? '隣の艇に釣られて起こした！' : STSAY.text(STG.early(world, me), world.opt.mePr) }; if (said.s) el('stHint').textContent = said.s; }
-    show('stHint', wait ? hint != null && t >= hint - K.AHEAD : !!(said && said.s) && t - said.t < STSAY.K.SHOW); if (wait) face(t);
+    show('stHint', wait ? fix && t >= hint - K.AHEAD : !!(said && said.s) && t - said.t < STSAY.K.SHOW); if (wait) face(t);
     var x = STG.barX(world, me), e = race.es[0], tag = '';
     startBar(x);
     if (me.pt && me.pt.late && t < me.pt.P.late + 2.5) tag = '間に合わないので、待機位置へ移しました';
