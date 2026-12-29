@@ -1,7 +1,7 @@
 // ===== 3D版の走りを描画なしで回す（SIM3） =====
 // 使い方は3通り：⓪13d_sim3d.js が、下の並びのファイルとこのファイルを1つにまとめて Worker にする（ふつう。SIM3_PACK が目印） ①このファイルを Worker として開く ②Worker が使えない環境では、画面がふつうの <script> として読む（13d_sim3d.js）
 //  走り・レースの数え方・集計は3D版の sim.js・world.js・race.js をそのまま使う。3D版のシミュレーションとのちがいは「級を混ぜる」組み合わせがあることだけ
-var SIM3_LIST = ["util.js", "hull.js", "body.js", "env.js", "phys.js", "motor.js", "skill.js", "tune.js", "tech.js", "spin.js", "wreck.js", "autopilot.js", "shibori.js", "plan.js", "stick_low.js", "assist.js", "wake.js", "wakemap.js", "barrier.js", "course.js", "start.js", "cruise.js", "foul.js", "resist.js", "lineup.js", "pit.js", "retire.js", "think.js", "sashi1m.js", "turnline.js", "entry.js", "world.js", "race.js", "sim.js"];   // build.py が、3D版の simworker.js と同じ並びを入れる
+var SIM3_LIST = ["util.js", "hull.js", "body.js", "env.js", "phys.js", "motor.js", "skill.js", "tune.js", "tech.js", "spin.js", "wreck.js", "autopilot.js", "shibori.js", "plan.js", "stick_low.js", "assist.js", "wake.js", "wakemap.js", "barrier.js", "course.js", "lure.js", "start.js", "cruise.js", "foul.js", "resist.js", "lineup.js", "pit.js", "retire.js", "think.js", "sashi1m.js", "turnline.js", "entry.js", "world.js", "race.js", "sim.js"];   // build.py が、3D版の simworker.js と同じ並びを入れる
 if (typeof importScripts === 'function' && typeof SIM3_PACK === 'undefined') importScripts.apply(null, SIM3_LIST.map(function (f) { return '../' + f; }));
 var SIM3 = (function () {
   // レース番号 no の組み合わせ。戦法・性格・機力・チルトは SIM.setup と同じ。cls が 'mix' なら、選手の級だけを実際の人数の割合で引き直す

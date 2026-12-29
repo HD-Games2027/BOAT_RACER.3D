@@ -22,7 +22,7 @@ var STUI = (function () {
   function draw() {
     if (!race || !world.sg) return; var t = STG.clock(world), me = world.me, g = me.sg, S = me.S; lockUI(lkOf(me)); PITUI.draw(); if (t == null || PIT.on(me)) return;
     if (hint == null && (S.u < 2.2 || t > -STG.K.LEAD)) { hint = STG.tapAt(t, STG.togo(S), STG.hintST(me), S); el('stHint').innerHTML = 'この位置なら <b>' + (-hint).toFixed(1) + '<small>秒前</small></b> に起こす感じだな…'; }
-    var wait = g.oko == null && t < STG.K.LATE && !g.over; show('stClock', wait); if (!wait && !me.auto && said == null && g.oko != null && !g.over && (me.inT >= 0.95 || t - g.oko >= STSAY.K.WAIT)) { said = { t: t, s: STSAY.text(STG.early(world, me), world.opt.mePr) }; if (said.s) el('stHint').textContent = said.s; }
+    var wait = g.oko == null && t < STG.K.LATE && !g.over; show('stClock', wait); if (!wait && !me.auto && said == null && g.oko != null && !g.over && (me.inT >= 0.95 || t - g.oko >= STSAY.K.WAIT)) { said = { t: t, s: g.lure ? '隣の艇に釣られて起こした！' : STSAY.text(STG.early(world, me), world.opt.mePr) }; if (said.s) el('stHint').textContent = said.s; }
     show('stHint', wait ? hint != null && t >= hint - K.AHEAD : !!(said && said.s) && t - said.t < STSAY.K.SHOW); if (wait) face(t);
     var x = STG.barX(world, me), e = race.es[0], tag = '';
     startBar(x);

@@ -2445,6 +2445,35 @@ var CRS = (function () {
 if (typeof module !== 'undefined') module.exports = CRS;
 
 ;
+// ==== js/lure.js
+// ===== つられて出る（LURE。ユーザーの依頼 2026-12-29） =====
+// 外の艇が先に起こして前へ出てきそうだと、まくられまいとして、自分のタイミングより早く起こすことがある（フライングになることもある）
+// 仕組み：外の艇（すぐ外と、その外）が全開のままならラインに着く時刻を見て、それが自分の狙いより SEE 秒以上早ければ、狙いをその艇に合わせ直す。あせる分だけ、さらに早くなる
+// 起きるかどうかはレースごと・艇ごとに1回だけ決める。画面に依存しない
+var LURE = (function () {
+  var rq = typeof module !== 'undefined' && typeof require !== 'undefined' ? require : null;
+  var K = {
+    P: function (pers) { return Math.cbrt(100 * Math.max(0, Math.min(1, pers))) / 100; },   // つられる確率：性格（0〜100）の立方根をそのまま%に（ユーザー決定 2026-12-29）。100で4.6%、50で3.7%、20で2.7%、0で0%
+    OV: 0.1,         // あせって余分に早くなる幅の最大 [s]
+    SEE: 0.03,       // 外の艇がこれだけ早そうなら気になる [s]
+    EYE: 0.4,        // 外の艇が起こしてから、それに気づくまで [s]
+    N: 2,            // 何艇外まで気にするか
+    HOLD: 0.6        // プレイヤー：つられて握ってしまい、自分で戻せるまで [s]
+  };
+  // b.sg に、このレースのくじ（lr）と、あせる幅（lo）を置く。r1・r2＝0〜1の乱数
+  function put(g, r1, r2) { g.lr = r1; g.lo = K.OV * r2; }
+  function on(g, pers) { return g.lr != null && g.lr < K.P(pers); }   // 場面が来たら、つられるか
+  // 艇 b の、いまの狙いのST。aim＝もともとの狙い。L＝コース順の全艇、eta(c)＝艇 c が全開のままラインに着く時刻（大時計の秒）
+  function aim(b, aim0, t, L, eta) {
+    var g = b.sg, i, k, c, a = aim0; i = L.indexOf(b);
+    for (k = i + 1; k < L.length && k <= i + K.N; k++) { c = L[k]; if (!c.sg || c.sg.over || c.sg.oko == null || t - c.sg.oko < K.EYE) continue; var e = eta(c); if (e < aim0 - K.SEE) a = Math.min(a, e - g.lo); }
+    return a;
+  }
+  return { K: K, put: put, on: on, aim: aim };
+})();
+if (typeof module !== 'undefined') module.exports = LURE;
+
+;
 // ==== js/start.js
 // ===== スタート（STG）：待機位置・大時計・起こし・STの見込み =====
 // 28回目（段階4の1）：待機位置で微速のまま流れ、大時計を見て起こし、助走して切っ先でラインを越える。進入は枠なり3対3（1〜3号艇スロー・4〜6号艇ダッシュ）
@@ -2454,7 +2483,7 @@ if (typeof module !== 'undefined') module.exports = CRS;
 // 艇 b.sg = { aim 狙いのST[s], oko 起こした時刻（大時計の秒、null＝まだ）, over ラインを越えたか, free レバーを一度放したか }
 var STG = (function () {
   var rq = typeof module !== 'undefined' && typeof require !== 'undefined' ? require : null;
-  var _PH = rq ? rq('./phys.js') : PH, _C = rq ? rq('./course.js') : CRS, _SK = rq ? rq('./skill.js') : SKL;
+  var _PH = rq ? rq('./phys.js') : PH, _C = rq ? rq('./course.js') : CRS, _SK = rq ? rq('./skill.js') : SKL, _LR = rq ? rq('./lure.js') : LURE;
   var K = {
     LEAD: 15,                                  // 大時計を動かし始める時刻（0秒の何秒前か）
     RUN: [0, 90, 95, 100, 195, 203, 211],      // 起こす位置の目安：切っ先からラインまで [m]（枠番ごと。36回目f：スロー80〜100m・ダッシュは2マークとピットの間から（ユーザー確認）。前は 100・105・112／155・163・171）
@@ -2524,6 +2553,7 @@ var STG = (function () {
     var S = b.S, ui = table(eS(S)).idle, ug = table(eS(S)).gnd, run = runOf(b.co, b.sl);
     S.x = _C.LINE_X - run - ug * Math.max(0, K.LEAD - need(ui, run, eS(S))) - (_PH.P.hullC + 1.5); S.z = _C.lineZ(b.co); S.psi = 0; tilt(b); S.u = ui; S.thr = K.IDLE;
     b.sg = { z0: _C.lineZ(b.co), ovT: null, aim: (b.ab ? aimAb.bind(null, b.ab) : aimOf)(pers, w.opt.seed == null ? null : w.opt.seed * 7.13 + b.fr * 1.71), oko: null, over: false, free: false };
+    if (w.opt.lure !== false) { var sl = w.opt.seed == null ? null : w.opt.seed * 2.39 + b.fr * 4.17; _LR.put(b.sg, rnd(sl), rnd(sl == null ? null : sl + 0.61)); }   // つられて出る（lure.js）
     // 60回目：風の読み違い。風で変わる助走の時間を、選手が割合 WE0−WE1×スタート能力（標準偏差）だけ読み違える。読み違いだけではフライングしない（WEM まで）
     if (S.eT != null || S.cX) { var sd = w.opt.seed == null ? null : w.opt.seed * 3.71 + b.fr * 2.93, a1 = Math.max(1e-9, rnd(sd)), z1 = Math.sqrt(-2 * Math.log(a1)) * Math.cos(2 * Math.PI * rnd(sd == null ? null : sd + 0.41)), er = z1 * (K.WE0 - K.WE1 * (b.ab ? b.ab.start : 80) / 100) * Math.abs(need(ui, run, S) - need(table().idle, run)); if (b.sg.aim > K.WEM) b.sg.aim = Math.max(K.WEM, b.sg.aim + er); }
     hold(b);
@@ -2540,6 +2570,8 @@ var STG = (function () {
     var t = clock(w), bs = [w.me].concat(w.rivals), ex = K.SKIP - (Math.min.apply(null, bs.map(function (b) { return tapAt(t, togo(b.S), b.sg.aim, b.S); })) - t);
     if (ex > 0) { bs.forEach(function (b) { var dx = table(eS(b.S)).gnd * ex, t = b.S.hs || 0; if (t) { dx /= Math.sqrt(1 + t * t); b.S.z += t * dx; } b.S.x -= dx; }); w.sg.t0 += ex; }
   }
+  function fire(g, t, a0) { g.oko = t; g.lure = g.la != null && g.la < a0; }   // 起こし。lure＝つられて出た
+  function lured(w, b, t, a0) { if (!_LR.on(b.sg, b.i < 0 ? w.opt.mePr : w.opt.pr[b.i])) return a0; return b.sg.la = _LR.aim(b, a0, t, [w.me].concat(w.rivals).sort(function (p, q) { return p.co - q.co; }), function (c) { return t + need(c.S.u, togo(c.S), c.S); }); }
   // ラインを越えるまでのレバー。thr＝自分の入力か自動運転が出したレバー
   function lever(w, b, thr) {
     var g = b.sg, t = clock(w), S = b.S; if (!g || g.over) return thr;
@@ -2547,9 +2579,11 @@ var STG = (function () {
     if (b.auto || b.wd != null) { // 56回目b：欠場の手動の艇も自動で起こす
       b.A.pre = true; if (b.A.hold == null) b.A.hold = S.z;      // 越えるまでは自分の進路をまっすぐ
       // 38回目：起こす前（微速）は速さを微速の値として見積もる。隣の波で微速が少し速くなると、表の「全開で加速し始めた所」と取り違えて、残りの時間を短く見ていた（3号艇が2号艇の波で約0.03秒遅れた）
-      if (g.oko == null && t + need(Math.min(S.u, table(eS(S)).idle), d, S) >= g.aim) g.oko = t;
+      if (g.oko == null && t + need(Math.min(S.u, table(eS(S)).idle), d, S) >= lured(w, b, t, g.aim)) fire(g, t, g.aim);
       return g.oko == null ? K.IDLE : Math.max(K.IDLE, thr);
     }
+    if (g.oko == null && t > -14) { var a0 = hintST(b), a1 = lured(w, b, t, a0); if (a1 < a0 && t + need(Math.min(S.u, table(eS(S)).idle), d, S) >= a1) { fire(g, t, a0); g.pull = t; } }   // プレイヤーもつられる：自動で起こして全開。HOLD 秒たって、指で触れたら自分の操作に戻る
+    if (g.pull != null) { if (t - g.pull < _LR.K.HOLD || !w.inp.on) return 1; g.pull = null; }
     if (thr < 0.05) g.free = true;                                // 大時計が動いたとき握ったままなら、一度放すまで起こしにしない
     if (g.oko == null && g.free && thr > K.OKO) g.oko = t;
     return g.oko == null ? K.IDLE : Math.max(K.IDLE, thr);
@@ -4212,7 +4246,7 @@ if (typeof module !== 'undefined') module.exports = RVW;
 var SIM = (function () {
   var rq = typeof module !== 'undefined' && typeof require !== 'undefined' ? require : null;
   var _W = rq ? rq('./world.js') : WLD, _R = rq ? rq('./race.js') : RACE, _P = (rq ? rq('./phys.js') : PH).P, _MO = rq ? rq('./motor.js') : MOT, _SK = rq ? rq('./skill.js') : SKL, _TN = rq ? rq('./tune.js') : TUN;
-  var VER = '123回目'; // 走りに関わるファイルを変えたら上げる（結果に付く）
+  var VER = '153回目'; // 走りに関わるファイルを変えたら上げる（結果に付く）
   var DEF = {}; for (var k0 in _P) DEF[k0] = _P[k0]; // 設定のスライダーで変わる前の物理の値。シミュレーションはいつもこの値で走る
   var rng = (rq ? rq('./util.js') : UTL).rng;
   // レース番号 no（1〜）の組み合わせ。同じ番号ならいつも同じ → 直す前と後を同じ相手どうしで比べられる
@@ -7030,7 +7064,7 @@ var STUI = (function () {
   function draw() {
     if (!race || !world.sg) return; var t = STG.clock(world), me = world.me, g = me.sg, S = me.S; lockUI(lkOf(me)); PITUI.draw(); if (t == null || PIT.on(me)) return;
     if (hint == null && (S.u < 2.2 || t > -STG.K.LEAD)) { hint = STG.tapAt(t, STG.togo(S), STG.hintST(me), S); el('stHint').innerHTML = 'この位置なら <b>' + (-hint).toFixed(1) + '<small>秒前</small></b> に起こす感じだな…'; }
-    var wait = g.oko == null && t < STG.K.LATE && !g.over; show('stClock', wait); if (!wait && !me.auto && said == null && g.oko != null && !g.over && (me.inT >= 0.95 || t - g.oko >= STSAY.K.WAIT)) { said = { t: t, s: STSAY.text(STG.early(world, me), world.opt.mePr) }; if (said.s) el('stHint').textContent = said.s; }
+    var wait = g.oko == null && t < STG.K.LATE && !g.over; show('stClock', wait); if (!wait && !me.auto && said == null && g.oko != null && !g.over && (me.inT >= 0.95 || t - g.oko >= STSAY.K.WAIT)) { said = { t: t, s: g.lure ? '隣の艇に釣られて起こした！' : STSAY.text(STG.early(world, me), world.opt.mePr) }; if (said.s) el('stHint').textContent = said.s; }
     show('stHint', wait ? hint != null && t >= hint - K.AHEAD : !!(said && said.s) && t - said.t < STSAY.K.SHOW); if (wait) face(t);
     var x = STG.barX(world, me), e = race.es[0], tag = '';
     startBar(x);
@@ -8337,7 +8371,7 @@ var R3L = (function () {
     try { if (m.r3 === 'race' || m.r3 === 'drill') opts(m.set); if (m.r3 === 'race') load(m); if (m.r3 === 'replay') replay(m); } catch (x) { send({ r3: 'bad', key: m.key, e: String(x.message || x) }); throw x; }
     requestAnimationFrame(function () { requestAnimationFrame(function () { send({ r3: 'shown', key: m.key }); }); });   // 中身を描き終えた。親はここで準備の幕を外す
   });
-  addEventListener('load', function () { send({ r3: 'ready', v: '12/29 09:39', q: 'a57fa8d7' }); });   // drill.js まで読み終えてから知らせる
+  addEventListener('load', function () { send({ r3: 'ready', v: '12/29 09:57', q: '325c323d' }); });   // drill.js まで読み終えてから知らせる
   return { put: put, send: send, stay: function () { return stay; } };
 })();
 
@@ -8425,7 +8459,7 @@ var DRL = (function () {
   function ready(fr, n, st) {
     var ab = cfg.cls.slice(), j = ++job, rv; ab.splice(fr - 1, 0, cfg.me); rv = ab.filter(function (a, i) { return i !== fr - 1; });
     var tac = function (a, i) { return LUP.tacOf(a.ftac, i + 1); }, sts = ab.map(tac); tick = null; used = demoOn = false; setAuto(false);
-    var o = { n: n, start: st, pit: st, fight: false, entry: null, cmin: null, wake: true, hit: true, cap: 90, seed: 1 + Math.floor(Math.random() * 1e6), crowd: 0, env: ENV.cond(0, 'calm', 0), mot: ab.map(function () { return null; }), ab: ab, tune: ab.map(function () { return { tilt: TUN.K.BASE, prop: 'bal' }; }),
+    var o = { n: n, start: st, pit: st, fight: false, entry: null, cmin: null, lure: false, wake: true, hit: true, cap: 90, seed: 1 + Math.floor(Math.random() * 1e6), crowd: 0, env: ENV.cond(0, 'calm', 0), mot: ab.map(function () { return null; }), ab: ab, tune: ab.map(function () { return { tilt: TUN.K.BASE, prop: 'bal' }; }),
       meFr: fr, meSt: sts[fr - 1], mePr: 0.5, st: sts.filter(function (x, i) { return i !== fr - 1; }), pr: rv.map(function (a) { return (a.style == null ? 50 : a.style) / 100; }) };
     R3L.put({ opt: o, nos: [1, 2, 3, 4, 5, 6] }); return { o: o, on: function () { return j === job; } };
   }
@@ -8746,6 +8780,6 @@ var VPICK = (function () {
 // 3D版だけで開いたときのバージョン（139回目）。表記は、統合版の表紙と同じ「Ver. 月/日 時:分」。更新のたびに日時を書き換える（報告にも同じものを書く）
 // 統合版（R3L がある）では、表紙のほうに出るので何もしない
 (function () {
-  var VER = '12/29 09:06'; addEventListener('load', function () { if (typeof R3L !== 'undefined') return; ['stGo', 'panel'].forEach(function (id) { var e = document.createElement('div'); e.className = 'ver'; e.textContent = 'Ver. ' + VER; document.getElementById(id).appendChild(e); }); });
+  var VER = '12/29 09:52'; addEventListener('load', function () { if (typeof R3L !== 'undefined') return; ['stGo', 'panel'].forEach(function (id) { var e = document.createElement('div'); e.className = 'ver'; e.textContent = 'Ver. ' + VER; document.getElementById(id).appendChild(e); }); });
 })();
 

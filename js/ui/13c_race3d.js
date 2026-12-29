@@ -14,7 +14,7 @@ const R3D = (() => {
   // 2D版の出走表 R → 3D版（world.js）の設定
   function pack(R) {
     const v = VN.race(SC && SC.at), P = R.player, c = R.cond, L = R.boats.map(b => ({ b, st: entTac(b.ab.ftac, b.waku), pr: (b.ab.style ?? 50) / 100 })), rv = L.filter(x => x.b !== P), me = L[P.waku - 1];
-    return { ids: R.boats.map(b => b.waku), nos: R.boats.map(b => b.motorNo), opt: { n: 5, start: true, pit: true, fight: true, ...entSend(), wake: true, hit: true, cap: 90, seed: 1 + (R.seed >>> 0) % 1e6,
+    return { ids: R.boats.map(b => b.waku), nos: R.boats.map(b => b.motorNo), opt: { n: 5, start: true, pit: true, fight: true, ...entSend(), lure: true, wake: true, hit: true, cap: 90, seed: 1 + (R.seed >>> 0) % 1e6,
       env: { ws: c.dir === 'calm' ? 0 : c.ws, dir: c.ws ? c.dir : 'calm', wave: c.wave, stab: !!c.stab, rain: rainOf(R), cloud: c.weather === '曇り' ? 1 : 0, ph: (R.seed >>> 0) % 1000 / 10 },
       venue: v ? v.venue : null, flow: v ? v.flow : 0, look: v ? v.look : null, month: v ? v.month : null, sun: v ? v.sun : null,
       crowd: SC.grad ? 0.3 : { g: SC.grade, r: SC.rno },   // スタンドの混み具合：格とレース番号で決まる（3D版の crowd_draw.js）。卒業記念は0.3（仮）
