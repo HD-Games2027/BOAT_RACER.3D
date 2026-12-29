@@ -564,7 +564,7 @@ window.R3LD = 1;
   addEventListener('load', function () { late = true; });
   function next() {
     if (i === L.length) { if (late) dispatchEvent(new Event('load')); return; }   // 取り直しで遅れたときは、読み終わりの合図をもう一度出す
-    var s = document.createElement('script'); s.src = L[i][0] + '?v=56e63119' + (n ? '-' + n : ''); s.onerror = again;
+    var s = document.createElement('script'); s.src = L[i][0] + '?v=6bb9ddc6' + (n ? '-' + n : ''); s.onerror = again;
     s.onload = function () { if (!window[L[i][1]]) return again(); i++; n = 0; next(); }; document.body.appendChild(s);
   }
   function again() {

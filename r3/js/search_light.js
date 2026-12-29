@@ -1,6 +1,6 @@
 // 一人称3D — 夜のサーチライト（SLIT）：岸から空へ伸びて、ゆっくり首を振る光の筋。場の景色（scenery_set.js の beams）に置き場所があるときだけ、夜だけ描く
 // ※ 描くだけで、走りには影響しない。1本＝カメラの方を向く細長い板。全部で1回の描画。動きはシェーダーの中
-// 置き場所の4つ目が1なら灯台：水平より少し上を、12秒で1回り。カメラの方を向くときは弱める（目つぶしにしない）
+// 置き場所の4つ目が1なら灯台：水平より少し上を、12秒で1回り（5つ目＝向きのずれ [rad]。本物と同じく、反対向きの1本と組にする）。カメラの方を向くときは弱める（目つぶしにしない）
 // 2なら沖の船：遠くの景色と一緒に動く（scenery.js の far と同じ 0.85）。遠いので太く
 // 水面やブイを照らさず、操縦席へも向けない：サーチライトの向きは空だけで、いつもコースと反対側（奥）へ倒す
 var SLIT = (function () {
@@ -13,7 +13,7 @@ var SLIT = (function () {
   });
   function set(B) {
     if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); mesh = null; } if (!B) return;
-    var p = [], k = [], ix = [], g = new THREE.BufferGeometry(); B.forEach(function (b, n) { for (var i = 0; i <= N; i++) { [-1, 1].forEach(function (s) { p.push(b[0], b[1], b[2]); k.push(s, i / N, n * 1.9, b[3] || 0); }); if (i) { var j = p.length / 3 - 4; ix.push(j, j + 1, j + 2, j + 1, j + 3, j + 2); } } });
+    var p = [], k = [], ix = [], g = new THREE.BufferGeometry(); B.forEach(function (b, n) { for (var i = 0; i <= N; i++) { [-1, 1].forEach(function (s) { p.push(b[0], b[1], b[2]); k.push(s, i / N, b[4] == null ? n * 1.9 : b[4], b[3] || 0); }); if (i) { var j = p.length / 3 - 4; ix.push(j, j + 1, j + 2, j + 1, j + 3, j + 2); } } });
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('k', new THREE.Float32BufferAttribute(k, 4)); g.setIndex(ix); mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.renderOrder = 60; scene.add(mesh);
   }
   return { set: set, frame: function () { if (mesh) mesh.visible = SKYV.N.x > 0.02; } };
