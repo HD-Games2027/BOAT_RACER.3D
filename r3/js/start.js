@@ -117,10 +117,12 @@ var STG = (function () {
   function ease(w, b) { var g = b.sg; if (!w.sg || !g || g.ovT == null) return 1; var x = (w.t - g.ovT) / K.FREE_T; return x >= 1 ? 1 : x * x * (3 - 2 * x); }
   // 起こしの目安が狙うST [s]。目安のひとこと（start_ui.js）と黄色いバーの両方がこれを使う
   function hintST(b) { return (b.ab ? _SK.stMean(b.ab.start) : K.HINT) - K.GRIP; }
+  // いまから全開で行くと、目安のSTより何秒早くラインに着くか [s]（遅ければ負）
+  function early(w, b) { return hintST(b) - clock(w) - need(b.S.u, togo(b.S), b.S); }
   // 起こした後の黄色いバー：目安の時刻に起こして全開で行った艇が、今いるはずの切っ先の x。なければ null
   //  151回目（ユーザー決定 2026-12-28）：前は大時計の0秒が基準で、早めに起こしてバーまで緩めれば ST を0の近くへ合わせられた。今は合わせても目安のSTになる。0秒の位置は画面のどこにも出さない
   function barX(w, b) { var t = clock(w), g = b.sg, q = g && hintST(b) - t; return !g || g.oko == null || g.over || q <= 0 ? null : _C.lineX(b.S.z) - dist(b.S.u, q, b.S); }
   function stText(st, dq) { return dq === 'L' ? 'L' : st == null ? '—' : (dq === 'F' ? 'F' : '') + '.' + ('0' + Math.min(99, Math.floor(Math.abs(st) * 100 + 1e-6))).slice(-2); } // ST の書き方：.15／F.03／L
-  return { K: K, headFor: headFor, runOf: runOf, table: table, need: need, bowX: bowX, togo: togo, clock: clock, tapAt: tapAt, put: put, hold: hold, begin: begin, wait: wait, lever: lever, locked: locked, keep: keep, ease: ease, hintST: hintST, barX: barX, stText: stText };
+  return { K: K, headFor: headFor, runOf: runOf, table: table, need: need, bowX: bowX, togo: togo, clock: clock, tapAt: tapAt, put: put, hold: hold, begin: begin, wait: wait, lever: lever, locked: locked, keep: keep, ease: ease, hintST: hintST, early: early, barX: barX, stText: stText };
 })();
 if (typeof module !== 'undefined') module.exports = STG;

@@ -2565,11 +2565,13 @@ var STG = (function () {
   function ease(w, b) { var g = b.sg; if (!w.sg || !g || g.ovT == null) return 1; var x = (w.t - g.ovT) / K.FREE_T; return x >= 1 ? 1 : x * x * (3 - 2 * x); }
   // 起こしの目安が狙うST [s]。目安のひとこと（start_ui.js）と黄色いバーの両方がこれを使う
   function hintST(b) { return (b.ab ? _SK.stMean(b.ab.start) : K.HINT) - K.GRIP; }
+  // いまから全開で行くと、目安のSTより何秒早くラインに着くか [s]（遅ければ負）
+  function early(w, b) { return hintST(b) - clock(w) - need(b.S.u, togo(b.S), b.S); }
   // 起こした後の黄色いバー：目安の時刻に起こして全開で行った艇が、今いるはずの切っ先の x。なければ null
   //  151回目（ユーザー決定 2026-12-28）：前は大時計の0秒が基準で、早めに起こしてバーまで緩めれば ST を0の近くへ合わせられた。今は合わせても目安のSTになる。0秒の位置は画面のどこにも出さない
   function barX(w, b) { var t = clock(w), g = b.sg, q = g && hintST(b) - t; return !g || g.oko == null || g.over || q <= 0 ? null : _C.lineX(b.S.z) - dist(b.S.u, q, b.S); }
   function stText(st, dq) { return dq === 'L' ? 'L' : st == null ? '—' : (dq === 'F' ? 'F' : '') + '.' + ('0' + Math.min(99, Math.floor(Math.abs(st) * 100 + 1e-6))).slice(-2); } // ST の書き方：.15／F.03／L
-  return { K: K, headFor: headFor, runOf: runOf, table: table, need: need, bowX: bowX, togo: togo, clock: clock, tapAt: tapAt, put: put, hold: hold, begin: begin, wait: wait, lever: lever, locked: locked, keep: keep, ease: ease, hintST: hintST, barX: barX, stText: stText };
+  return { K: K, headFor: headFor, runOf: runOf, table: table, need: need, bowX: bowX, togo: togo, clock: clock, tapAt: tapAt, put: put, hold: hold, begin: begin, wait: wait, lever: lever, locked: locked, keep: keep, ease: ease, hintST: hintST, early: early, barX: barX, stText: stText };
 })();
 if (typeof module !== 'undefined') module.exports = STG;
 
@@ -6980,19 +6982,42 @@ var WINDI = (function () {
 })();
 
 ;
+// ==== js/start_say.js
+// ===== 早く起こしたときのひとこと（152回目、ユーザーの依頼 2026-12-29） =====
+// 起こしの目安より早く起こしたら、早さと選手の性格に応じて、心の声を1つだけ返す。画面に依存しない
+// ※ レバーを握りきった時（遅くとも起こしの1秒後）に1回だけ決めて、あとは変えない。緩めながら変わると、ことばを見て本当の0秒へ寄せられる
+var STSAY = (function () {
+  // 性格ごとの、目安より何秒早いとそう感じるか [s]（仮）。慎重な選手ほど早く気にする。目安の表示は0.1秒きざみなので、それより小さいずれでは言わない
+  var K = { WAIT: 1, SHOW: 2.5, CARE: 0.35, BOLD: 0.65 };
+  var LV = {
+    care: [[0.28, 'だめだ、フライングする！'], [0.18, 'もっと落とした方が良さそうだ…'], [0.1, 'はやい？ 少し落とそうか…']],
+    mid: [[0.36, 'フライングする！'], [0.22, 'もう少し落とした方が良さそうだ…'], [0.12, 'はやい？']],
+    bold: [[0.5, 'まずい、フライングする！'], [0.32, '少しだけ落とすか…'], [0.16, 'はやいか？ いや、いける！']]
+  };
+  // early：目安より何秒早くラインに着きそうか、pers：性格 0（慎重）〜1（強気）。言うことがなければ ''
+  function text(early, pers) {
+    var a = LV[pers < K.CARE ? 'care' : pers > K.BOLD ? 'bold' : 'mid'];
+    for (var i = 0; i < a.length; i++) if (early >= a[i][0]) return a[i][1];
+    return '';
+  }
+  return { K: K, LV: LV, text: text };
+})();
+if (typeof module !== 'undefined') module.exports = STSAY;
+
+;
 // ==== js/start_ui.js
 // 一人称3D — スタートの画面：「レース開始」・大時計・目安のひとこと・STの並び
 // ※ 計算は start.js（STG）と race.js。ここは表示とボタンだけ。mode.js から arm（やり直すたび）・draw（毎コマ）を呼ぶ
 var STUI = (function () {
-  var el = function (id) { return document.getElementById(id); }, cv = el('stClock'), c = cv.getContext('2d'), N = cv.width, hint = null, key = '', tEnd = 0, lk = 0, cap0 = el('stickCap').textContent;
-  var K = { AHEAD: 10, EARLY: 2, EARLY_T: 2 };   // 起こしの目安は、起こす時刻のこの秒数前から出す [s]。針は1周12秒なので、12より短ければ、出たときには1周前の同じ目盛りを過ぎている。EARLY：起こしてから EARLY_T 秒だけ、切っ先が黄色いバーよりこれだけ前なら「目安より早い」と出す [m]（約0.1秒。目安の表示は0.1秒きざみ）。出し続けると、札が消えるまで緩めて0秒に近づけられる
+  var el = function (id) { return document.getElementById(id); }, cv = el('stClock'), c = cv.getContext('2d'), N = cv.width, hint = null, said = null, key = '', tEnd = 0, lk = 0, cap0 = el('stickCap').textContent;
+  var K = { AHEAD: 10 };   // 起こしの目安は、起こす時刻のこの秒数前から出す [s]。針は1周12秒なので、12より短ければ、出たときには1周前の同じ目盛りを過ぎている
   var SHOW = 2.5; // STの並び・失格の札を出しておく時間（大時計の0秒から [s]。1Mの入口は約5秒）
   function show(id, on) { if (el(id).hidden === on) el(id).hidden = !on; }
   // k：0 ふだん、1 ラインまで直進、2 ピット離れ〜コースに入るまで（33回目l）
   function lockUI(k) { if (k === lk) return; lk = k; document.body.classList.toggle('stlock', k > 0); el('stickCap').textContent = k === 1 ? 'ラインまで直進／レバーだけ' : k === 2 ? '触れている間は手動／放すと自動' : cap0; }
   function lkOf(me) { return me.auto || !world.sg ? 0 : PIT.on(me) ? 2 : STG.locked(world, me) ? 1 : 0; }
   function arm() {
-    hint = null; key = ''; tEnd = 0; startBar(null); var on = !!world.sg;
+    hint = said = null; key = ''; tEnd = 0; startBar(null); var on = !!world.sg;
     show('stGo', on); ENVUI.show(); MOTUI.table(); ['stClock', 'stHint', 'stRow', 'stTag'].forEach(function (k) { show(k, false); }); document.body.classList.toggle('stg', on); lockUI(lkOf(world.me)); PITUI.arm();
   }
   function face(t) { // 文字盤：1周12秒。0が真上、針が真上に来たら0秒。見た目は dial.js（コースに立つ大時計と同じ）。12秒前より前は針を薄く
@@ -7005,12 +7030,12 @@ var STUI = (function () {
   function draw() {
     if (!race || !world.sg) return; var t = STG.clock(world), me = world.me, g = me.sg, S = me.S; lockUI(lkOf(me)); PITUI.draw(); if (t == null || PIT.on(me)) return;
     if (hint == null && (S.u < 2.2 || t > -STG.K.LEAD)) { hint = STG.tapAt(t, STG.togo(S), STG.hintST(me), S); el('stHint').innerHTML = 'この位置なら <b>' + (-hint).toFixed(1) + '<small>秒前</small></b> に起こす感じだな…'; }
-    var wait = g.oko == null && t < STG.K.LATE && !g.over; show('stClock', wait); show('stHint', wait && hint != null && t >= hint - K.AHEAD); if (wait) face(t);
-    var x = STG.barX(world, me), early = x != null && !me.auto && t - g.oko < K.EARLY_T && x < STG.bowX(S) - K.EARLY, e = race.es[0], tag = '';
+    var wait = g.oko == null && t < STG.K.LATE && !g.over; show('stClock', wait); if (!wait && !me.auto && said == null && g.oko != null && !g.over && (me.inT >= 0.95 || t - g.oko >= STSAY.K.WAIT)) { said = { t: t, s: STSAY.text(STG.early(world, me), world.opt.mePr) }; if (said.s) el('stHint').textContent = said.s; }
+    show('stHint', wait ? hint != null && t >= hint - K.AHEAD : !!(said && said.s) && t - said.t < STSAY.K.SHOW); if (wait) face(t);
+    var x = STG.barX(world, me), e = race.es[0], tag = '';
     startBar(x);
     if (me.pt && me.pt.late && t < me.pt.P.late + 2.5) tag = '間に合わないので、待機位置へ移しました';
     else if (wait && !me.auto && !g.free && (me.pt || t > -STG.K.LEAD + 0.3)) tag = '一度スティックから指を放す';
-    else if (early) tag = '目安より早い';
     else if (e.dq === '失' && world.t - e.wd < 5) tag = 'マークを回らずに近道：失格（自動でピットへ）';
     else if (e.dq === '妨' && world.t - e.wd < 5) tag = '不良航法で相手が転覆：妨害失格（自動でピットへ）';
     else if ((e.dq === 'F' || e.dq === 'L') && t < SHOW) tag = e.dq === 'F' ? 'フライング：失格（1マークのあと自動でピットへ）' : '出遅れ：失格（自動でピットへ）';
@@ -8312,7 +8337,7 @@ var R3L = (function () {
     try { if (m.r3 === 'race' || m.r3 === 'drill') opts(m.set); if (m.r3 === 'race') load(m); if (m.r3 === 'replay') replay(m); } catch (x) { send({ r3: 'bad', key: m.key, e: String(x.message || x) }); throw x; }
     requestAnimationFrame(function () { requestAnimationFrame(function () { send({ r3: 'shown', key: m.key }); }); });   // 中身を描き終えた。親はここで準備の幕を外す
   });
-  addEventListener('load', function () { send({ r3: 'ready', v: '12/28 23:58', q: 'ad467fc1' }); });   // drill.js まで読み終えてから知らせる
+  addEventListener('load', function () { send({ r3: 'ready', v: '12/29 09:08', q: 'c065804b' }); });   // drill.js まで読み終えてから知らせる
   return { put: put, send: send, stay: function () { return stay; } };
 })();
 
@@ -8721,6 +8746,6 @@ var VPICK = (function () {
 // 3D版だけで開いたときのバージョン（139回目）。表記は、統合版の表紙と同じ「Ver. 月/日 時:分」。更新のたびに日時を書き換える（報告にも同じものを書く）
 // 統合版（R3L がある）では、表紙のほうに出るので何もしない
 (function () {
-  var VER = '12/28 23:57'; addEventListener('load', function () { if (typeof R3L !== 'undefined') return; ['stGo', 'panel'].forEach(function (id) { var e = document.createElement('div'); e.className = 'ver'; e.textContent = 'Ver. ' + VER; document.getElementById(id).appendChild(e); }); });
+  var VER = '12/29 09:06'; addEventListener('load', function () { if (typeof R3L !== 'undefined') return; ['stGo', 'panel'].forEach(function (id) { var e = document.createElement('div'); e.className = 'ver'; e.textContent = 'Ver. ' + VER; document.getElementById(id).appendChild(e); }); });
 })();
 
