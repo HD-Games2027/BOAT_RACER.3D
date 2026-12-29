@@ -29,7 +29,7 @@ var R3L = (function () {
   // 「スティックを離したとき」が「離した所に残る」のとき：指を離しても、レバーもハンドルもその位置のまま（中央へ戻して離せば放したことになる）
   //  待機行動の間は残さない（放すと自動に戻る決まりのため）。自動運転・ゴールのあと・画面を隠したときも、いつもどおり放す
   //  「レバーだけ戻る」（lvb）のとき：3D版の「保持」（sHold。159回目からハンドルもレバーも残す）を使い、レバーだけ放す
-  var stay = false, lvb = false, free0 = stkFree;
+  var stay = false, lvb = false, guide = true, free0 = stkFree;   // guide＝授業でお手本を出すか
   stkFree = function (e, drop) {
     var m = world.me; if (!stay || document.hidden || !IN.active || IN.r < IN.dz || PIT.on(m) || m.auto || m.cr != null || m.wd != null) { free0(e, drop); if (lvb) IN.r = 0; return; }
     if (e) STK.up = { x: e.clientX, y: e.clientY, t: performance.now() }; STK.id = null; STK.wait = 0;
@@ -38,20 +38,20 @@ var R3L = (function () {
   function opts(o) {
     function put1(id, v, ev) { var el = document.getElementById(id), ck = el.type === 'checkbox'; if (ck ? el.checked === v : el.value === v) return; if (ck) el.checked = v; else el.value = v; el.dispatchEvent(new Event(ev)); }
     put1('vDev', false, 'change'); put1('sCurve', 'mix', 'change'); put1('sCoast', 'soft2', 'change'); put1('vRing', true, 'change');   // ハンドルは半々・緩めは曲がりながらも・近くの艇は円の中（決定 2026-12-29）。選択肢には出さないので、端末に前の値が残っていても、いつもこれにする
-    if (!o) return;
+    if (!o) return; guide = o.coach !== '0';
     put1('sKnee', o.knee, 'change'); put1('sDz', o.dz, 'input'); stay = o.rel === 'stay'; lvb = o.rel === 'hold'; put1('sHold', o.rel === 'hold', 'change'); if (o.rel !== 'hold' && !stay) put1('sRel', o.rel, 'input');
     put1('vTurn', o.turn === '1', 'change'); put1('vNear', o.near === '1', 'change'); put1('vShake', o.shake === '1', 'change'); put1('sQ', o.q, 'change'); if (o.snd != null) put1('sSnd', o.snd, 'input');
   }
   // 条件を入れて、スタート前の状態にする（レースと、養成所の授業 drill.js の両方で使う）
   function put(q) {
-    var o = q.opt, k = 0; free0(); o.coach = false;   // 師匠のお手本：小回り防止ブイに当たる不具合が直るまで出さない（2026-12-29）
+    var o = q.opt, k = 0; free0();
     CRB.put(world, q); WLD.setCap(world, o.cap);
     q.nos.forEach(function (n, j) { if (j + 1 !== o.meFr) RV_NO[k++] = n; });
     paintBoat(o.meFr, q.nos[o.meFr - 1]); world.me.fr = o.meFr; world.me.auto = false;
     WLD.reset(world); rvPaint(); MODE.arm(); trail.length = 0; recClear(); ENVUI.look();
   }
   function load(m) {
-    if (cur) return; cur = m; var o = m.q.opt; put(m.q);
+    if (cur) return; cur = m; var o = m.q.opt; o.coach = o.coach || false; put(m.q);   // coach＝師匠のお手本（出走表のボタンで選んだものだけ。3D版の coach_draw.js）
     wt = CRB.watch(race); sy = STY.watch(race);
     var p = document.createElement('p'); p.id = 'r3Info'; p.textContent = m.label + '　' + o.meFr + '号艇　' + ENV.text(o.env, o.month) + FLOWV.text(o.flow); document.getElementById('stGo').prepend(p);
     requestAnimationFrame(watch);
@@ -79,6 +79,6 @@ var R3L = (function () {
     try { if (m.r3 === 'race' || m.r3 === 'drill') opts(m.set); if (m.r3 === 'race') load(m); if (m.r3 === 'replay') replay(m); } catch (x) { send({ r3: 'bad', key: m.key, e: String(x.message || x) }); throw x; }
     requestAnimationFrame(function () { requestAnimationFrame(function () { send({ r3: 'shown', key: m.key }); }); });   // 中身を描き終えた。親はここで準備の幕を外す
   });
-  addEventListener('load', function () { send({ r3: 'ready', v: '12/29 14:40', q: '060db98a' }); });   // drill.js まで読み終えてから知らせる
-  return { put: put, send: send, stay: function () { return stay; } };
+  addEventListener('load', function () { send({ r3: 'ready', v: '12/29 15:00', q: 'a3436d64' }); });   // drill.js まで読み終えてから知らせる
+  return { put: put, send: send, stay: function () { return stay; }, guide: function () { return guide; } };
 })();

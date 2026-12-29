@@ -3,16 +3,18 @@
 //  ・師匠＝もう1人の自動運転。艇の状態（位置・速さ・機力）は自分の艇そのもの、頭（戦法・性格・腕）は師匠。進路・譲り合い・差しの入り方・線選び・先読みは、CPUと同じ autopilot・plan・sashi1m・turnline・think をそのまま使う
 //    → CPUのターンや水の力の計算を直すと、お手本も一緒に変わる。ここには線の形も切り始めの位置も書いていない
 //  ・毎コマ、今の自分の艇を見て考える（艇が線から外れれば、そこからの直し方になる）。EV 秒ごとに T 秒先まで物理で走らせ、その通り道を線に、LEAD 秒先の操作を印にする（人が見て手を動かすまでの遅れの分、先を見せる）
-//  ・印は RTH・RR より速くは動かさない（考えが変わっても飛ばない）
+//  ・LEAD 秒先までは、いまの自分のスティックが印へ動いていくと見て走らせる（人のほうが早く切っていれば、その分を印が戻す。前は師匠がすぐ操作すると見ていて、印にすぐ付いていく人ほど早く切ることになり、1マークの手前の小回り防止ブイに当たった）
+//  ・印は RTH・RR より速くは動かさない（考えが変わっても飛ばない）。小さな直しでは動かさず、滑り出して滑り込む（tick の終わり）
 // 使い方： var c = CCH.make(w, { tac, pr, ab }); 毎コマ WLD.step のあとに CCH.tick(c, h)。c.on・c.mark { th, r }・c.path・c.cut を読む
 var CCH = (function () {
   var rq = typeof module !== 'undefined' && typeof require !== 'undefined' ? require : null;
-  var _W = rq ? rq('./world.js') : WLD, _PH = rq ? rq('./phys.js') : PH, _AP = rq ? rq('./autopilot.js') : AP, _TH = rq ? rq('./think.js') : THK, _S1 = rq ? rq('./sashi1m.js') : S1M, _TL = rq ? rq('./turnline.js') : TLN, _SK = rq ? rq('./skill.js') : SKL, _LU = rq ? rq('./lineup.js') : LUP, _SL = rq ? rq('./stick_low.js') : SLOW, _AS = rq ? rq('./assist.js') : AS, D = Math.PI / 180;
+  var _W = rq ? rq('./world.js') : WLD, _PH = rq ? rq('./phys.js') : PH, _AP = rq ? rq('./autopilot.js') : AP, _TH = rq ? rq('./think.js') : THK, _S1 = rq ? rq('./sashi1m.js') : S1M, _TL = rq ? rq('./turnline.js') : TLN, _SK = rq ? rq('./skill.js') : SKL, _LU = rq ? rq('./lineup.js') : LUP, _SL = rq ? rq('./stick_low.js') : SLOW, _U = rq ? rq('./util.js') : UTL, _AS = rq ? rq('./assist.js') : AS, D = Math.PI / 180;
   var K = {
     EV: 0.25, T: 5, NB: 3, NEAR: 40,   // 線を作り直す間隔・先の長さ [s]、一緒に走らせる相手の数・範囲 [m]
+    W: 10, S0: 8, S1: 4, Z0: 0.3,      // 印の動き：なめらかさ [1/s]・直線とターンで、これ以上変わったときだけ動かす [°]・直線でこれより小さい舵は中央 [°]
     BUD: 40, THB: 60,                  // 1コマに進める計算の量 [艇・刻み]：線・考え（think.js などの BUD のうち、師匠に使う分）
     LEAD: 0.4,                         // 印が見せる先 [s]
-    AVG: 0.12,                         // 印にする操作は、この幅の前後をならす [s]
+    AVG: 0.3,                          // 印にする操作は、この幅の前後をならす [s]
     RTH: 330, RR: 5,                   // 印の動く速さの上限 [°/s]・[1/s]
     SEMI: 45,                          // セミアシストが出口で戻し始めたら、直線に出るまで、印をこれより内に置く [°]（外のままだと、セミが直線の向きを保ち続けて次のターンを切れない）
     CUT: 12                            // モーター角がこれを越えたら「切り始め」[°]
@@ -36,7 +38,16 @@ var CCH = (function () {
     c.t0 = w.t0; c.S = me.S;
     var g = { i: -1, fr: me.fr, co: me.co, S: me.S, W: me.W, wall: me.wall, A: A, sk: q.sk, ab: m.ab, auto: true, tp: null, cr: null, wd: null, rt: null, sg: me.sg, pt: me.pt, inT: 0, inD: 0 };
     c.g = { me: g, rivals: w.rivals.map(function (b) { return other(w, b); }), opt: w.opt, sg: w.sg, t: w.t };
-    c.ev = 0; c.J = null; c.on = true; c.path = null; c.mark.th = 0; c.mark.r = 1;
+    c.ev = 0; c.J = null; c.on = true; c.path = null; c.mark.th = 0; c.mark.r = 1; c.mark.on = false; c.mark.v = c.mark.to = 0;
+  }
+  // スティックの角度 → モーター角 [rad]。stickOf の逆
+  function dlOf(S, th) { var d = _SL.delta(_PH, S, th); return _AS.C.ON && S.u >= 4 ? d + _AS.damp(_PH, S, th, d) : d; }
+  // 切り始めたとき：出口の向きを、コースの向きから測り直す。CPU は切り始めの艇の向きから測るので、人が先に曲がり始めていると、その分だけ回りすぎるまで出口と見なさず、直線でもターンの操作のままになる（59回目の技ターンと同じ決め方）
+  function base(A, S, was) { if (A.mode === 'turn' && was !== 'turn' && !A.rd) A.h0 = S.psi - _U.wrapStep(S.psi - (A.next === 0 ? 0 : Math.PI)); return A.mode; }
+  // LEAD 秒先までは、人の手が動かしている：今のスティックから、いま見えている印へ動いていくと見る。師匠の操作はそのあと
+  function hand(J, q) {
+    var f = (J.n + 1) * _S1.K.H / Math.max(0.01, K.LEAD); q.man = f <= 1; if (!q.man) return;
+    q.thr = J.r0 + (J.r1 - J.r0) * f; q.del = J.d0 + (J.d1 - J.d0) * f;
   }
   // ---- 線：今の操作の考えのまま、物理で T 秒先まで走らせる ----
   function planTick(c) {
@@ -46,10 +57,11 @@ var CCH = (function () {
       c.g.rivals.forEach(function (b) { if (b.cr != null || b.rt || b.S.cap) return; var d = Math.hypot(b.S.x - S.x, b.S.z - S.z); if (d < K.NEAR) L.push({ b: b, d: d }); });
       L = [g].concat(L.sort(function (a, b) { return a.d - b.d; }).slice(0, K.NB).map(function (e) { return e.b; }));
       J = c.J = { t0: w.t, wv: w.opt.wake && L.length > 1, src: _TH.snap(L, _TH.sAt(S.x, S.z)), P: [] }; var tk = g.A.tk; _TH.start(J, function () {}); J.sim[0].A.tk = tk;
-      left -= 10;
+      J.d0 = w.me.inD || 0; J.r0 = w.me.inT || 0; J.d1 = c.mark.on ? dlOf(w.me.S, c.mark.th) : J.d0; J.r1 = c.mark.on ? c.mark.r : J.r0;
+      J.md = g.A.mode; left -= 10;
     }
     while (left > 0 && J.n * _S1.K.H < K.T) {
-      q = J.sim[0]; _S1.stepSim(J); left -= J.sim.length; o = q.S;
+      q = J.sim[0]; hand(J, q); _S1.stepSim(J); J.md = base(q.A, q.S, J.md); left -= J.sim.length; o = q.S;
       J.P.push({ t: J.t0 + J.n * _S1.K.H, x: o.x, z: o.z, psi: o.psi, u: o.u, v: o.v, r: o.r, dl: q.dl, th: q.lv, turn: q.A.mode === 'turn', k: q.A.k });
     }
     if (J.n * _S1.K.H < K.T) return;
@@ -65,11 +77,15 @@ var CCH = (function () {
     var g = c.g.me, A = g.A, S = g.S, u; c.g.t = w.t; g.inT = w.me.inT; g.inD = w.me.inD; A.fin = w.me.A.fin; A.er = A.em = _SK.mean(g);
     // 考え：CPU と同じ順番（world.js の step）。使う計算の量だけ小さくする
     var use = _TL.K.BUD - K.THB; u = use + _S1.tick(c.g, use); _TH.tick(c.g, u + _TL.tick(c.g, u));
-    _AP.sense(A, S, w._all, h, w.opt.wake ? w.waveOf(w.me) : null); var o = _AP.step(_PH, A, S, h); c.now = o;
+    _AP.sense(A, S, w._all, h, w.opt.wake ? w.waveOf(w.me) : null); var md = A.mode; _AP.step(_PH, A, S, h); base(A, S, md);
     planTick(c); if (!c.path) return;
-    var p = at(c.path, w.t + K.LEAD), M = c.mark, th = stickOf(p.q, p.dl);
+    // 印：手で追えるように、小さな直しでは動かさず（直線は S0°、ターンは S1° 以上変わったとき）、動くときは滑り出して滑り込む。その遅れ 2/W 秒の分だけ、先の操作を読む
+    var M = c.mark, tl = w.t + K.LEAD + 2 / K.W, p = at(c.path, tl), st = !p.q.turn && !at(c.path, tl + 0.4).q.turn, th, a;
+    th = Math.abs(p.dl) < K.Z0 * D && st ? 0 : stickOf(p.q, p.dl);
     if (_AS.C.ON && _AS.st.mode === 1) c.sx = true; else if (Math.abs(S.x) < _AS.C.X_MARK) c.sx = false; if (c.sx) th = Math.max(-K.SEMI, th);
-    M.th = step1(M.th, th, K.RTH * h); M.r = step1(M.r, p.r, K.RR * h); M.dl = p.dl;
+    if (Math.abs(th - M.to) > (st ? K.S0 : K.S1) || th === 0) M.to = th;
+    a = K.W * K.W * (M.to - M.th) - 2 * K.W * M.v; M.v = Math.max(-K.RTH, Math.min(K.RTH, M.v + a * h)); M.th += M.v * h;
+    M.r = step1(M.r, at(c.path, w.t + K.LEAD).r, K.RR * h); M.dl = p.dl; M.on = true;
   }
   return { K: K, make: make, tick: tick, can: can, off: off, stickOf: stickOf };
 })();

@@ -84,6 +84,7 @@ var DRL = (function () {
     var ab = cfg.cls.slice(), j = ++job, rv; ab.splice(fr - 1, 0, cfg.me); rv = ab.filter(function (a, i) { return i !== fr - 1; });
     var tac = function (a, i) { return LUP.tacOf(a.ftac, i + 1); }, sts = ab.map(tac); tick = null; used = demoOn = false; setAuto(false);
     var o = { n: n, start: st, pit: st, fight: false, entry: null, cmin: null, lure: false, wake: true, hit: true, cap: 90, seed: 1 + Math.floor(Math.random() * 1e6), crowd: 0, env: ENV.cond(0, 'calm', 0), mot: ab.map(function () { return null; }), ab: ab, tune: ab.map(function () { return { tilt: TUN.K.BASE, prop: 'bal' }; }),
+      coach: (cfg.kind === 'turn' || cfg.kind === 'race') && R3L.guide() ? { tac: cfg.kind === 'turn' ? 'sen' : sts[fr - 1], pr: 0.5, ab: cfg.me, show: 'both', who: '教官', go: true } : false,   // お手本：教官があなたの艇と能力で走る線と、スティックの赤い印
       meFr: fr, meSt: sts[fr - 1], mePr: 0.5, st: sts.filter(function (x, i) { return i !== fr - 1; }), pr: rv.map(function (a) { return (a.style == null ? 50 : a.style) / 100; }) };
     R3L.put({ opt: o, nos: [1, 2, 3, 4, 5, 6] }); return { o: o, on: function () { return j === job; } };
   }
@@ -288,7 +289,7 @@ var DRL = (function () {
     cur = function () { return res.n ? res : null; };
     function out() { finish(res.n ? res : null); }
     function intro() {
-      prep(); card({ t: '旋回練習', h: '<p>1艇だけで3周、6回ターンする。相手はいない。<b>必ずマークの外を回れ。回らずに反対側の直線へ入ると、近道で失格だ。</b></p><p>1. 直線は真上へいっぱい、マークの手前にある<b>黄色い門の間</b>を目指す。<br>2. <b>艇の先が黄色い線に着いたら</b>、左へいっぱい。レバーは少しだけ緩める。<br>3. 艇が向きを変え始めたら、また握る。<br>4. 円が<b>緑</b>になって「戻す」と出たら、ハンドルを戻して全開。</p><p><small>黄色い門と速度の表示は、この練習だけだ。本番では、赤い光の柱と景色で同じ場所を覚えろ。</small></p><p>まず手本を見ろ。' + (cfg.std ? '6回のターンで1回に数える。' : '') + leftText() + '</p>', b: [['授業を終える', out], ['自分で走る', run], ['手本を見る', demo, 1]] });
+      prep(); card({ t: '旋回練習', h: '<p>1艇だけで3周、6回ターンする。相手はいない。<b>必ずマークの外を回れ。回らずに反対側の直線へ入ると、近道で失格だ。</b></p><p>1. 直線は真上へいっぱい、マークの手前にある<b>黄色い門の間</b>を目指す。<br>2. <b>艇の先が黄色い線に着いたら</b>、左へいっぱい。レバーは少しだけ緩める。<br>3. 艇が向きを変え始めたら、また握る。<br>4. 円が<b>緑</b>になって「戻す」と出たら、ハンドルを戻して全開。</p>' + (R3L.guide() ? '<p><b>水面の白い線</b>が私の走る道、<b>スティックの赤い丸</b>が指を置く所だ。</p>' : '') + '<p><small>黄色い門と速度の表示は、この練習だけだ。本番では、赤い光の柱と景色で同じ場所を覚えろ。</small></p><p>まず手本を見ろ。' + (cfg.std ? '6回のターンで1回に数える。' : '') + leftText() + '</p>', b: [['授業を終える', out], ['自分で走る', run], ['手本を見る', demo, 1]] });
     }
     function prep() { var r = ready(3, 0, false); if (!R) R = refTurn(r.o); gate(R); }
     function demo() {

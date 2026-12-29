@@ -4,13 +4,22 @@
 const R3D = (() => {
   const SRC = 'r3/index.html?v=' + VERQ, LIMIT = 40000, TAC = { nige: 'sen', sashi: 'sashi', makuri: 'makuri' };
   const css = document.createElement('style');
-  css.textContent = '.r3trk{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}.r3trk .btn{min-height:44px;padding:8px 6px;font-size:14px}.r3trk p,.r3trk textarea{grid-column:1/-1;margin:0}.r3trk textarea{height:110px;font-size:12px}.ral{border-top:1px solid #5f3dc433;padding-top:6px;margin-top:6px}.ral.good p{color:#1f6b3a}.ral .btn{min-height:44px;padding:6px 12px;font-size:14px}.r3trk [hidden],.r3trk p:empty{display:none}#r3Box{position:fixed;inset:0;z-index:200;background:#062b3b;color:#fff}#r3Box div{background:#062b3b;z-index:1}#r3Box iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#r3Box div{position:absolute;inset:0;display:grid;place-content:center;gap:14px;text-align:center;font-weight:700;padding:20px}';
+  css.textContent = '#gdBox:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:6px 8px;margin-top:18px}#gdBox .eyebrow{grid-column:1/-1;margin:0}#gdBox button{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:46px;padding:6px 10px;border:1.5px solid #0f1d2640;border-radius:12px;background:#fff;color:var(--ink);font:700 13px/1.25 inherit;font-family:inherit;text-align:left;cursor:pointer;touch-action:manipulation}#gdBox button b{flex:none;padding:3px 8px;border-radius:99px;background:#0f1d2618;font-size:12px}#gdBox button[aria-pressed=true]{border-color:#c21d1d;background:#fff3f2}#gdBox button[aria-pressed=true] b{background:#c21d1d;color:#fff}#gdBox:not([hidden])+#cardCta{margin-top:12px!important}.r3trk{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}.r3trk .btn{min-height:44px;padding:8px 6px;font-size:14px}.r3trk p,.r3trk textarea{grid-column:1/-1;margin:0}.r3trk textarea{height:110px;font-size:12px}.ral{border-top:1px solid #5f3dc433;padding-top:6px;margin-top:6px}.ral.good p{color:#1f6b3a}.ral .btn{min-height:44px;padding:6px 12px;font-size:14px}.r3trk [hidden],.r3trk p:empty{display:none}#r3Box{position:fixed;inset:0;z-index:200;background:#062b3b;color:#fff}#r3Box div{background:#062b3b;z-index:1}#r3Box iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#r3Box div{position:absolute;inset:0;display:grid;place-content:center;gap:14px;text-align:center;font-weight:700;padding:20px}';
   document.head.append(css);
   let on = null, no = 0;
   // 選手1人の能力 → 3D版の形
   const ab = b => { const o = { tac: TAC[b.ab.ftac] || 'sen', cls: b.cls, id: b.rid ?? b.waku, name: b.name, mw: b.mawari || 0, st0: b.stam0 ?? null }; for (const k of KY.AB5) o[k] = b.ab[k] ?? 30; o.sk = KY.learnOf(b.ab).filter(k => k === 'pit' || k === (b.ab.ftac === 'sashi' ? 'v' : 'w')); return o; };
   // 雨の強さ（見た目だけ。走りには効かない）：天候が「雨」のレースだけ、レースの種から決める（やり直しても同じ）。割合は3D版の env.js の抽選と同じ 小雨50・雨30・強い雨15・激しい雨5%（仮）
   const rainOf = R => { if (R.cond.weather !== '雨') return 0; const r = KY.mulberry32((R.seed ^ 0x5261696e) >>> 0)(); return r < 0.5 ? 1 : r < 0.8 ? 2 : r < 0.95 ? 3 : 4; };
+  // 師匠のお手本：師匠がついている間（助言が出るのと同じ条件）だけ。6コース限定の間は聞かずに両方出し、4〜6コースから選べるようになったら、出走表の2つのボタンで別々に選ぶ（2026-12-29 決定）
+  const master = () => SC && SC.mod === CR && SC.msAdv ? CR.E.msR(CR.peek()) : null;
+  const locked = () => R.player.cmin === 6, picked = () => locked() ? { line: true, mark: true } : OPT3.guide();
+  function coachOf() { const M = master(), g = picked(); if (!M || !(g.line || g.mark)) return null; return { tac: TAC[M.ab.ftac] || 'sen', pr: (M.ab.style ?? 50) / 100, ab: Object.fromEntries(KY.AB5.map(k => [k, M.ab[k] ?? 30])), show: g.line && g.mark ? 'both' : g.line ? 'line' : 'mark' }; }
+  function guideBtns() {
+    const box = $('#gdBox'), g = OPT3.guide(); box.hidden = !master() || locked(); if (box.hidden) { box.innerHTML = ''; return; }
+    box.innerHTML = '<span class="eyebrow">師匠のお手本</span>' + [['line', '水面の航線'], ['mark', 'スティックの赤い印']].map(([k, t]) => `<button data-gd="${k}" aria-pressed="${g[k]}">${t}<b>${g[k] ? 'オン' : 'オフ'}</b></button>`).join('');
+    box.querySelectorAll('[data-gd]').forEach(b => { b.onclick = () => { const k = b.dataset.gd; OPT3.setGuide(k, !OPT3.guide()[k]); guideBtns(); $(`[data-gd="${k}"]`).focus({ preventScroll: true }); }; });
+  }
   // 2D版の出走表 R → 3D版（world.js）の設定
   function pack(R) {
     const v = VN.race(SC && SC.at), P = R.player, c = R.cond, L = R.boats.map(b => ({ b, st: entTac(b.ab.ftac, b.waku), pr: (b.ab.style ?? 50) / 100 })), rv = L.filter(x => x.b !== P), me = L[P.waku - 1];
@@ -20,7 +29,7 @@ const R3D = (() => {
       crowd: SC.grad ? 0.3 : { g: SC.grade, r: SC.rno },   // スタンドの混み具合：格とレース番号で決まる（3D版の crowd_draw.js）。卒業記念は0.3（仮）
       fanf: SC.kind === '優勝戦' && VIC_RIB[SC.grade] && !SC.grad ? SC.grade : null,   // グレードレース（G3以上）の優勝戦だけ、入場のファンファーレ（3D版の victory_snd.js）
       mot: L.map(({ b }) => ({ no: b.motorNo, burst: b.motor.burst, start: b.motor.start, power: b.motor.power })), ab: L.map(x => ab(x.b)), tune: L.map(({ b }) => ({ tilt: b.tilt, prop: 'bal' })),
-      meFr: P.waku, meSt: me.st, mePr: me.pr, st: rv.map(x => x.st), pr: rv.map(x => x.pr) }, vic: vicOf(P.name) };
+      coach: coachOf(), meFr: P.waku, meSt: me.st, mePr: me.pr, st: rv.map(x => x.st), pr: rv.map(x => x.pr) }, vic: vicOf(P.name) };
   }
   // 優勝戦：1着ならウイニングラン（3D版の victory.js）。帯の文字は格で決まる（一般は帯なし）
   const VIC_RIB = { G3: 'G3 優勝', G2: 'G2 優勝', G1: 'G1 制覇', SG: 'SG 制覇' };
@@ -114,5 +123,5 @@ const R3D = (() => {
   const hub0 = CR.hub; let busy = false;
   CR.hub = () => { const C = CR.peek(); if (!C || C.tech3d) return hub0(); if (busy) return; busy = true;
     adopt().then(() => hub0(), () => { $('#ttWarn').hidden = false; $('#ttWarn').textContent = '前のセーブの写しを作れなかったので、始めるのを止めました。通信を確かめて、もう一度押してください。'; }).finally(() => { busy = false; }); };
-  return { pack, fill, convert, open, drill };
+  return { pack, fill, convert, open, drill, guideBtns };
 })();

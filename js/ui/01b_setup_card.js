@@ -133,6 +133,7 @@ function buildCard() {
   const c = R.cond;
   $('#raceSub').textContent = `${SC.label}　あなたは${R.player.waku}号艇`;
   $('#autoRes').hidden = !SC.mod.autoRace; $('#cardCta').classList.toggle('career', !$('#autoRes').hidden);
+  R3D.guideBtns();
   $('#autoRes').onclick = () => { if (SC && SC.mod.autoRace) SC.mod.autoRace(SC.raceId); };
   const v = VN.race(SC.at);
   $('#cond').innerHTML = [
