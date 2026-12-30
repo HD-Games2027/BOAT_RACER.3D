@@ -30,7 +30,7 @@ function goTop() {
   $('#ttNew').textContent = '最初からはじめる';
   $('#ttSave').innerHTML = sm ? `<div class="ttsave">${CR.cB(sm.cls)}<b>${esc(sm.name)}</b><span>${sm.year}年目 ${sm.month}月${sm.phase === 'review' ? '（級別審査）' : sm.phase === 'award' ? '（年間表彰）' : sm.phase === 'grad' ? (CR.peek().abWait ? '（養成所）' : '（卒業記念）') : sm.phase === 'end' ? '（定年引退）' : ''}・通算優勝${sm.v}</span></div>` : '';
   show('#scr-title');
-  if (store.ready()) NEWS.open();
+  if (store.ready()) { NEWS.open(); TRKS.open(); }
 }
 $('#ttCont').onclick = () => { if (!$('#ttCont').disabled && CR.summary()) CR.hub(); };
 let topTimedOut = false;

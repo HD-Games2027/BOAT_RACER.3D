@@ -14,7 +14,7 @@ const STATS = [
 // ---------- 保存：端末（localStorage）＋ claude.ai アカウント（db） ----------
 // 端末にはすぐ書き、アカウントへは少しまとめて書く。開いたとき、アカウント側が新しければそちらを読み込む。
 const store = (() => {
-  const KEYS = ['hagashira.cfg', 'hagashira.cfg2', 'hagashira.career', 'hagashira.career.s2', 'hagashira.notes', 'hagashira.r3opt', 'hagashira.news'];
+  const KEYS = ['hagashira.cfg', 'hagashira.cfg2', 'hagashira.career', 'hagashira.career.s2', 'hagashira.notes', 'hagashira.r3opt', 'hagashira.news', 'hagashira.trk'];
   const BAK = 'hagashira.career.bak';   // 男女半々に変える前のキャリアの写し（1つだけ。あとから上書きしない）
   const lsGet = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };

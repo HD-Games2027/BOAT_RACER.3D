@@ -26,28 +26,32 @@ var WRK = (function () {
       var O = OS[i]; if (!O || !O.cap || O === S) continue;
       var rl = (O.x - S.x) * dir, od = O.z * dir; if (rl < -K.BACK || rl > K.LOOK) continue;
       if (act) {   // 通る帯：外なら帯の内のふちの少し外、内なら帯の中
-        var B = bnd(), dw = B.of(O.x, O.z), b = B.at(dw, -Math.max(0, rl - K.LB)); if (b && Math.abs(O.x) < 150 + 40) { if (dw.side > 0) t = Math.max(t, b[0] + K.BI); else t = Math.min(t, K.RIN); continue; }
+        var B = bnd(), dw = B.of(O.x, O.z), b = B.at(dw, dw.n ? B.wrap(B.sOf(S.x, S.z) - dw.s) : -Math.max(0, rl - K.LB)); if (b && Math.abs(O.x) < 150 + 40) { if (dw.side > 0) t = Math.max(t, b[0] + K.BI); else t = Math.min(t, K.RIN); continue; } if (dw.n) continue;
       }
       var ox = O.x * dir - crs().M1.x; if (ox > -K.TX ? Math.hypot(ox, od) > K.RM : od < -4) continue;
       var R = ox > -K.TX ? Math.max(od, Math.hypot(ox, od)) : od, out = R + K.GAP, inn = od - K.GAP;   // ターンの所にあるときは、マークからの距離の分だけ大きく回る
       if (ox > -K.TX) inn = 0;
-      if (out < K.OUT && (d > od - 1 || rl * K.SLOPE > out - d)) t = Math.max(t, out);
+      if (out < K.OUT && (d > od - 1 || rl * K.SLOPE > out - d)) t = Math.max(t, Math.min(out, (dir > 0 ? Math.min(crs().standZ(S.x), crs().standZ(crs().M1.x)) : -Math.max(crs().bankZ(S.x), crs().bankZ(crs().M2.x))) - bnd().K.EDGE));   // スタンドや向こう岸の外はねらわない
       else if (inn > 3) t = Math.min(t, inn);
     }
     return t;
   }
   function orbit(PH, A, S, OS, dir, out, dt) {
-    var m = dir > 0 ? crs().M1 : crs().M2, R = 0, In = 0, Rx = 0;
+    var m = dir > 0 ? crs().M1 : crs().M2, R = 0, In = 0, Rx = 0, Nw = null;
     for (var i = 0; OS && i < OS.length; i++) {
       var O = OS[i]; if (!O || !O.cap || O === S) continue; var ox = (O.x - m.x) * dir, q = Math.hypot(O.x - m.x, O.z - m.z);
       if (bnd().of(O.x, O.z).side < 0) { if (q < 60 && ox > -15) In = In ? Math.min(In, K.RIN) : K.RIN; continue; }   // 内を通すとき：帯の中の円に沿う
-      if (q < K.RM && ox > -10) R = Math.max(R, q);
+      if (q < K.RM && ox > -10) { if (q > R) { R = q; Nw = bnd().of(O.x, O.z); } }
       else if (O.z * dir < 0 && ox < 0 && -ox < 110) { var B = bnd(), sx = (S.x - m.x) * dir, b = B.at(B.of(O.x, O.z), (sx > 0 ? B.K.R0 * Math.atan2(sx, S.z * dir) : S.z * dir > 0 ? sx : Math.PI * B.K.R0 - sx) - Math.PI * B.K.R0 + ox); if (b) Rx = Math.max(Rx, b[0] + K.BI); }   // 出口のすぐ先にあるとき：ターンの中から、帯に沿ってだんだん大きく回る
     }
-    var rx = S.x - m.x, rz = S.z - m.z, r = Math.hypot(rx, rz); if (In && !R) { if (r < In - 6) { A.wkI = null; return out; } R = In; } else if (!R || r < R - K.IN) { if (!Rx) { A.wkI = null; return out; } R = Rx; } else
+    var rx = S.x - m.x, rz = S.z - m.z, r = Math.hypot(rx, rz), sl = 0;
+    if (Nw && Nw.n && !In) {   // 帯がだんだん外へ寄るとき（スタンドや向こう岸が近い）：いまの所の帯に沿う。sl＝帯が外へ開いていく向き [rad]
+      var B2 = bnd(), c2 = Math.cos(S.psi), s2 = Math.sin(S.psi), d2 = B2.wrap(B2.sOf(S.x + (S.u * c2 - S.v * s2) * K.LD, S.z - (S.u * s2 + S.v * c2) * K.LD) - Nw.s), b2 = B2.at(Nw, d2), b3 = B2.at(Nw, d2 + 1);
+      if (!b2 || !b3) { if (!Rx) { A.wkI = null; return out; } R = Rx; } else { R = Math.max(Rx, b2[0] + K.BI); sl = Math.atan((b3[0] - b2[0]) * B2.K.R0 / R); }
+    } else if (In && !R) { if (r < In - 6) { A.wkI = null; return out; } R = In; } else if (!R || r < R - K.IN) { if (!Rx) { A.wkI = null; return out; } R = Rx; } else
       R = Math.max(Rx, R + bnd().K.GAP + K.BI);
     var iN = In && R === In, LD = iN ? K.LDI : K.LD, UT = rq ? rq('./util.js') : UTL, c = Math.cos(S.psi), sn = Math.sin(S.psi), px = rx + (S.u * c - S.v * sn) * LD, pz = rz - (S.u * sn + S.v * c) * LD, bf = px * dir < 0 && pz * dir > 0, af = Rx && px * dir < 0 && pz * dir < 0;   // LD 秒先の位置で決める（舵が効くまでの遅れ）
-    var off = (bf || af ? Math.abs(pz) : Math.hypot(px, pz)) - R, w = (bf || af ? (dir > 0) === bf ? 0 : Math.PI : Math.atan2(px, pz)) + Math.max(-0.7, Math.min(0.7, off / K.KR)), e = UT.wrapStep(w - S.psi), D = Math.PI / 180;
+    var off = (bf || af ? Math.abs(pz) : Math.hypot(px, pz)) - R, w = (bf || af ? (dir > 0) === bf ? 0 : Math.PI : Math.atan2(px, pz)) + Math.max(-0.7, Math.min(0.7, off / K.KR)) - (bf || af ? 0 : sl), e = UT.wrapStep(w - S.psi), D = Math.PI / 180;
     var pd = K.KE * e - K.KD * (S.r - (bf || af ? 0 : S.u / R)), I0 = A.wkI || 0; if (Math.abs(pd + K.KI * I0) < K.DL * D || (pd + K.KI * I0) * e < 0) I0 = Math.max(-0.5, Math.min(0.5, I0 + e * dt));   // 舵がいっぱいの間は、ずれを足しためない（足すと、円に着いてから内へ切りすぎる）
     A.wkI = I0; var dl = pd + K.KI * I0; dl = Math.max(-K.DL * D, Math.min(K.DL * D, dl));
     var AP_ = rq ? rq('./autopilot.js') : AP; out.th = AP_.deltaToStick(PH, dl); if (!bf && off > K.OF && S.u > (iN ? K.ULI : K.UL)) out.r = Math.min(out.r, K.LV); return out;   // ふくらんだら、レバーを落として小さく回る（UL より遅くしない）

@@ -50,7 +50,7 @@ const NEWS = (() => {
     if (!CR.summary()) return done();
     const el = document.createElement('div'); el.className = 'rvmodal';
     el.innerHTML = `<div role="dialog" aria-modal="true" aria-label="更新のお知らせ"><div class="rvt">更新のお知らせ</div>${L.map(n => `<h3>${n.t}<small class="nwd">${n.d}</small></h3>${n.its.map(itH).join('')}`).join('')}<div class="cta" style="margin:12px 0 0"><button class="btn primary">わかった</button></div></div>`;
-    document.body.appendChild(el); el.querySelector('button').onclick = () => { done(); el.remove(); };
+    document.body.appendChild(el); el.querySelector('button').onclick = () => { done(); el.remove(); TRKS.open(); };
   }
   return { open };
 })();
