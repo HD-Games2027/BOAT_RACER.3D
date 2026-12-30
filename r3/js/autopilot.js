@@ -430,7 +430,7 @@ var AP = (function () {
     var o = bent(PH, A, S, dt), tl = Math.abs(S.phi) + Math.max(0, S.p * Math.sign(S.phi)) * K.CP_L;
     if (A.wk) {
       if (A.wkz && A.mode === 'turn') o = WR_.orbit(PH, A, S, A._os, sgn(A), o, dt); else A.wkI = null;   // 帯が効くまでは、いつもどおり回り、ぶつかりそうなときだけ避ける（guard）
-      var lv = A.wkz ? WR_.follow(S, A._os) : null; if (lv != null) o.r = Math.min(o.r, lv);
+      var lv = A.wkz && !A.slw ? WR_.follow(S, A._os) : null; if (lv != null) o.r = Math.min(o.r, lv);
       o = WR_.guard(PH, A, S, A._os, o, dt, A.wkz);
     }
     // 傾きすぎて転覆しそうなら、気づいてから CP_T 秒後にハンドルとレバーを戻す

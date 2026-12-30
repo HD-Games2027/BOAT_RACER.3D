@@ -50,12 +50,11 @@ var TOPV = (function () {
       ln.a += Math.max(-dt, Math.min(dt / 0.8, (on ? 1 : 0) - ln.a)); ln.g += Math.max(-dt, Math.min(dt / 0.8, (go ? 1 : 0) - ln.g));
       TOPW.checker(c, v.V, v.T, ln.a); TOPW.goalText(c, v.V, v.T, ln.g); TOPW.line(c, v.V);
     }
-    // 事故のときに通る帯（band_draw.js の点）：赤い帯と、進む向きの白い山形
+    // 事故のときに通る線（band_draw.js の点）：赤い線と、入ってはいけない側の薄い赤
     function wband(w) {
-      var P = typeof BANDV !== 'undefined' && w === world ? BANDV.poly() : null, i, p, q; if (!P) return;
-      c.beginPath(); P.forEach(function (p, i) { i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]); }); for (i = P.length - 1; i >= 0; i--) c.lineTo(P[i][2], P[i][3]); c.closePath();
-      c.fillStyle = 'rgba(232,24,24,.36)'; c.fill(); c.strokeStyle = 'rgba(255,80,64,.9)'; c.lineWidth = Math.max(0.5, 2 / v.sc); c.stroke(); c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = Math.max(0.8, 2.5 / v.sc);
-      for (i = 6; i < P.length - 6; i += 9) { p = P[i]; q = P[i + 2]; c.beginPath(); c.moveTo(p[0] * 0.75 + p[2] * 0.25, p[1] * 0.75 + p[3] * 0.25); c.lineTo((q[0] + q[2]) / 2, (q[1] + q[3]) / 2); c.lineTo(p[0] * 0.25 + p[2] * 0.75, p[1] * 0.25 + p[3] * 0.75); c.stroke(); }
+      var P = typeof BANDV !== 'undefined' && w === world ? BANDV.poly() : null, i; if (!P) return;
+      c.beginPath(); P.forEach(function (p, i) { i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]); }); for (i = P.length - 1; i >= 0; i--) c.lineTo(P[i][2], P[i][3]); c.closePath(); c.fillStyle = 'rgba(232,24,24,.3)'; c.fill();
+      c.beginPath(); P.forEach(function (p, i) { i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]); }); c.strokeStyle = '#ff2a20'; c.lineWidth = Math.max(1, 3 / v.sc); c.stroke();
     }
     // 自分で動かす艇だけ：ピットから待機位置への通り道、起こしたあとの黄色いバー（起こしの目安が基準。start.js の barX）
     function guides(w, f) {

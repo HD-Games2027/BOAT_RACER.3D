@@ -50,7 +50,7 @@ const R3D = (() => {
     if (R !== R0 || R.done) return;
     fill(R, o); $('#resultUI').hidden = true; show('#scr-race'); showResult();
     const cut = SC && /^(予選|ドリーム戦|トライアル)/.test(SC.kind);
-    const w = R.result[0], P = R.player, bad = R.boats.filter(b => b.foul3).map(b => `${b.waku}号艇${b.ov3 ? `（${[b.ov3 & 1 && '転覆艇の近くで追い越し', b.ov3 & 2 && '赤い帯の外'].filter(Boolean).join('・')}）` : ''}`);
+    const w = R.result[0], P = R.player, bad = R.boats.filter(b => b.foul3).map(b => `${b.waku}号艇${b.ov3 ? `（${[b.ov3 & 1 && '転覆艇の近くで追い越し', b.ov3 & 2 && '赤い線を越えた'].filter(Boolean).join('・')}）` : ''}`);
     $('#resultUI .cta').insertAdjacentHTML('beforebegin', `<p class="note" style="margin:10px 0 0">${w.time3 ? `1着 ${clkT(w.time3)}` : ''}${P.time3 && P !== w ? `　あなた ${clkT(P.time3)}` : ''}${bad.length ? `　不良航法：${bad.join('・')}${!SC || SC.grad || SC.mod !== CR ? cut ? `（得点から${KY.FOUL_PT}点引く）` : '' : `（${cut ? `得点から${KY.FOUL_PT}点引く・` : ''}事故点${CR.E.ACC.FOUL}点）`}` : ''}</p>`);
     replay(m.rp, m.fx, m.rpe); if (trk) { track(trk); TRKS.send(trk.all, R); }
   }

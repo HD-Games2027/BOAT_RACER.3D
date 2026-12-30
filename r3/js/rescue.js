@@ -23,7 +23,7 @@ var RSC = (function () {
   // 止まる所と、その手前の点（転覆艇は少し流されるので、毎回求める）
   function goal(q) {
     var S = q.b.S, f = _C.along(S.x, S.z), nx = -f.nx, nz = -f.nz, room = f.r || Math.abs(S.z), ax = q.x - S.x, az = q.z - S.z, s = ax * f.tx + az * f.tz >= 0 ? 1 : -1;
-    if (_B && _B.of(S.x, S.z).side < 0) { nx = f.nx; nz = f.nz; }   // 通る帯が内側のときは、外側に止まる（帯をふさがない）
+    if (_B && _B.of(S.x, S.z).side < 0) { nx = f.nx; nz = f.nz; }   // 通る所が線の内側のときは、外側に止まる（通り道をふさがない）
     else if (room < K.IN + K.MK) { nx = f.tx; nz = f.tz; s = 1; }   // 内側にすき間がなければ、先の側に止まる
     q.gx = S.x + nx * K.IN; q.gz = S.z + nz * K.IN; q.px = q.gx + f.tx * s * K.AL; q.pz = q.gz + f.tz * s * K.AL;
   }

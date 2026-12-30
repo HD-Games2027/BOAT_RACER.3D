@@ -12,7 +12,7 @@ var RACE = (function () {
     ST_D: 15, ST_T: 5,            // 停滞：ST_T 秒で ST_D m 進めない（止まった・同じ所を回り続けた）
     CAP_T: 2.5,                   // 当たってからこの時間のうちに転覆したら、その当たりのせいとみる（仮） [s]
     CUT_T: 4,                     // 近道をしたあと、この時間のうちに来た所へ戻れば失格にしない [s]
-    OV_S: 2.9, OV_B: 170, ON: 60,  // 並んでいるとみなす前後の差（艇の長さ）・通る帯を見せ始める距離・効き始めの距離 [m]
+    OV_S: 2.9, OV_B: 170, ON: 60,  // 並んでいるとみなす前後の差（艇の長さ）・赤い線を見せ始める距離・効き始めの距離 [m]
     OV_L: 2.9, OV_W: 40, // 転覆艇の近くの追い越し：これだけ前へ出たら抜いた [m]・区間の何m手前から知らせるか
     GAP: 0.8                      // 同じ相手との接触は、これだけ離れたら別の1回と数える [s]
   };
@@ -25,6 +25,7 @@ var RACE = (function () {
   }
   function bow(S) { return (_P.hullC + 1.5) * Math.cos(S.psi); } // 切っ先が重心より前に出ている分（ラインは切っ先で判定）
   function make(w, o) {
+    [w.me].concat(w.rivals).forEach(function (b) { b.slow = 0; });
     var r = { w: w, laps: (o && o.laps) || K.LAPS, wait: (o && o.wait) || K.WAIT, es: [], t0: null, over: false, done: [], order: [], hits: [], marks: [], fouls: [], walls: 0, ov: {} };
     r.es = [w.me].concat(w.rivals).map(function (b) {
       var s = wrap(sAt(b.S.x, b.S.z));
@@ -80,7 +81,7 @@ var RACE = (function () {
   function overtake(r) {
     var w = r.w, W = r.es.filter(function (e) { return e.b.S.cap; }); if (!W.length) return;
     var Z = r.es.map(function (e) { return zone(r, e, 0); });
-    r.es.forEach(function (e, i) { W.forEach(function (q) { turnOn(e, q); }); e.b.A.wkz = racing(e) && W.some(function (q) { return live(e, q); }); band(r, e, i, W); });
+    r.es.forEach(function (e, i) { W.forEach(function (q) { turnOn(e, q); }); e.b.A.wkz = racing(e) && W.some(function (q) { return live(e, q); }); e.b.slow = 0; if (racing(e)) W.forEach(function (q) { if (live(e, q)) e.b.slow = Math.max(e.b.slow, _BD.slow(_BD.of(q.b.S.x, q.b.S.z), dsOf(e, q))); }); band(r, e, i, W); });
     for (var i = 0; i < Z.length; i++) for (var j = i + 1; j < Z.length; j++) {
       var k = i + '-' + j, d = Z[i] && Z[j] ? wrap(r.es[i].s - r.es[j].s) : null; if (d == null) { delete r.ov[k]; continue; }
       if (Math.abs(d) < K.OV_S && !r.ov[k]) continue;
@@ -92,17 +93,17 @@ var RACE = (function () {
   // 帯からのはみ出し：効いている区間で TOL m を超えて T 秒続いたら1回（そこを出るまで）
   function band(r, e, i, W) {
     var w = r.w, B = _BD.K, S = e.b.S, o = 0, c = false, x = null;
-    if (racing(e)) W.forEach(function (q) { if (!live(e, q)) return; var ds = dsOf(e, q); if (!_BD.core(ds)) return; c = true; var v = _BD.out(_BD.of(q.b.S.x, q.b.S.z), ds, _BD.dOf(S.x, S.z)); if (v > o) { o = v; x = q; } });
+    if (racing(e)) W.forEach(function (q) { if (!live(e, q)) return; var ds = dsOf(e, q); var bw = _BD.of(q.b.S.x, q.b.S.z); if (!_BD.core(bw, ds)) return; c = true; var v = _BD.out(bw, ds, _BD.dOf(S.x, S.z)); if (v > o) { o = v; x = q; } });
     e.bo = o; if (!c) { e.bT = 0; e.bF = false; return; }
     e.bT = o > B.TOL && !(w.t - S.ctT < B.PUSH) ? (e.bT || 0) + _W.H : 0;
-    if (e.bT > B.T && !e.bF) { e.bF = true; flag(r, { t: w.t, a: e.b.fr, b: x.b.fr, k: '帯の外', ov: true, bd: true, dv: 0, push: 0, turn: 0 }, i); }
+    if (e.bT > B.T && !e.bF) { e.bF = true; flag(r, { t: w.t, a: e.b.fr, b: x.b.fr, k: '赤い線を越えた', ov: true, bd: true, dv: 0, push: 0, turn: 0 }, i); }
   }
   // まだ効いていない転覆艇が前の OV_W＋40 m 以内にあるか（いつもどおり回って、避けて通るだけ）
   function ahead(r) { var e = r.es[0]; return !r.over && racing(e) && r.es.some(function (q) { if (!q.b.S.cap || live(e, q)) return false; var d = dsOf(e, q); return d > -K.OV_W - _WR.K.Z0 && d < 0; }); }
   // 自分がいま見る帯：前の OV_B m 以内にある、効いている転覆艇。{ q 転覆艇, ds 自分から見た位置, w 帯の決め方 }。なければ null
   function bandOf(r, e) {
     var b = null; if (r.over || !racing(e)) return null;
-    r.es.forEach(function (q) { if (!live(e, q)) return; var ds = dsOf(e, q); if (ds > -K.OV_B && ds < _BD.K.C1 + _BD.K.RAMP && (!b || ds < b.ds)) b = { q: q, ds: ds, w: _BD.of(q.b.S.x, q.b.S.z) }; }); return b;
+    r.es.forEach(function (q) { if (!live(e, q)) return; var ds = dsOf(e, q); if (ds > -K.OV_B && ds < _BD.K.C1 && (!b || ds < b.ds)) b = { q: q, ds: ds, w: _BD.of(q.b.S.x, q.b.S.z) }; }); return b;
   }
   // いま何個目のターンか（1〜6。直線は次のターンの番号に −。例 −3＝3個目のターンへ向かう直線）
   function turnNo(e) {
