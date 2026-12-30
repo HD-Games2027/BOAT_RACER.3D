@@ -10,7 +10,7 @@ var ENVUI = (function () {
     // 天気は風と別に選べる。st.rn：−1＝抽選、0＝晴れ、1〜4＝雨の強さ（ENV.RAIN）、5＝曇り
     var ws = c ? c.ws : 0, hit = c && st.m === 'draw', rn = st.rn === CL ? 0 : st.rn >= 0 ? st.rn : hit ? c.rain : ENV.drawRain(Math.random, ws), cl = st.rn >= 0 ? +(st.rn === CL) : rn ? 0 : hit ? c.cloud : ENV.drawCloud(Math.random, ws);
     if ((rn || cl) && !c) c = ENV.cond(0, 'calm', 0); if (c) { c.rain = rn; c.cloud = cl; }
-    world.opt.env = c; month(); sun();   // opt.sun：太陽の向き（sun_draw.js の set）。場の方位・日付・時刻を渡すときは、このあとで入れ直して look() を呼ぶ
+    if (world.opt.sea) c = ENV.sea(c, world.opt.sea, Math.random()); world.opt.env = c; month(); sun();   // opt.sun：太陽の向き（sun_draw.js の set）。場の方位・日付・時刻を渡すときは、このあとで入れ直して look() を呼ぶ
   }
   function sun() { world.opt.sun = SN[st.sn][1] || world.opt.day || null; look(); }   // opt.day：選んだ場の「昼」の太陽（venue_pick.js。3D版だけで開いたとき）
   // 季節（月）：3D版だけで開いたときに選ぶ。0＝季節なし。統合版（R3L がある）では、開催の月が world.opt.month に入ってくるので触らない
@@ -20,6 +20,7 @@ var ENVUI = (function () {
   function look() {
     var c = world.opt.env, a = !c || !c.ws ? 0.6 : c.dir === 'tail' ? 0 : c.dir === 'head' ? Math.PI : c.dir === 'left' ? Math.PI / 2 : -Math.PI / 2;
     U.uWv.value.set(Math.cos(a), Math.sin(a), c ? c.wave / 100 : 0, c ? Math.max(0, Math.min(1, (c.ws - 4) / 4)) : 0); RAINV.set(c); SUNV.set(c, world.opt.sun);
+    var s = c && c.sw; document.body.classList.toggle('swl', !!s); var b = s ? s.a * Math.PI / 180 : 0; U.uSw.value.set(Math.cos(b), Math.sin(b), s ? 6.2832 / s.T : 1, s ? s.h / 400 : 0);
   }
   function text() { return ENV.text(world.opt.env, world.opt.month) + FLOWV.text(world.opt.flow); }
   function show() { el('envTx').textContent = text(); pick(); }

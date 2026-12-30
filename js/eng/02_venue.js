@@ -2,14 +2,15 @@
 //  face＝スタンドからバックを見る方角 [°]（北0・東90、時計回り）。ホームを1マークへ走る方角＝face＋90（3D版の opt.sun.head）
 //  方位は、西日とスタンドの影の見え方から決めた設定（実在の場の向きではない）
 //  flow＝川の流れ [m/s]（＋＝ホームで1マークへ押す。3D版の opt.flow）。書いていない場は流れなし
+//  sea＝うねり（2026-12-30 決定「場ごとに抽選で入れる」。値は3D版の venue_pick.js と同じ）：a 進む角度 [°]（0＝1マークの方へ、180＝1マークの方から）・T 周期 [s]・p [[高さ cm, 割合]…]。書いていない場はうねりなし
 //  shape＝3D版の opt.venue（コースの形）。tilt スタンドと岸の傾き・stand 1マーク横のスタンドまで・bank 向こう岸まで・bend マークの間の帯がスタートラインの所で向こう岸の側へ折れる量・lane スタートの並びを外へずらす量 [m]。null＝今までのコース
 //  薄暮＝1マークがスタンドに近い（戸田の水面図の形）、蒼天＝1マークがスタンドから27.5m遠い（どちらも2026-12-30 決定。値は3D版の venue_pick.js と同じ）
 const VN = (() => {
   const LIST = [
     { name: '薄暮', yomi: 'はくぼ', type: '狭いプール', face: 75, shape: { name: '薄暮', tilt: 0.0917, stand: 37, bank: 70.5, bend: 5.2, lane: 0 } },
     { name: '早瀬', yomi: 'はやせ', type: '川', face: 330, shape: null, flow: 0.3 },
-    { name: '落陽', yomi: 'らくよう', type: '海', face: 270, shape: null },
-    { name: '潮騒', yomi: 'しおさい', type: '河口', face: 0, shape: null },
+    { name: '落陽', yomi: 'らくよう', type: '海', face: 270, shape: null, sea: { a: 135, T: 2.5, p: [[5, 0.7], [10, 0.3]] } },
+    { name: '潮騒', yomi: 'しおさい', type: '河口', face: 0, shape: null, sea: { a: 180, T: 2.5, p: [[5, 0.6], [10, 0.27], [15, 0.13]] } },
     { name: '疾風', yomi: 'はやて', type: '山のふもと', face: 225, shape: null },
     { name: '夕凪', yomi: 'ゆうなぎ', type: '静かなプール', face: 180, shape: null },
     { name: '蒼天', yomi: 'そうてん', type: '静かなプール', face: 100, shape: { name: '蒼天', tilt: -0.0917, stand: 93.5, bank: 64.5, bend: -14.67, lane: 14.67 } },
@@ -34,9 +35,16 @@ const VN = (() => {
   const hm = h => { const m = Math.round(h * 60); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
   const tag = (v, nt) => { const p = get(v); return p ? p.name + (isN(v, nt) ? '（ナイター）' : '') : ''; };
   // 1つのレースの場の条件：at＝{ v 場番号, month 月, rno レース番号, nt ナイターか }。養成所など場のないレースは null
-  const race = at => { const p = at && get(at.v); if (!p) return null; const h = clock(at.v, at.month, at.rno, at.nt); return { name: p.name, time: hm(h), venue: p.shape, flow: p.flow || 0, look: at.v, month: at.month, sun: { head: (p.face + 90) % 360, day: Math.round((at.month - 0.5) * 30.4), hour: h } }; };
+  // その日のうねり { h 高さ [cm], T, a }：風と同じく、開催の中の1日は同じ。開催ごとに決まっている水面（conds）と日から決めるので、保存は増えず、出走表を開き直しても変わらない
+  const sea = (v, conds, day) => {
+    const o = (get(v) || {}).sea; if (!o || !conds) return null; let h = 0x811c9dc5; for (const c of JSON.stringify(conds) + '/' + day) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193);
+    h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; let r = (h >>> 0) / 4294967296;
+    const q = o.p.find(x => (r -= x[1]) < 0) || o.p[o.p.length - 1]; return { h: q[0], T: o.T, a: o.a };
+  };
+  const seaT = s => s ? `・うねり${s.h}cm` : '';
+  const race = at => { const p = at && get(at.v); if (!p) return null; const h = clock(at.v, at.month, at.rno, at.nt); return { name: p.name, time: hm(h), venue: p.shape, flow: p.flow || 0, sea: at.sea || null, look: at.v, month: at.month, sun: { head: (p.face + 90) % 360, day: Math.round((at.month - 0.5) * 30.4), hour: h } }; };
   // 天候の呼び名：冬（12〜2月。3D版の ENV.winter と同じ）の「雨」は「雪」。表示だけで、保存と計算の値は「雨」のまま
   const wx = (w, month) => w === '雨' && (month === 12 || month === 1 || month === 2) ? '雪' : w;
-  return { LIST, get, of, of0, night, clock, hm, tag, race, wx };
+  return { LIST, get, of, of0, night, clock, hm, tag, race, sea, seaT, wx };
 })();
 if (typeof module !== 'undefined') module.exports = VN;

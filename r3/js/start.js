@@ -46,8 +46,8 @@ var STG = (function () {
   }
   // 60回目：風・波のある日の表（選手は風を見て起こしを合わせる）。風の息は入れない。横風のときは、コースを保つ当て舵をしながら走る
   function tableE(S) {
-    var key = ['e', (S.mB || 1).toFixed(4), (S.mN || 1).toFixed(4), (S.mW || 1).toFixed(3), S.eX, Math.abs(S.eZ), S.eH, S.eB, S.tl || 0, S.cX || 0].join('_'); if (tm[key]) return tm[key]; if (++tn > 60) { tm = {}; tn = 1; }
-    var s = _PH.make(), i; if (S.tl) s.tl = S.tl; if (S.cX) s.cX = S.cX; if (S.mW) s.mW = S.mW; if (S.eT != null) { s.eX = S.eX; s.eZ = Math.abs(S.eZ); s.eH = S.eH; s.eB = S.eB; s.eT = 0; s.eN = 1; }
+    var key = ['e', (S.mB || 1).toFixed(4), (S.mN || 1).toFixed(4), (S.mW || 1).toFixed(3), S.eX, Math.abs(S.eZ), S.eH, S.eB, S.wA || 0, S.wW || 0, S.wP || 0, S.wQ || 0, S.tl || 0, S.cX || 0].join('_'); if (tm[key]) return tm[key]; if (++tn > 60) { tm = {}; tn = 1; }
+    var s = _PH.make(), i; if (S.tl) s.tl = S.tl; if (S.cX) s.cX = S.cX; if (S.mW) s.mW = S.mW; if (S.eT != null) { s.eX = S.eX; s.eZ = Math.abs(S.eZ); s.eH = S.eH; var mi = S.eZ < 0 ? -1 : 1; if (S.wA) { s.wA = S.wA; s.wW = S.wW; s.wP = S.wP; s.wQ = S.wQ * mi; s.hz = s.hv = 0; } s.eB = S.eB; s.eT = 0; s.eN = 1; }
     for (i = 0; i < 120 * 12; i++) _PH.step(s, { thr: K.IDLE, delta: str8(s) }, DT); s.x = 0; s.mB = S.mB; s.mN = S.mN; return tm[key] = full(s);
   }
   function eS(S) { return S && (S.eT != null || S.cX) ? S : undefined; }   // 風・波がなければ、これまでどおり平均の艇の表を使う所

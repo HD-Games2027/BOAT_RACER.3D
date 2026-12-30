@@ -219,7 +219,8 @@ var PH = (function () {
     s.vnt += (vRaw - s.vnt) * Math.min(1, dt / (vRaw > s.vnt ? P.wvVentAtk : P.wvVentRel));
     s.sv = selfVent(s, u, v - r * P.lm, d, dt);
     var mW = s.mW || 1, vnA = 1 - (1 - Math.min(1, s.vnt * mW)) * (1 - s.sv); // 引き波で噛む分と切りすぎで噛む分を合わせる
-    var T = thrust(u) * motF(s, u) * s.thr * (1 - P.wvVentT * vnA) * (wv && wv.cap < 1 ? 1 - mW * (1 - Math.pow(wv.cap, P.capN)) * (P.capU > 0 ? Math.min(1, uu / P.capU) : 1) : 1);
+    var hw = s.wA ? _E.heave(s, dt) : null;   // うねりでの上下
+    var T = (hw ? hw.p : 1) * thrust(u) * motF(s, u) * s.thr * (1 - P.wvVentT * vnA) * (wv && wv.cap < 1 ? 1 - mW * (1 - Math.pow(wv.cap, P.capN)) * (P.capU > 0 ? Math.min(1, uu / P.capU) : 1) : 1);
     var Fx = T * Math.cos(d), Fy = -T * Math.sin(d), Mz = 0;
     Mz += -P.lm * Fy;
     var hc = s.hc = P.hcM * Math.min(1, Math.abs(r) * uu / 9);   // 立ち乗り：ターン中は選手が立つので、艇と選手を合わせた重心が高くなる
@@ -237,11 +238,11 @@ var PH = (function () {
     var vs = v - r * P.lm;
     var U2 = u * u + vs * vs;
     var a = Math.atan2(vs, uu) + d; 
-    var L = P.kf * (1 + P.digKf * dg) * U2 * cl(a) * (1 - P.wvVentF * s.vnt) * (1 - P.svF * s.sv);
+    var L = (hw ? hw.p : 1) * P.kf * (1 + P.digKf * dg) * U2 * cl(a) * (1 - P.wvVentF * s.vnt) * (1 - P.svF * s.sv);
     if (P.legL > 0) { s.Lg = s.Lg + (L - s.Lg) * Math.min(1, dt * Math.max(uu, 4) / P.legL); L = s.Lg; }
     var ffy = -L * Math.cos(d), ffx = -L * Math.sin(d);   // 163回目：脚の横の力 L は板に直角なので、モーターを d 切ると後ろ向きの分 L·sin(d) が出る（操縦性の標準の式 MMG の X_R＝−F_N·sinδ と同じ形）。前は、資料のない係数 kfd·sin²(迎え角) で代えていて、大きく切ったときの抵抗が小さすぎた
     Fx += ffx; Fy += ffy; Mz += -P.lm * ffy; Mx += (P.hL + hc) * ffy;
-    var gW = (s.eT == null ? 1 : _E.grip(s)) * bd.g;   // 60回目：風波で艇底が水から浮く分、艇底・サイド・フィンの横の力が減る
+    var gW = (s.eT == null ? 1 : _E.grip(s)) * bd.g * (hw ? hw.g : 1);   // 60回目：風波で艇底が水から浮く分、艇底・サイド・フィンの横の力が減る
     // 艇体の横の抵抗
     // サイド：回っていると外側の縁が水をつかむ（遅れあり）
     var eng = s.phi * Math.tanh(v / 0.3), phS = P.phS * D;
@@ -270,7 +271,7 @@ var PH = (function () {
     var fv = -pl9 * _H.veeSide(P.m, uP) * Math.atan2(v - r * 0.6, uu) * (1 - sl); Fy += fv; Mz += -0.6 * fv; Mx += (P.hH + hc) * fv;   // V字の面が横滑りで水を押す（濡れているのは艇尾の近く）
     // フィン
     var xf = P.hullC + _H.fin.x, vf = v + r * xf, af = Math.atan2(vf, uu), sf = P.finSt * D, aa = Math.abs(af);
-    var ff = -_H.fin.k * (u * u + vf * vf) * Math.sign(af) * (aa <= sf ? aa : sf * (1 - 0.4 * Math.min(1, (aa - sf) / (20 * D)))) * (wv ? 1 - P.wvLift * wv.lift : 1) * gW;
+    var ff = -_H.fin.k * (u * u + vf * vf) * Math.sign(af) * (aa <= sf ? aa : sf * (1 - 0.4 * Math.min(1, (aa - sf) / (20 * D)))) * (wv ? 1 - P.wvLift * wv.lift : 1) * (hw ? gW / Math.max(1e-6, hw.g) * hw.f : gW);
     Fy += ff; Mz += xf * ff; Mx += (P.finH + hc) * ff; s.fin = ff;
     Fy += -Wg * Math.tan(bkE); // φ＜0（左舷が沈む）で左（＋）へ
     Fx -= P.bkD * Wg * (1 / Math.cos(bk) - 1) * Math.sign(u);
@@ -280,6 +281,7 @@ var PH = (function () {
     Mz += -P.krL * r * (1 - Math.min(1, uP / 8)); // 17回目：遅いとき（沈んで走る）は艇の長さ全体（約3m）が横に水を受けるので回頭の減衰が大きい（長さの3乗に比例）
     // 引き波：水面の傾きで横へ押される・艇首が波に当たる抵抗
     if (wv) { Fx += wv.fx - slW * mW * P.wvSlam * (1 + (_H.slam - 1)) * wv.slam * u * Math.abs(u); Fy += wv.fy; Mz += wv.mz; Mx += ((P.hH + hc) - P.wvRoll * (P.gmP + (P.gm0 - P.gmP) * (1 - Math.min(1, uP / 8)))) * wv.fy; s.wvVent = s.vnt; s.wvLift = wv.lift; s.wvHb = wv.hb; s.wvHs = wv.hs; s.wvI = wv.I; s.wvCapNow = wv.cap; } else { s.wvVent = s.vnt; s.wvLift = 0; s.wvHb = 0; s.wvHs = 0; s.wvI = 0; s.wvCapNow = 1; }
+    if (hw) Fx -= P.m * hw.r;
     if (s.eT != null) { s.eT += dt; var fE = _E.force(s); Fx += fE.fx; Fy += fE.fy; Mz += fE.mz; Mx += fE.mx; }   // 60回目：風と波（env.js）
     // 運動方程式（艇体座標）
     var my = P.m * myF(uP);

@@ -23,7 +23,7 @@ function frame(now) {
   lastStick = th;
   if (!vic) recT += dt; if (recT >= REC_DT) { recT -= REC_DT; recRow(simT - world.t0); }
   trailT += dt; if (trailT > 0.25) { trailT = 0; trail.push([S.x, S.z]); if (trail.length > 600) trail.shift(); }
-  waterMat.uniforms.uT.value = now / 1000; barrierDraw(dt); crestMat.uniforms.uT.value = foamMat.uniforms.uT.value = now / 1000;
+  waterMat.uniforms.uT.value = now / 1000; waterMat.uniforms.uSt.value = S.eT || 0; barrierDraw(dt); crestMat.uniforms.uT.value = foamMat.uniforms.uT.value = now / 1000;
   // 艇の姿勢
   var spd = Math.hypot(S.u, S.v);
   attitude(S, AT, dt, now / 1000); TOPUI.wreck(!!S.cap && Math.abs(S.phi) > 80 * D);   // 視界が横に回って水面が迫ったら、真上の画へ

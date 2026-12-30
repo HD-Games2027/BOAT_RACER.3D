@@ -11,7 +11,7 @@ function showResult() {
   $('#resultUI').innerHTML = `<div class="sheet">
     <div class="resbig"><b>${big}</b><span>${esc(p.name)}・${p.waku}号艇　${sub}</span></div>
     <div class="kim"><div><span>決まり手</span><b>${R.kimarite}</b></div><div><span>3連単</span><b class="num" style="font-size:24px">${R.trifecta || '不成立'}</b></div>
-    <div><span>水面</span><b style="font-size:15px">${R.cond.ws ? dirLbl[R.cond.dir] + R.cond.ws + 'm' : '無風'}・波${R.cond.wave}cm</b></div></div>
+    <div><span>水面</span><b style="font-size:15px">${R.cond.ws ? dirLbl[R.cond.dir] + R.cond.ws + 'm' : '無風'}・波${R.cond.wave}cm${VN.seaT(SC.at && SC.at.sea)}</b></div></div>
     <div class="tblwrap"><table class="res">${rows}</table></div>
     <div class="cta" style="margin-top:16px"><button class="btn primary" id="rSeries">${SC.mod.backLabel}</button></div>
   </div>`;

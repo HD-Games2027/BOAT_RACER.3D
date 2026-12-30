@@ -14,6 +14,9 @@ var ENV = (function () {
     G1: 0.12, G2: 0.08, T1: 7.3, T2: 3.1,// 風の息：強弱の幅（割合）・周期 [s]
     WR: 1.25, WD: 0.35,                  // 波の抵抗＝WR×波高×u²×(1＋WD×波に向かう向き) [N]。波高5cmで最高速が約1.3km/h落ちる（2D版と同じ大きさ）
     WG: 1.2,                             // 横の踏ん張りの減り：波高1mあたりの割合（5cmで6%）
+    SF: 584, SX0: 1.79, SX1: -0.46, SR: -1.25,   // うねりの坂：押される力 m·g·0.7 の半分 [N]（傾き1あたり、1点分）・艇首寄りと艇尾寄りの点 [m]・傾ける腕 [m]。どれも引き波（phys.js の wave）と同じ値
+    HW0: 2.3, HW1: 0.54, HZ: 0.4,        // うねりでの上下：滑走する艇の上下の固有の速さ ＝HW0＋HW1×艇速 [rad/s]（Fridsma 1969 の模型試験で揺れが最大になる波長、艇長の約4倍から。速いほうは延長）・減衰比（仮定。attitude.js のばねと同じ）
+    FD: 0.073, PD: 0.19,                 // フィンの深さ（hull.js の実寸）・ペラの直径 [m]（艇底がこれだけ水から離れると、完全に空中）
     WM: 900,                             // 揺さぶり：波高1mあたりのロールのモーメント [N·m]
     SW: 0.5, SC: 0.6, SD: 0.095,         // 安定板：波・横風の影響の倍率、板の抵抗 [N/(m/s)²]（最高速が約2km/h落ちる）
     SWS: 7, SWH: 8                       // 安定板を付ける風速 [m/s]・波高 [cm]（どちらか以上）
@@ -39,8 +42,10 @@ var ENV = (function () {
     var c = cond(ws, d, waveOf(ws, rnd())); c.ph = rnd() * 100; c.rain = drawRain(rnd, ws); c.cloud = c.rain ? 0 : drawCloud(rnd, ws); return c;
   }
   function apply(S, c, t) {
-    if (!c || !c.ws && !c.wave) return S; var sc = c.stab ? K.SC : 1;
+    if (!c || !c.ws && !c.wave && !(c.sw && c.sw.h)) return S; var sc = c.stab ? K.SC : 1;
     S.eX = c.dir === 'tail' ? c.ws : c.dir === 'head' ? -c.ws : 0; S.eZ = c.dir === 'left' ? c.ws * sc : c.dir === 'right' ? -c.ws * sc : 0;   // ホームで1マーク（+x）へ走る艇の左は −z
+    // うねり c.sw＝{ h 有義波高 [cm], T 周期 [s], a 角度 [°] }。周期の少し違う2つの波の和（大きい波が群れで来る）。1つの振幅＝波高/4
+    if (c.sw && c.sw.h) { var b = c.sw.a * Math.PI / 180; S.wA = c.sw.h / 400; S.wW = 2 * Math.PI / c.sw.T; S.wP = Math.cos(b); S.wQ = Math.sin(b); S.hz = 0; S.hv = 0; }
     S.eH = c.wave / 100 * (c.stab ? K.SW : 1); S.eB = c.stab ? 1 : 0; S.eT = (t || 0) + (c.ph || 0); S.eN = 0; return S;
   }
   function grip(s) { return Math.max(0.6, 1 - K.WG * s.eH * (s.mW || 1) * (s.tl > 0.5 ? 1 + 0.25 * (s.tl - 0.5) : 1)); }   // 62回目：チルトを0°より跳ねるほど波に弱い（2D版と同じ割合）
@@ -53,12 +58,31 @@ var ENV = (function () {
     o.mz = K.XA * o.fy; o.mx = -K.HA * o.fy;
     var W = Math.hypot(s.eX, s.eZ), to = W > 0 ? -(s.eX * c - s.eZ * n) / W : 0, mW = s.mW || 1, pl = Math.min(1, Math.max(0, u) / 12);
     o.fx -= K.WR * s.eH * mW * (1 + K.WD * to) * u * Math.abs(u) + (s.eB ? K.SD * u * Math.abs(u) : 0);
+    // うねりの坂を下る向きに押される
+    if (s.wA) for (var i = 0; i < 2; i++) { var xb = i ? K.SX1 : K.SX0, hx = s.wP * c - s.wQ * n, hy = -s.wP * n - s.wQ * c, F = -K.SF * swell(s, s.x + xb * c, s.z - xb * n, t).d; o.fx += F * hx; o.fy += F * hy; o.mz += xb * F * hy; o.mx += K.SR * F * hy; }
     // 揺さぶり：出会う波の群れ（艇ごとに位置が違うので、別々に揺れる）
     var a = 1.9 * s.x + 1.3 * s.z, b = 0.83 * s.x - 1.7 * s.z; o.mx += K.WM * s.eH * pl * (0.6 * Math.sin(a * 0.5 + 2.1 * t) + 0.4 * Math.sin(b * 0.7 + 3.3 * t));
     return o;
   }
+  // 場のうねり：o＝{ a 角度, T 周期, p [[波高cm, 割合]…] }。r は 0〜1 の乱数
+  function sea(c, o, r) { if (!o) return c; var h = 0, i; for (i = 0; i < o.p.length; i++) { h = o.p[i][0]; if ((r -= o.p[i][1]) < 0) break; } if (!h) return c; c = c || cond(0, 'calm', 0); c.sw = { h: h, T: o.T, a: o.a }; return c; }
+  // うねりの水面：高さ h [m]・進む向きの傾き d・その場所の水面の上下の速さ v [m/s]。s は艇の状態（wA・wW・wP・wQ）
+  var sq = { h: 0, d: 0, v: 0 };
+  function swell(s, x, z, t) {
+    var r = s.wP * x + s.wQ * z, w = s.wW, k = w * w / 9.81, a = k * r - w * t, w2 = w * 1.13, k2 = w2 * w2 / 9.81, b = k2 * r - w2 * t + 1, A = s.wA;
+    sq.h = A * (Math.cos(a) + Math.cos(b)); sq.d = -A * (k * Math.sin(a) + k2 * Math.sin(b)); sq.v = A * (w * Math.sin(a) + w2 * Math.sin(b)); return sq;
+  }
+  // うねりの上を走る艇の上下（ばね＝艇底の揚力、ダンパー＝水を押しのける力）。水面に付いていけないと艇底が浮き、踏ん張り・推力が抜ける。波を越えるたびに失うエネルギーが抵抗になる
+  //  返り値：g 艇底の沈み（ふだん＝1、0＝離れた）・f フィンの水に入っている割合・p ペラの水に入っている割合・r 抵抗 [N／kg]
+  var hv = { g: 1, f: 1, p: 1, r: 0 };
+  function heave(s, dt) {
+    var c = Math.cos(s.psi), n = Math.sin(s.psi), V = Math.max(0, s.u), q = swell(s, s.x, s.z, s.eT), sv = q.v + q.d * (s.wP * (s.u * c - s.v * n) + s.wQ * (-s.u * n - s.v * c));
+    var w = K.HW0 + K.HW1 * V, h0 = 9.81 / (w * w), im = h0 + q.h - s.hz, rv = sv - s.hv, dm = im > 0 ? 2 * K.HZ * w * rv : 0, N = Math.max(0, im > 0 ? im / h0 * 9.81 + dm : 0);
+    s.hv += (N - 9.81) * dt; s.hz += s.hv * dt; hv.g = Math.max(0, Math.min(1.6, im / h0)); hv.f = Math.max(0, Math.min(1, 1 + im / K.FD)); hv.p = Math.max(0, Math.min(1, 1 + im / K.PD));
+    hv.r = im > 0 ? dm * rv / Math.max(5, V) : 0; s.hN = N / 9.81; s.hi = im; return hv;
+  }
   function text(c, m) {   // m 開催の月（なくてもよい）
-    return !c ? '無風・波なし' : (c.ws ? DIR[c.dir] + ' ' + c.ws + 'm' : '無風') + (c.ws || c.wave ? '・波 ' + c.wave + 'cm' : '・波なし') + (c.rain ? '・' + falls(m)[c.rain].n : c.cloud ? '・曇り' : '') + (c.stab ? '・安定板' : ''); }
-  return { K: K, DIR: DIR, RAIN: RAIN, winter: winter, falls: falls, drawRain: drawRain, drawCloud: drawCloud, cond: cond, waveOf: waveOf, draw: draw, apply: apply, grip: grip, force: force, text: text };
+    return !c ? '無風・波なし' : (c.ws ? DIR[c.dir] + ' ' + c.ws + 'm' : '無風') + (c.ws || c.wave ? '・波 ' + c.wave + 'cm' : '・波なし') + (c.sw ? '・うねり ' + c.sw.h + 'cm' : '') + (c.rain ? '・' + falls(m)[c.rain].n : c.cloud ? '・曇り' : '') + (c.stab ? '・安定板' : ''); }
+  return { K: K, DIR: DIR, RAIN: RAIN, winter: winter, falls: falls, drawRain: drawRain, drawCloud: drawCloud, cond: cond, waveOf: waveOf, draw: draw, apply: apply, grip: grip, force: force, sea: sea, swell: swell, heave: heave, text: text };
 })();
 if (typeof module !== 'undefined') module.exports = ENV;

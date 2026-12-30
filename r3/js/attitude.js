@@ -13,12 +13,13 @@ function attitude(S, AT, dt, t) {
   AT.chopT += dt * (1.5 + spd * 0.55);
   var chop = (Math.sin(AT.chopT * 2.1) * 0.6 + Math.sin(AT.chopT * 3.7 + 1.3) * 0.4) * Math.min(1, spd / 18) * (1 + (VIEW.shake ? 16 * (S.eH || 0) : 0));   // 60回目：風波が高いほど細かく揺れる
   var plane = Math.min(1, spd / 13);
+  var sw = S.wA ? ENV.swell(S, S.x, S.z, S.eT).d * (S.wP * c - S.wQ * sn) : 0;   // うねりの坂（艇の前の向き）
   var hTarget = (hb + hs + hl + hr) / 4 + 0.03 + 0.07 * plane + chop * 0.012;
   var hump = Math.exp(-Math.pow((spd - 6) / 3, 2));
-  var pTarget = (hb - hs) / 2.5 + (2.2 * plane + 4.5 * hump) * D + Math.max(-4, Math.min(5, S.du * 0.9)) * D + chop * 0.7 * D - S.dig * 3.5 * D; // 落とすと艇首が沈む
+  var pTarget = sw + (hb - hs) / 2.5 + (2.2 * plane + 4.5 * hump) * D + Math.max(-4, Math.min(5, S.du * 0.9)) * D + chop * 0.7 * D - S.dig * 3.5 * D; // 落とすと艇首が沈む
   // 16回目：左右の傾きは物理のロール（PH の phi：遠心力・選手の体重移動・縁の戻り）＋水面の傾きと細かい波（見た目）
   var qTarget = (hr - hl) / 1.3 + chop * 0.4 * D;
-  var r1 = spring(AT.h, AT.hv, hTarget, 2.0, 0.4, dt); AT.h = r1[0]; AT.hv = r1[1];
+  var r1 = spring(AT.h0 || 0, AT.hv, hTarget, 2.0, 0.4, dt); AT.h0 = r1[0]; AT.hv = r1[1]; AT.h = AT.h0 + (S.wA ? S.hz : 0);
   var r2 = spring(AT.p, AT.pv, pTarget, 1.6, 0.32, dt); AT.p = r2[0]; AT.pv = r2[1];
   var r3 = spring(AT.qw, AT.qv, qTarget, 1.2, 0.3, dt); AT.qw = r3[0]; AT.qv = r3[1];
   AT.q = AT.qw + (S.phi || 0);
