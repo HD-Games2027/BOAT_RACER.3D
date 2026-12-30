@@ -69,7 +69,7 @@ const fmtM = m => { m = Math.round(m || 0); return m >= 10000 ? `${Math.floor(m 
   const CUTS = [95, 191, 383];   // A1 96・A2 96・B1 192 の境目
   let quitArm = false;
 
-  function start() { cfg.base = cfg.bonus = null; normCfg(); store.set('hagashira.cfg2', cfg); C = E.create(cfg); C.abWait = 1; save(); hub(); }
+  function start() { cfg.base = cfg.bonus = null; normCfg(); store.set('hagashira.cfg2', cfg); C = E.create(cfg); C.abWait = 1; C.run = Date.now(); save(); hub(); }
   // 能力を決める画面。next＝決めたあと、back＝あとで決めるとき
   function abView(next, back) {
     cfg.name = racer(0).name; cfg.base = schBase(); buildSetup(); $('#abSub').textContent = `養成所　${cfg.name}`;
@@ -80,7 +80,7 @@ const fmtM = m => { m = Math.round(m || 0); return m >= 10000 ? `${Math.floor(m 
   function setAb() {
     normCfg(); store.set('hagashira.cfg2', cfg); const o = C, N = E.create(cfg);
     if (o.cur.ids.join() === N.cur.ids.join()) N.cur = o.cur;
-    if (o.school) N.school = o.school; C = N; save();
+    if (o.school) N.school = o.school; N.run = o.run; C = N; save();
   }
   const hasSaved = () => !!C;
 

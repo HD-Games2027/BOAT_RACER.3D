@@ -191,7 +191,7 @@
       g.forEach((r, i) => { const [lo, hi] = band[c]; r.prev = Math.round((hi - (hi - lo) * (i + rnd() * 0.8) / g.length) * 100) / 100; });
     }
     racers[0].prev = null;
-    const C = { v: 2, noXP: 1, tacVer: 2, abVer: 3, ab0fix: true, ab0: Object.fromEntries(S5.map(k => [k, pab[k]])), year: 1, month: 1, racers, fQueue: [], pRest: false, got: { B1: false, A2: false, A1: false }, pendingPts: 0, bonusPts: 0,
+    const C = { v: 2, noXP: 1, tacVer: 2, abVer: 3, ab0fix: true, style0: cfg.style, ab0: Object.fromEntries(S5.map(k => [k, pab[k]])), year: 1, month: 1, racers, fQueue: [], pRest: false, got: { B1: false, A2: false, A1: false }, pendingPts: 0, bonusPts: 0,
       hist: [], cur: null, monthMeets: [], review: null, reviews: [], phase: 'month', yearLog: [], subIds: racers.filter(r => r.isSub).map(r => r.id), bioVer: 1, sexVer: 1, lifePrize: 0 };
     for (const r of racers) if (!r.isPlayer && !r.isRival && !r.isSub && r.g0 == null) fitCurve(C, r, rng);   // 最初の選手を成長曲線に乗せる（③）
     C.ageVer = 1;
@@ -199,6 +199,15 @@
     msCandPick(C);  // ⑤ 師匠の候補6人（A1・A2・49歳以下・得意戦法があなたと同じ）。卒業式のあとに選ぶ
     startGrad(C);   // デビュー前に卒業記念競走
     return C;
+  }
+
+  // ---- 今の選手を、卒業したときの能力（ab0）のまま1年目1月から（2026-12-30 依頼）。養成所と卒業記念は飛ばす ----
+  //  名前・性別・得意戦法・登録番号は同じ。ほかの選手・同期・ライバルは作り直す（師匠は候補から選び直す）
+  function restart(C, style) {
+    const me = C.racers[0], N = create({ name: me.name, sex: me.sex, style, ftac: me.ab.ftac, ab: C.ab0 });
+    const L = shuffle(N.cur.ids.slice()), base = (me.regNo || 5400 + Math.floor(rnd() * 90)) - L.indexOf(0); L.forEach((id, i) => { N.racers[id].regNo = base + i; });
+    delete N.gradIntro; N.redo = 1; N.cur = null; N.phase = 'month'; startMonth(N);
+    return N;
   }
 
   // ---- 月の斡旋 ----

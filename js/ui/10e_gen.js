@@ -234,7 +234,7 @@
     else C.ms = { id: -1, name: old.name, band, intro: false, grad: null, ret: { y: endY, grad: false }, par: n };
     // プレイヤーの記録をリセット（子供の選手生活として数え直す）
     const ab = kid.ab; ab.tprof = ab.tprof || {}; for (const t of KY.TACF) ab.tprof[t] = Math.max(t === ab.ftac ? 30 : 0, ab.tprof[t] || 0);
-    C.ab0 = Object.fromEntries(S5.map(x => [x, ab[x]]));
+    C.ab0 = Object.fromEntries(S5.map(x => [x, ab[x]])); C.style0 = ab.style;
     C.hist = []; C.reviews = []; C.lifePrize = 0; C.plDec = null; C.awardLog = []; C.ltFrom = null;
     const LVn = { B2: 0, B1: 1, A2: 2, A1: 3 }; C.got = { B1: LVn[kid.cls] >= 1, A2: LVn[kid.cls] >= 2, A1: LVn[kid.cls] >= 3 };
     C.xp = null; initXP(C); C.bonusPts = 0; C.pendingPts = 0; C.rankPts = 0; C.revAlloc = {}; C.freePts = 0;

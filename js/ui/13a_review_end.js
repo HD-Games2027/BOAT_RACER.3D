@@ -112,6 +112,6 @@
     const me = racer(0), v = C.hist.filter(x => x.res.code === 'V').length;
     return { name: me.name, cls: me.cls, year: C.year, month: C.month, v, phase: C.phase };
   }
-  return { hub, record, ptsText, hasSaved, backLabel: '開催表へ', meetHub, reload, toHalf, summary, cB, luBox, rides, autoRace, peek: () => C, saveNow: () => { if (C) save(); }, E };
+  return { hub, record, ptsText, hasSaved, backLabel: '開催表へ', meetHub, reload, toHalf, summary, cB, luBox, rides, autoRace, peek: () => C, swap: N => { N.run = Date.now(); C = N; save(); }, saveNow: () => { if (C) save(); }, E };
 })();
 

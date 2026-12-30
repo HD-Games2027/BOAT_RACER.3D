@@ -16,6 +16,7 @@ const STATS = [
 const store = (() => {
   const KEYS = ['hagashira.cfg', 'hagashira.cfg2', 'hagashira.career', 'hagashira.career.s2', 'hagashira.notes', 'hagashira.r3opt', 'hagashira.news', 'hagashira.trk'];
   const BAK = 'hagashira.career.bak';   // 男女半々に変える前のキャリアの写し（1つだけ。あとから上書きしない）
+  const RE = 'hagashira.career.re';      // 「1年目1月から始め直す」前のキャリアの控え（1つだけ。13h_redo.js。縮めて入れる）
   const lsGet = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const mem = {}; KEYS.forEach(k => { mem[k] = lsGet(k); });
@@ -26,7 +27,8 @@ const store = (() => {
   const markReady = () => { if (isReady) return; isReady = true; for (const f of readyCbs) f(); };   // アカウント側のデータを確かめ終わった
   const docId = (k, s) => k.replace(/\./g, '_') + '~' + s;
   // 1208e：セーブの進み具合（キャリアだけ）。(年×12＋月)×1000＋開催数。meta.p に入れて、進んだデータを遅れたデータで上書きしないために使う
-  const progOf = (k, v) => k === 'hagashira.career.s2' && v && v.year != null ? ((v.year * 12 + (v.month || 0)) * 1000 + Math.min(999, (v.hist || []).length)) : null;
+  //  v.run＝始めた（始め直した・控えに戻した）時刻[ms]。後から始めたキャリアは、年月が若くても進んでいる扱い（前のキャリアで上書きし直さない）
+  const progOf = (k, v) => k === 'hagashira.career.s2' && v && v.year != null ? (Math.floor((v.run || 0) / 60000) * 1e7 + (v.year * 12 + (v.month || 0)) * 1000 + Math.min(999, (v.hist || []).length)) : null;
   const baseG = {};   // キーごとに、この端末が最後に読んだ／書いた世代 g
   const setStatus = s => { status = s; if (onStatus) onStatus(s); };
 
@@ -40,6 +42,15 @@ const store = (() => {
   const keep = (k, v) => { mem[k] = v; lsSet(k, v); };   // アカウントへは送らない（次の保存で送られる）
   // 写しを端末かアカウントに置けたら true
   function backup(v) { if (lsGet(BAK) != null) return true; mem[BAK] = JSON.parse(JSON.stringify(v)); lsSet(BAK, v); meta[BAK] = Date.now(); dirty.add(BAK); schedule(); return lsGet(BAK) != null || !!col; }
+  // 控えを置く：端末かアカウントのどちらかに、確かに入ったら true。読むときは新しい方（at）を返す
+  async function rePut(v) {
+    mem[RE] = v; lsSet(RE, v); meta[RE] = v.at; const s = lsGet(RE), here = !!s && s.at === v.at && s.s === v.s;
+    if (!here) try { localStorage.removeItem(RE); } catch (e) {}
+    if (!col) return here; try { await writeKey(RE); return true; } catch (e) { dirty.add(RE); schedule(8000); return here; }
+  }
+  async function reGet() {
+    let a = lsGet(RE) || mem[RE] || null; if (col) { const c = await readKey(RE); if (c && !c.bad && c.v && (!a || c.v.at > a.at)) a = c.v; } return a && a.s ? a : null;
+  }
   function schedule(ms = 1500) { if (!col) return; clearTimeout(timer); timer = setTimeout(flush, ms); }
   // 1208f（指定「常に上書きでセーブはひとつだけ」）：分割は固定の場所（<key>~0, ~1, …）に上書きする。世代は作らない。
   //  目次（meta）には長さ len と検算値 h を入れ、読むときに合わなければ壊れている扱い（端末側のデータで直す）。前の保存より短くなった分の分割と、古い世代方式の分割はその場で消す
@@ -73,7 +84,7 @@ const store = (() => {
       setStatus('cloud');
     } catch (e) {
       setStatus(e && e.code === 'quota_exceeded' ? 'full' : 'error');
-      if (e && (e.code === 'unavailable' || e.code === 'resource_exhausted')) { [...KEYS, BAK].forEach(k => { if (meta[k] && mem[k] != null) dirty.add(k); }); schedule(8000); }
+      if (e && (e.code === 'unavailable' || e.code === 'resource_exhausted')) { [...KEYS, BAK, RE].forEach(k => { if (meta[k] && mem[k] != null) dirty.add(k); }); schedule(8000); }
     } finally { busy = false; if (dirty.size) schedule(); }
   }
   async function readKey(k) {
@@ -131,7 +142,7 @@ const store = (() => {
     try {
       if (dirty.size) { for (const k of [...dirty]) { dirty.delete(k); await writeKey(k); } }   // 先に今の状態を保存しておく
       const keep = new Set();
-      for (const k of [...KEYS, BAK]) {
+      for (const k of [...KEYS, BAK, RE]) {
         const m = await col.doc(docId(k, 'meta')).get(); if (!m.exists) continue;
         const d = m.data(); for (let i = 0; i < (d.n || 0); i++) keep.add(d.g ? docId(k, 'g' + d.g + '_' + i) : docId(k, i));
       }
@@ -154,7 +165,7 @@ const store = (() => {
       return { del, keep: keep.size };
     } finally { busy = false; if (dirty.size) schedule(); }
   }
-  return { fixClean, get, set, keep, backup, onApply: f => { onApply = f; }, onStatus: f => { onStatus = f; f(status); }, status: () => status, ready: () => isReady, onReady: f => { if (isReady) f(); else readyCbs.push(f); } };
+  return { fixClean, get, set, keep, backup, rePut, reGet, onApply: f => { onApply = f; }, onStatus: f => { onStatus = f; f(status); }, status: () => status, ready: () => isReady, onReady: f => { if (isReady) f(); else readyCbs.push(f); } };
 })();
 let cfg = store.get('hagashira.cfg2') || { name: (store.get('hagashira.cfg') || {}).name || 'プレイヤー', style: 50, fav: 'in' };
 let SC = null, R = null, lastTilt = -0.5, pEntry = { c: null, f: 'auto' };   // SC＝いまのレースの番組、R＝出走表と結果、lastTilt＝前に選んだチルト（3D版の基準は−0.5°）
