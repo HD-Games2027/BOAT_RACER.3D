@@ -44,7 +44,7 @@ var PL = (function () {
     // 33回目z：直線で並んで押し合ったら、前にいる艇が押し込める（重心が艇尾寄りなので、艇首を押される側が負ける）。艇首側で触れている自動の艇は押されるほうへ逃げる
     // 34回目：マークへの進入で横に並んだら、相手へ寄せる（内の艇は外の艇の舞い幅を消して切り始めを遅らせ、外の艇は内の艇を絞る）。性格が強気なほどよくやる
     YS_S0: 50, YS_S1: 135, YS_OS1: 100, YS_OMAX: 2.5,   // 38回目：外の艇へ寄せる（内の艇が張る）のはマークの50m手前まで・寄せ始めの線から2.5mまで（切る前に内の線へ戻れるように）
-    YS_OVL: 3.5, YS_R: 9, YS_SEP: 1.9, YS_P: 1.2, YS_RATE: 1.2,   // 区間（マークの100m手前〜15m手前）・横に並ぶ前後の幅・相手がこれより遠ければ寄せない・寄せた先の中心どうし [m]、やる確率＝性格×YS_P、寄せる速さ [m/s]
+    YS_OVL: 3.5, YS_R: 9, YS_SEP: 1.9, YS_P: 1.2, YS_RATE: 1.2,   // 区間（マークの100m手前〜15m手前）・横に並ぶ前後の幅・相手がこれより遠ければ寄せない・これより近ければもう寄せない [m]（寄せた先の中心どうしは、譲るときと同じ HIT_D＋YLD_GAP0−YLD_GAP1×性格）、やる確率＝性格×YS_P、寄せる速さ [m/s]
     PR_F: 0.2, PR_L: 1.9, PR_X: 3.4, PR_STEP: 1.5, PR_KEEP: 0.8,   // 相手がこれだけ前・横の中心がこれ以内・前後がこれ以内なら触れている [m]、逃げる幅 [m]、逃げ終わってもその線を保つ [s]
     DG_T: 2.5,         // 何秒先までの予測で、寄せられていると見るか [s]（横へ動くのはレバーより時間がかかるので YLD_T より早め）
     DG_V: 0.5,         // 相手がこれ以上の速さで自分の側へ横に動いているとき [m/s]
@@ -224,7 +224,7 @@ var PL = (function () {
     if (best != null && best > 0 && K.YS_OS1 && s > K.YS_OS1) best = null;
     if (best == null) { A._ysD = null; return null; }
     if (A._ys0 == null || A._ys0K !== A.k) { A._ys0 = d; A._ys0K = A.k; }
-    var to = d + best - (best > 0 ? K.YS_SEP : -K.YS_SEP), cur = A._ysD == null ? d : A._ysD, st = K.YS_RATE * (dt || 1 / 120);   // 線は YS_RATE m/s で少しずつ寄せる
+    var sp = K.HIT_D + K.YLD_GAP0 - K.YLD_GAP1 * pers(A), to = d + best - (best > 0 ? sp : -sp), cur = A._ysD == null ? d : A._ysD, st = K.YS_RATE * (dt || 1 / 120);   // 線は YS_RATE m/s で少しずつ寄せる
     if (best > 0 && K.YS_OMAX) to = Math.min(to, A._ys0 + K.YS_OMAX);
     A._ysD = cur + Math.max(-st, Math.min(st, to - cur)); return A._ysD;
   }

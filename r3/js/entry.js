@@ -54,7 +54,7 @@ var ENT = (function () {
   function begin(w, b, all) {
     var T = _T(), S = b.S, L = all.filter(function (o) { return o !== b && o.cr == null && !o.rt; }).map(function (o) { return { b: o, d: Math.hypot(o.S.x - S.x, o.S.z - S.z) }; }).filter(function (q) { return q.d < K.NBD; }).sort(function (p, q) { return p.d - q.d; }).slice(0, K.NB).map(function (q) { return q.b; });
     var p0 = T.sAt(S.x, S.z);
-    b.enJ = { m: 0, k: b.A.k, t0: w.t, wv: w.opt.wake, c: cands(b), res: [], sim: null, src: [b].concat(L).map(function (o) { return { S: T.copyS(o.S), A: T.copyA(o.A), W: T.copyW(o.wall), pts: o.W.pts, man: !!o.rt || !(o.auto || o.tp || o.wd != null), thr: o.inT || 0, del: o.inD || 0, p: T.wrap(T.sAt(o.S.x, o.S.z) - p0) }; }) };
+    b.enJ = { m: 0, k: b.A.k, t0: w.t, wv: w.opt.wake, c: cands(b), res: [], sim: null, src: [b].concat(L).map(function (o) { return { S: T.copyS(o.S), A: T.mind(o), W: T.copyW(o.wall), pts: o.W.pts, man: T.blind(o), thr: o.inT || 0, del: o.inD || 0, p: T.wrap(T.sAt(o.S.x, o.S.z) - p0) }; }) };
   }
   function _AP() { return rq ? rq('./autopilot.js') : AP; }
   function _T() { return rq ? rq('./think.js') : THK; }

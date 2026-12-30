@@ -42,6 +42,26 @@ var THK = (function () {
   function cS(S) { var o = { ...S }; for (var k in o) if (typeof o[k] !== 'number') o[k] = undefined; if (S.spn) o.spn = { first: S.spn.first, last: S.spn.last }; return o; }
   function cA(A) { var o = { ...A }; o._os = o._wq = o.onSw = o.log = undefined; o.tch = {}; o.skO = null; o.er = A.em || 0; return o; }
   var cW = (rq ? rq('./util.js') : UTL).copyWall;
+  // 手動の艇の読み：操作は見えないが、「いまの線のまま走り、次のマークを回る」とほかの艇と同じように読む。向きと位置だけから、自動運転の頭を1つ作って先読みの中で走らせる
+  //  前は、手動の艇だけ「いまのハンドルとレバーのまま」進むと読んでいた。直線では1マークを回らずに通り過ぎることになり、CPUには自艇の内がいつも空いて見えていた
+  function guess(b, mk, t) {
+    var S = b.S, A = b.gA || (b.gA = mk()), dir = S.x > X1 || S.x < X2 ? (S.x > 0 ? 1 : -1) : S.z >= 0 ? 1 : -1, c = Math.cos(S.psi) * dir;
+    if (S.x * dir < 150 && S.z * dir > 0 && c < 0.5 && S.x * dir < 0) dir = -dir;                                     // 前のターンの出口で、まだ向きが戻りきっていない艇は、そのターンの途中
+    var tn = !(S.x * dir < 150 && S.z * dir > -0.3 && Math.cos(S.psi) * dir > 0.5);
+    A.tt = t; A.id = b.fr; A.k = b.tcH || 0; A.next = dir > 0 ? 0 : 1; A.er = A.em = 0; A.pre = !!(b.sg && !b.sg.over); A.mode = tn ? 'turn' : 'straight'; A.ep = null; A.fin = b.A && b.A.fin;
+    if (tn) { var r = wrap2(S.psi - (dir > 0 ? 0 : Math.PI)); if (r < -Math.PI / 2) r += 2 * Math.PI; A.h0 = S.psi - r; A.t = 99; A.tc = null; }
+    return A;
+  }
+  function wrap2(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
+  // 先読みに入れる写し。直線では、いまの線のまま次のマークへ向かう
+  function mind(o) {
+    if (o.rt || !manual(o) || !o.gA) return cA(o.A);
+    var A = cA(o.gA), S = o.S, d = A.next === 0 ? 1 : -1, s = S.x * d, z = Math.max(4, Math.min(34, S.z * d));
+    if (A.mode === 'straight') { A.ep = { k: A.k, eT: z, s0: s, d0: z, s1: 80, sm: 80, cost: 0, m0: 0, ln: true }; A.epT = t0(A); A.reT = 1e9; A.adjT = 1e9; A.slK = A.k; A.slD = z; }
+    return A;
+  }
+  function t0(A) { return A.tt || 0; }
+  function blind(o) { return manual(o) && (!o.gA || o.rt); }
   function risk(A) { return Math.max(0, K.PR0 - K.PR1 * (A.pers != null ? A.pers : 0.5)); }   // 性格：危ない手をどれだけ嫌うか
   function manual(b) { return !!b.rt || !(b.auto || b.cr != null || b.wd != null || b.tp); }
   function wants(w, b) {
@@ -62,7 +82,7 @@ var THK = (function () {
     L = [b].concat(L.slice(0, K.NB).map(function (q) { return q.b; }));
     var p0 = sAt(S.x, S.z);
     var mv = []; for (i = 0; i < K.MVN; i++) if (MOVES[i].lv == null || b.A.mode !== 'turn') mv.push(i);
-    b.thJ = { rk: risk(b.A), mv: mv, t0: w.t, pre: K.LAT > 0, k: b.A.k, m: 0, n: 0, sim: null, res: [], src: L.map(function (o) { return { S: cS(o.S), A: cA(o.A), W: cW(o.wall), man: manual(o), thr: o.inT || 0, del: o.inD || 0, p: wrap(sAt(o.S.x, o.S.z) - p0) }; }) };
+    b.thJ = { rk: risk(b.A), mv: mv, t0: w.t, pre: K.LAT > 0, k: b.A.k, m: 0, n: 0, sim: null, res: [], src: L.map(function (o) { return { S: cS(o.S), A: mind(o), W: cW(o.wall), man: blind(o), thr: o.inT || 0, del: o.inD || 0, p: wrap(sAt(o.S.x, o.S.z) - p0) }; }) };
     N.job++;
   }
   function setup(J) {
@@ -118,13 +138,13 @@ var THK = (function () {
     }
   }
   // 先読みのもと：いまの各艇の写し（sashi1m.js・turnline.js が使う）。p0＝自分の進み
-  function snap(L, p0) { return L.map(function (o) { return { S: cS(o.S), A: cA(o.A), W: cW(o.wall), pts: o.W.pts, man: !o.auto && !o.tp, thr: o.inT || 0, del: o.inD || 0, p: wrap(sAt(o.S.x, o.S.z) - p0) }; }); }
+  function snap(L, p0) { return L.map(function (o) { return { S: cS(o.S), A: mind(o), W: cW(o.wall), pts: o.W.pts, man: blind(o), thr: o.inT || 0, del: o.inD || 0, p: wrap(sAt(o.S.x, o.S.z) - p0) }; }); }
   // 先読みの1本を始める用意（entry.js・turnline.js）：写し J.src から艇を作る。先頭（自分）だけ first(A) で試す入り方を持たせる
   function start(J, first) {
     J.n = 0; J.t = J.t0; J.w = null; J.hit = 0; J.gap = 1e9;
     J.sim = J.src.map(function (q, i) { var A = cA(q.A), S = cS(q.S); if (!i) { first(A); A.tk = null; } S._A = q.man ? null : A; return { S: S, A: A, W: cW(q.W), K: { pts: q.pts.slice(), acc: 0 }, man: q.man, thr: q.thr, del: q.del, p: q.p, s: sAt(S.x, S.z) }; });
     J.os = J.sim.map(function (q) { return q.S; });
   }
-  return { K: K, N: N, start: start, tick: tick, copyS: cS, copyA: cA, copyW: cW, snap: snap, sAt: sAt, wrap: wrap, risk: risk };
+  return { K: K, N: N, start: start, tick: tick, copyS: cS, copyA: cA, guess: guess, mind: mind, blind: blind, copyW: cW, snap: snap, sAt: sAt, wrap: wrap, risk: risk };
 })();
 if (typeof module !== 'undefined') module.exports = THK;

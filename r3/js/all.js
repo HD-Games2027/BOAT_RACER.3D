@@ -1631,8 +1631,8 @@ var AP = (function () {
       if (C.ST === 'sashi' && (A.sashiT === 'sashi' || A.saK === A.k) && !dg && !pz && !A.wd && !A.rcv && f > 0 && f < K.SA_F) { var lo2 = K.LO; for (var ai = 0; A._os && ai < A._os.length; ai++) { var Oa = A._os[ai]; if (!Oa || Oa === S) continue; var qa = other(A, S, Oa); if (qa.same && qa.d < d && qa.rl > -(K.IF_CLR + Math.max(0, S.u - Oa.u) * K.IF_TAU) && qa.rl < K.SA_OV) lo2 = Math.max(lo2, qa.d + K.SEP + 0.2); } var sat = Math.max(lo2, K.SA_MAX - 0.5); if (sat < tgt) { tgt = sat; look = Math.min(look, K.SA_LOOK); A.saK = A.k; } }   // 38回目：差しの型で回れる横まで寄せてから切る（内の艇が回り始めて差しの相手でなくなっても、切るまで寄せ続ける＝saK）
       if (!A.pre && tgt < K.PZ_LO && d > -0.3) tgt = K.PZ_LO;
       // 56回目：1周1Mの差しの入り方（sashi1m.js が先読みで選ぶ）。A.xp＝選んだ入り方。線・切り始め・回り始めのレバーだけを決め、回り方は今までの型のまま
-      var XP = A.xp && A.k === (A.xp.k || 0) && !A.pre && !A.rcv && s > A.xp.s0 ? A.xp : null; if (XP) { tgt = Math.max(bk && XP.ld ? d + (XP.dT - d) * bk : XP.dT != null ? XP.dT : A.xpD != null ? A.xpD : (A.xpD = d), xlo(A, S, d, XP.ov)); look = XP.lk;
-        if (slm && XP.k) { if (A.xpO !== XP) { A.xpO = XP; A.xpA = { s: s, d: d }; } look = 40; tgt = Math.max(lo > hi ? d : lo, A.xpA.d + (XP.dT - A.xpA.d) * Math.min(1, (s + look - A.xpA.s) / Math.max(20, K.SL_S1 - A.xpA.s))); } }
+      var XP = A.xp && A.k === (A.xp.k || 0) && !A.pre && !A.rcv && s > A.xp.s0 ? A.xp : null; if (XP) { tgt = Math.max(bk && XP.ld ? d + (XP.dT - d) * bk : XP.dT != null ? XP.dT : A.xpD != null ? A.xpD : (A.xpD = d), xlo(A, S, d, XP.ov)); look = XP.lk; if (!bk && hi < K.HI) tgt = Math.min(tgt, Math.max(d, hi));
+        if (slm && XP.k) { if (A.xpO !== XP) { A.xpO = XP; A.xpA = { s: s, d: d }; } look = 40; tgt = Math.max(lo > hi ? d : lo, A.xpA.d + (XP.dT - A.xpA.d) * Math.min(1, (s + look - A.xpA.s) / Math.max(20, K.SL_S1 - A.xpA.s))); if (hi < K.HI) tgt = Math.min(tgt, Math.max(d, hi)); } }
       if (A.wk) { var RW = A.wkz ? A._rw : null, wo = RW ? CC_.warp(S.x + dir * 35, dir).z : 0, wt = RW ? WR_.lane(RW.S, RW.os, dir, RW.S.z * dir, tgt + wo, true) - wo : WR_.lane(S, A._os, dir, d, tgt, A.wkz);   // RW：帯（band.js）は元の座標で決まっている
         if (wt !== tgt) { tgt = wt; look = Math.min(look, 35); } }   // 転覆した艇の外を通る（wreck.js）
       A.tgt = tgt;
@@ -1913,7 +1913,7 @@ var PL = (function () {
     // 33回目z：直線で並んで押し合ったら、前にいる艇が押し込める（重心が艇尾寄りなので、艇首を押される側が負ける）。艇首側で触れている自動の艇は押されるほうへ逃げる
     // 34回目：マークへの進入で横に並んだら、相手へ寄せる（内の艇は外の艇の舞い幅を消して切り始めを遅らせ、外の艇は内の艇を絞る）。性格が強気なほどよくやる
     YS_S0: 50, YS_S1: 135, YS_OS1: 100, YS_OMAX: 2.5,   // 38回目：外の艇へ寄せる（内の艇が張る）のはマークの50m手前まで・寄せ始めの線から2.5mまで（切る前に内の線へ戻れるように）
-    YS_OVL: 3.5, YS_R: 9, YS_SEP: 1.9, YS_P: 1.2, YS_RATE: 1.2,   // 区間（マークの100m手前〜15m手前）・横に並ぶ前後の幅・相手がこれより遠ければ寄せない・寄せた先の中心どうし [m]、やる確率＝性格×YS_P、寄せる速さ [m/s]
+    YS_OVL: 3.5, YS_R: 9, YS_SEP: 1.9, YS_P: 1.2, YS_RATE: 1.2,   // 区間（マークの100m手前〜15m手前）・横に並ぶ前後の幅・相手がこれより遠ければ寄せない・これより近ければもう寄せない [m]（寄せた先の中心どうしは、譲るときと同じ HIT_D＋YLD_GAP0−YLD_GAP1×性格）、やる確率＝性格×YS_P、寄せる速さ [m/s]
     PR_F: 0.2, PR_L: 1.9, PR_X: 3.4, PR_STEP: 1.5, PR_KEEP: 0.8,   // 相手がこれだけ前・横の中心がこれ以内・前後がこれ以内なら触れている [m]、逃げる幅 [m]、逃げ終わってもその線を保つ [s]
     DG_T: 2.5,         // 何秒先までの予測で、寄せられていると見るか [s]（横へ動くのはレバーより時間がかかるので YLD_T より早め）
     DG_V: 0.5,         // 相手がこれ以上の速さで自分の側へ横に動いているとき [m/s]
@@ -2093,7 +2093,7 @@ var PL = (function () {
     if (best != null && best > 0 && K.YS_OS1 && s > K.YS_OS1) best = null;
     if (best == null) { A._ysD = null; return null; }
     if (A._ys0 == null || A._ys0K !== A.k) { A._ys0 = d; A._ys0K = A.k; }
-    var to = d + best - (best > 0 ? K.YS_SEP : -K.YS_SEP), cur = A._ysD == null ? d : A._ysD, st = K.YS_RATE * (dt || 1 / 120);   // 線は YS_RATE m/s で少しずつ寄せる
+    var sp = K.HIT_D + K.YLD_GAP0 - K.YLD_GAP1 * pers(A), to = d + best - (best > 0 ? sp : -sp), cur = A._ysD == null ? d : A._ysD, st = K.YS_RATE * (dt || 1 / 120);   // 線は YS_RATE m/s で少しずつ寄せる
     if (best > 0 && K.YS_OMAX) to = Math.min(to, A._ys0 + K.YS_OMAX);
     A._ysD = cur + Math.max(-st, Math.min(st, to - cur)); return A._ysD;
   }
@@ -3655,7 +3655,7 @@ var ENT = (function () {
   function begin(w, b, all) {
     var T = _T(), S = b.S, L = all.filter(function (o) { return o !== b && o.cr == null && !o.rt; }).map(function (o) { return { b: o, d: Math.hypot(o.S.x - S.x, o.S.z - S.z) }; }).filter(function (q) { return q.d < K.NBD; }).sort(function (p, q) { return p.d - q.d; }).slice(0, K.NB).map(function (q) { return q.b; });
     var p0 = T.sAt(S.x, S.z);
-    b.enJ = { m: 0, k: b.A.k, t0: w.t, wv: w.opt.wake, c: cands(b), res: [], sim: null, src: [b].concat(L).map(function (o) { return { S: T.copyS(o.S), A: T.copyA(o.A), W: T.copyW(o.wall), pts: o.W.pts, man: !!o.rt || !(o.auto || o.tp || o.wd != null), thr: o.inT || 0, del: o.inD || 0, p: T.wrap(T.sAt(o.S.x, o.S.z) - p0) }; }) };
+    b.enJ = { m: 0, k: b.A.k, t0: w.t, wv: w.opt.wake, c: cands(b), res: [], sim: null, src: [b].concat(L).map(function (o) { return { S: T.copyS(o.S), A: T.mind(o), W: T.copyW(o.wall), pts: o.W.pts, man: T.blind(o), thr: o.inT || 0, del: o.inD || 0, p: T.wrap(T.sAt(o.S.x, o.S.z) - p0) }; }) };
   }
   function _AP() { return rq ? rq('./autopilot.js') : AP; }
   function _T() { return rq ? rq('./think.js') : THK; }
@@ -3729,6 +3729,26 @@ var THK = (function () {
   function cS(S) { var o = { ...S }; for (var k in o) if (typeof o[k] !== 'number') o[k] = undefined; if (S.spn) o.spn = { first: S.spn.first, last: S.spn.last }; return o; }
   function cA(A) { var o = { ...A }; o._os = o._wq = o.onSw = o.log = undefined; o.tch = {}; o.skO = null; o.er = A.em || 0; return o; }
   var cW = (rq ? rq('./util.js') : UTL).copyWall;
+  // 手動の艇の読み：操作は見えないが、「いまの線のまま走り、次のマークを回る」とほかの艇と同じように読む。向きと位置だけから、自動運転の頭を1つ作って先読みの中で走らせる
+  //  前は、手動の艇だけ「いまのハンドルとレバーのまま」進むと読んでいた。直線では1マークを回らずに通り過ぎることになり、CPUには自艇の内がいつも空いて見えていた
+  function guess(b, mk, t) {
+    var S = b.S, A = b.gA || (b.gA = mk()), dir = S.x > X1 || S.x < X2 ? (S.x > 0 ? 1 : -1) : S.z >= 0 ? 1 : -1, c = Math.cos(S.psi) * dir;
+    if (S.x * dir < 150 && S.z * dir > 0 && c < 0.5 && S.x * dir < 0) dir = -dir;                                     // 前のターンの出口で、まだ向きが戻りきっていない艇は、そのターンの途中
+    var tn = !(S.x * dir < 150 && S.z * dir > -0.3 && Math.cos(S.psi) * dir > 0.5);
+    A.tt = t; A.id = b.fr; A.k = b.tcH || 0; A.next = dir > 0 ? 0 : 1; A.er = A.em = 0; A.pre = !!(b.sg && !b.sg.over); A.mode = tn ? 'turn' : 'straight'; A.ep = null; A.fin = b.A && b.A.fin;
+    if (tn) { var r = wrap2(S.psi - (dir > 0 ? 0 : Math.PI)); if (r < -Math.PI / 2) r += 2 * Math.PI; A.h0 = S.psi - r; A.t = 99; A.tc = null; }
+    return A;
+  }
+  function wrap2(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
+  // 先読みに入れる写し。直線では、いまの線のまま次のマークへ向かう
+  function mind(o) {
+    if (o.rt || !manual(o) || !o.gA) return cA(o.A);
+    var A = cA(o.gA), S = o.S, d = A.next === 0 ? 1 : -1, s = S.x * d, z = Math.max(4, Math.min(34, S.z * d));
+    if (A.mode === 'straight') { A.ep = { k: A.k, eT: z, s0: s, d0: z, s1: 80, sm: 80, cost: 0, m0: 0, ln: true }; A.epT = t0(A); A.reT = 1e9; A.adjT = 1e9; A.slK = A.k; A.slD = z; }
+    return A;
+  }
+  function t0(A) { return A.tt || 0; }
+  function blind(o) { return manual(o) && (!o.gA || o.rt); }
   function risk(A) { return Math.max(0, K.PR0 - K.PR1 * (A.pers != null ? A.pers : 0.5)); }   // 性格：危ない手をどれだけ嫌うか
   function manual(b) { return !!b.rt || !(b.auto || b.cr != null || b.wd != null || b.tp); }
   function wants(w, b) {
@@ -3749,7 +3769,7 @@ var THK = (function () {
     L = [b].concat(L.slice(0, K.NB).map(function (q) { return q.b; }));
     var p0 = sAt(S.x, S.z);
     var mv = []; for (i = 0; i < K.MVN; i++) if (MOVES[i].lv == null || b.A.mode !== 'turn') mv.push(i);
-    b.thJ = { rk: risk(b.A), mv: mv, t0: w.t, pre: K.LAT > 0, k: b.A.k, m: 0, n: 0, sim: null, res: [], src: L.map(function (o) { return { S: cS(o.S), A: cA(o.A), W: cW(o.wall), man: manual(o), thr: o.inT || 0, del: o.inD || 0, p: wrap(sAt(o.S.x, o.S.z) - p0) }; }) };
+    b.thJ = { rk: risk(b.A), mv: mv, t0: w.t, pre: K.LAT > 0, k: b.A.k, m: 0, n: 0, sim: null, res: [], src: L.map(function (o) { return { S: cS(o.S), A: mind(o), W: cW(o.wall), man: blind(o), thr: o.inT || 0, del: o.inD || 0, p: wrap(sAt(o.S.x, o.S.z) - p0) }; }) };
     N.job++;
   }
   function setup(J) {
@@ -3805,14 +3825,14 @@ var THK = (function () {
     }
   }
   // 先読みのもと：いまの各艇の写し（sashi1m.js・turnline.js が使う）。p0＝自分の進み
-  function snap(L, p0) { return L.map(function (o) { return { S: cS(o.S), A: cA(o.A), W: cW(o.wall), pts: o.W.pts, man: !o.auto && !o.tp, thr: o.inT || 0, del: o.inD || 0, p: wrap(sAt(o.S.x, o.S.z) - p0) }; }); }
+  function snap(L, p0) { return L.map(function (o) { return { S: cS(o.S), A: mind(o), W: cW(o.wall), pts: o.W.pts, man: blind(o), thr: o.inT || 0, del: o.inD || 0, p: wrap(sAt(o.S.x, o.S.z) - p0) }; }); }
   // 先読みの1本を始める用意（entry.js・turnline.js）：写し J.src から艇を作る。先頭（自分）だけ first(A) で試す入り方を持たせる
   function start(J, first) {
     J.n = 0; J.t = J.t0; J.w = null; J.hit = 0; J.gap = 1e9;
     J.sim = J.src.map(function (q, i) { var A = cA(q.A), S = cS(q.S); if (!i) { first(A); A.tk = null; } S._A = q.man ? null : A; return { S: S, A: A, W: cW(q.W), K: { pts: q.pts.slice(), acc: 0 }, man: q.man, thr: q.thr, del: q.del, p: q.p, s: sAt(S.x, S.z) }; });
     J.os = J.sim.map(function (q) { return q.S; });
   }
-  return { K: K, N: N, start: start, tick: tick, copyS: cS, copyA: cA, copyW: cW, snap: snap, sAt: sAt, wrap: wrap, risk: risk };
+  return { K: K, N: N, start: start, tick: tick, copyS: cS, copyA: cA, guess: guess, mind: mind, blind: blind, copyW: cW, snap: snap, sAt: sAt, wrap: wrap, risk: risk };
 })();
 if (typeof module !== 'undefined') module.exports = THK;
 
@@ -4122,7 +4142,7 @@ var WLD = (function () {
   function waveQ(w, own) { var srcs = w._src; return function (x, z) { return _WM.query(w.wmap, srcs, x, z, w.t, own); }; }
   function gather(w) { // 全艇の状態と引き波の種を並べる（0番＝自分）
     var all = w._all, src = w._src, n = w.rivals.length + 1; all.length = src.length = n;
-    for (var i = 0; i < n; i++) { var b = i ? w.rivals[i - 1] : w.me; b.S._A = driven(b) && !b.rt && !b.S.cap ? b.A : null; b.A.id = b.fr; all[i] = b.rt ? null : b.S; src[i] = b.W; }   // 外れた艇は null＝ほかの艇からは見えない・当たらない。外れる前に立てた引き波だけは残って消えていく
+    for (var i = 0; i < n; i++) { var b = i ? w.rivals[i - 1] : w.me; b.S._A = b.rt || b.S.cap ? null : driven(b) ? b.A : _TH.guess(b, function () { return mindA(b, 'sen', 0.5); }, w.t); b.A.id = b.fr; all[i] = b.rt ? null : b.S; src[i] = b.W; }   // 外れた艇は null＝ほかの艇からは見えない・当たらない。外れる前に立てた引き波だけは残って消えていく
   }
   // 94回目：待機行動中の手動の舵。セミアシスト（レース中のターン用）は通さない（ピットの前で左へ切っても、「出口の切り戻し」がまっすぐへ戻し続けて曲がれなかった）
   function pitDelta(S, th) { _AS.reset(); _AS.st.mode = 0; _AS.st.act = 0; return _SL.delta(_PH, S, th); }
@@ -4594,7 +4614,7 @@ if (typeof module !== 'undefined') module.exports = RVW;
 var SIM = (function () {
   var rq = typeof module !== 'undefined' && typeof require !== 'undefined' ? require : null;
   var _W = rq ? rq('./world.js') : WLD, _R = rq ? rq('./race.js') : RACE, _P = (rq ? rq('./phys.js') : PH).P, _MO = rq ? rq('./motor.js') : MOT, _SK = rq ? rq('./skill.js') : SKL, _TN = rq ? rq('./tune.js') : TUN;
-  var VER = '205回目'; // 走りに関わるファイルを変えたら上げる（結果に付く）
+  var VER = '208回目'; // 走りに関わるファイルを変えたら上げる（結果に付く）
   var DEF = {}; for (var k0 in _P) DEF[k0] = _P[k0]; // 設定のスライダーで変わる前の物理の値。シミュレーションはいつもこの値で走る
   var rng = (rq ? rq('./util.js') : UTL).rng;
   // レース番号 no（1〜）の組み合わせ。同じ番号ならいつも同じ → 直す前と後を同じ相手どうしで比べられる
@@ -9126,7 +9146,7 @@ var R3L = (function () {
     try { if (m.r3 === 'race' || m.r3 === 'drill') opts(m.set); if (m.r3 === 'race') load(m); if (m.r3 === 'replay') replay(m); } catch (x) { send({ r3: 'bad', key: m.key, e: String(x.message || x) }); throw x; }
     requestAnimationFrame(function () { requestAnimationFrame(function () { send({ r3: 'shown', key: m.key }); }); });   // 中身を描き終えた。親はここで準備の幕を外す
   });
-  addEventListener('load', function () { send({ r3: 'ready', v: '12/30 13:35', q: '8cbad19d' }); });   // drill.js まで読み終えてから知らせる
+  addEventListener('load', function () { send({ r3: 'ready', v: '12/30 14:26', q: '75dbd263' }); });   // drill.js まで読み終えてから知らせる
   return { put: put, send: send, stay: function () { return stay; }, guide: function () { return guide; } };
 })();
 
@@ -9574,6 +9594,6 @@ addEventListener('DOMContentLoaded', function () {
 // 3D版だけで開いたときのバージョン（139回目）。表記は、統合版の表紙と同じ「Ver. 月/日 時:分」。更新のたびに日時を書き換える（報告にも同じものを書く）
 // 統合版（R3L がある）では、表紙のほうに出るので何もしない
 (function () {
-  var VER = '12/30 13:32'; addEventListener('load', function () { if (typeof R3L !== 'undefined') return; ['stGo', 'panel'].forEach(function (id) { var e = document.createElement('div'); e.className = 'ver'; e.textContent = 'Ver. ' + VER; document.getElementById(id).appendChild(e); }); });
+  var VER = '12/30 14:24'; addEventListener('load', function () { if (typeof R3L !== 'undefined') return; ['stGo', 'panel'].forEach(function (id) { var e = document.createElement('div'); e.className = 'ver'; e.textContent = 'Ver. ' + VER; document.getElementById(id).appendChild(e); }); });
 })();
 

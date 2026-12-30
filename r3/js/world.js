@@ -116,7 +116,7 @@ var WLD = (function () {
   function waveQ(w, own) { var srcs = w._src; return function (x, z) { return _WM.query(w.wmap, srcs, x, z, w.t, own); }; }
   function gather(w) { // 全艇の状態と引き波の種を並べる（0番＝自分）
     var all = w._all, src = w._src, n = w.rivals.length + 1; all.length = src.length = n;
-    for (var i = 0; i < n; i++) { var b = i ? w.rivals[i - 1] : w.me; b.S._A = driven(b) && !b.rt && !b.S.cap ? b.A : null; b.A.id = b.fr; all[i] = b.rt ? null : b.S; src[i] = b.W; }   // 外れた艇は null＝ほかの艇からは見えない・当たらない。外れる前に立てた引き波だけは残って消えていく
+    for (var i = 0; i < n; i++) { var b = i ? w.rivals[i - 1] : w.me; b.S._A = b.rt || b.S.cap ? null : driven(b) ? b.A : _TH.guess(b, function () { return mindA(b, 'sen', 0.5); }, w.t); b.A.id = b.fr; all[i] = b.rt ? null : b.S; src[i] = b.W; }   // 外れた艇は null＝ほかの艇からは見えない・当たらない。外れる前に立てた引き波だけは残って消えていく
   }
   // 94回目：待機行動中の手動の舵。セミアシスト（レース中のターン用）は通さない（ピットの前で左へ切っても、「出口の切り戻し」がまっすぐへ戻し続けて曲がれなかった）
   function pitDelta(S, th) { _AS.reset(); _AS.st.mode = 0; _AS.st.act = 0; return _SL.delta(_PH, S, th); }
