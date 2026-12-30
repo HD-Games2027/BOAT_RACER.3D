@@ -21,7 +21,7 @@ var AP = (function () {
     SEP: 3.0, OVL: 4.8, APPROACH: 70,  // 艇と艇の横の間隔・横に並んでいるとみなす前後の幅・回り始めの位置（マークの手前）[m]
     P_OFF: 1.5,                        // persOff：艇ごとの進入の好み ±m（走り直すたびに決まる）
     EP_MIN: 10, EP_ANG: 8, EP_FLOW: 40, // entryPlan：前のマークを出て10m以上・向きが直線と8°以内（または40m過ぎ）で決める
-    EP_LOOK: 40, EP_GAP: 1.0, EP_WI: 1.0, EP_WM: 0.5, EP_WK: 3, EP_WKL: 37, EP_WW: 1.8, EP_SIDE: 6,
+    EP_LOOK: 40, EP_GAP: 1.0, BD_S1: 125, BD_R: 12, BD_S: 70, BD_L: 6, BD_E: 0.03, EP_WI: 1.0, EP_WM: 0.5, EP_WK: 3, EP_WKL: 37, EP_WW: 1.8, EP_SIDE: 6,
     CP_A: 36, CP_W: 8, CP_T: 0.4, CP_L: 0.1, CP_R: 0.5, // 転覆しそうと気づく傾き [°]・いっぱいに戻すまでの幅 [°]・反応の時間 [s]・先を読む時間 [s]・残すレバー
     LO: 4, HI: 34,                     // 線の範囲（中央線から）[m]
     IF_CLR: 4, IF_TAU: 0.6, CUT_CLR: 4, // 内へ入るとき：内の艇が後ろに 4m＋近づく速さ×0.6秒 離れていなければ／前の艇は4m以上前でなければ入らない
@@ -172,6 +172,8 @@ var AP = (function () {
   //  slope＝進み1mあたりに外へ動く量。lean＝決めた進路（flowS は横の動き0から始まる）に足す、今の向きから始めるための分
   var CV_ = null;   // 場の形（course.js の V。読み込みの順が後なので、使うときに取る）
   function slope(A, S) { if (!CV_) CV_ = (typeof module !== 'undefined' && typeof require !== 'undefined' ? require('./course.js') : CRS).V; if (A.k !== 0 || !CV_.tilt) return 0; var x = S.u * Math.cos(S.psi) - S.v * Math.sin(S.psi), z = -S.u * Math.sin(S.psi) - S.v * Math.cos(S.psi); return x > 3 ? clamp(z / x, -0.2, 0.2) : 0; }
+  // 折れのある場の、スタートから1Mまで：自動の艇が（まだ決めていなければ）向かう位置 m1 と、そこへの傾き
+  function goM1(A) { return A && A.k === 0 && A.m1 != null && CV_ && CV_.bend ? A.m1 : null; }
   function lean(m, s, s0, se) { var L = Math.max(1, se - s0), u = clamp((s - s0) / L, 0, 1); return m * L * u * (1 - u) * (1 - u); }
   // 引き波の高さ：横位置 dd（自分の直線の座標）で、前 5・15・25m の一番高いところ（2D版 wakeAhead）。A._wq は sense で渡す
   function wakeAt(A, S, dd) {
@@ -273,8 +275,8 @@ var AP = (function () {
     var same = Math.cos(O.psi) * dir > 0.3 && O.z * dir > -2;  // 同じ直線を同じ向きに走っている
     var rl = (O.x - S.x) * dir, od = dOf(A, O.z);
     var planned = !!(oA && oA.ep && oA.mode === 'straight' && oA.next === A.next && oA.ep.k === oA.k);
-    var m = same ? slope(A, O) : 0;
-    return { O: O, A: oA, same: same, rl: rl, d: od, m: m, slot: planned ? oA.ep.eT : m ? Math.max(K.LO, od + m * Math.max(0, 150 - K.APPROACH - sOf(A, O.x))) : od, planned: planned };   // m：斜めに走っている艇（まだ決めていない）は、そのまま行った先を見る
+    var m = same ? slope(A, O) : 0, g1 = same && O !== S ? goM1(oA) : null; if (g1 != null) m = (g1 - od) / Math.max(20, 150 - K.APPROACH - sOf(A, O.x));
+    return { O: O, A: oA, same: same, rl: rl, d: od, m: m, slot: planned ? oA.ep.eT : m ? Math.max(K.LO, od + m * Math.max(0, 150 - K.APPROACH - sOf(A, O.x))) : od, planned: planned, g1: g1 };   // m：斜めに走っている艇（まだ決めていない）は、そのまま行った先を見る
   }
   // entryPlan（2D版 15_guard と同じ決め方）：次のマークの回り始めの位置（APPROACH m 手前の横位置）eT を1回だけ決める
   //  候補：戦法の線＋好み／今の位置／近くの艇の決めた位置（まだなら今の位置）の内外 SEP＋EP_GAP
@@ -295,14 +297,14 @@ var AP = (function () {
   // 進路の評価：候補（位置 c × 移る形 sm）ごとの罰点。keep＝今の計画の位置（判断し続けるとき、乗り換えるかの比べる相手）
   //  14回目：前の艇の引き波は「筋に乗る損」（EP_WK）と「横切る損」（PL.crossCost）を、性格の重み（慎重1.4〜強気0.6）で足す。outStop はしない
   function evalPlan(A, S, OS, keep) {
-    var C = A.cfg || C0, s = sOf(A, S.x), d = dOf(A, S.z), ln = K.SL && A.k > 0 && !A.fin, s1 = A.fin ? K.FN_S : ln ? K.SL_S1 : 150 - K.APPROACH, P_ = pl();
-    if (ln && A.slK !== A.k) { A.slK = A.k; A.slD = clamp(d, K.SL_LO, K.SL_HI); }
-    var ei = A.fin ? d : ln ? A.slD : clamp(C.LANE + persOff(A), K.LO, K.HI), wi = A.fin ? K.FN_W : K.EP_WI, wm = A.fin ? 0 : K.EP_WM;   // 最後の直線は、次のターンの線ではなく今の位置が基準
+    var C = A.cfg || C0, s = sOf(A, S.x), d = dOf(A, S.z), ln = K.SL && A.k > 0 && !A.fin, g1 = A.fin ? null : goM1(A), s1 = A.fin ? K.FN_S : ln ? K.SL_S1 : g1 != null ? K.BD_S1 : 150 - K.APPROACH, P_ = pl(); if (g1 != null) ln = true;   // 折れのある場の1Mまで：ラインを越えたら、すぐ1マークの方を向いてまっすぐ（S字に寄せると、切る角度が大きくなって遅くなる）
+    if (ln && g1 == null && A.slK !== A.k) { A.slK = A.k; A.slD = clamp(d, K.SL_LO, K.SL_HI); }
+    var ei = A.fin ? d : ln && g1 == null ? A.slD : clamp(C.LANE + persOff(A), K.LO, K.HI), wi = A.fin ? K.FN_W : K.EP_WI, wm = A.fin ? 0 : K.EP_WM;   // 最後の直線は、次のターンの線ではなく今の位置が基準
     var lead = isLead(A, S);
-    if (!A.fin && !(ln && !K.SL_CH) && lead && leadChased(A, S) && C.ST !== 'sashi') { ei = Math.min(ei, innerLine(A, S, d)); A.shimeK = A.k; }   // 迫られている先頭は内の線を保つ（2D版と同じ）
+    if (!A.fin && !(ln && g1 == null && !K.SL_CH) && lead && leadChased(A, S) && C.ST !== 'sashi') { ei = Math.min(ei, innerLine(A, S, d)); A.shimeK = A.k; }   // 迫られている先頭は内の線を保つ（2D版と同じ）
     var near = [];
     for (var i = 0; OS && i < OS.length; i++) { var O = OS[i]; if (!O || O === S) continue; var q = other(A, S, O); if (q.same && Math.abs(q.rl) < K.EP_LOOK) near.push(q); }
-    var m0 = A.fin ? 0 : slope(A, S), dg = m0 ? Math.max(K.LO, d + m0 * (s1 - s)) : d;   // dg：舵を切らずに行った先（向きが中央線に平行なら今の位置）
+    var m0 = A.fin ? 0 : slope(A, S), dg = m0 ? Math.max(K.LO, d + m0 * (s1 - s)) : d; if (g1 != null) { dg = g1; m0 = 0; }   // dg：舵を切らずに行った先（向きが中央線に平行なら今の位置）
     var cands = [ei, dg];
     if (P_) { var vd = sgn(A) * (-S.u * Math.sin(S.psi) - S.v * Math.cos(S.psi)); cands.push(d + vd * P_.K.HOLD_T); }   // 14回目：今の横の動きのまま止まる位置（動いている途中で止めると戻りが出るため）
     near.forEach(function (q) { cands.push(q.slot + K.SEP + K.EP_GAP, q.slot - K.SEP - K.EP_GAP); });
@@ -315,7 +317,7 @@ var AP = (function () {
       for (var j = 0; j < near.length; j++) {
         var q = near[j];
         if (Math.abs(q.rl) < K.OVL + K.EP_SIDE && Math.abs(c - q.slot) < K.SEP + 0.5) cost += 1000;   // 横に並ぶ艇と同じ位置
-        if (Math.abs(q.rl) < K.OVL + 1 && (q.d - d) * ((q.m && !q.planned ? q.slot : q.d) - c) < 0) cost += 1000;                  // 横に並ぶ艇の前を横切る
+        if (Math.abs(q.rl) < K.OVL + 1 && (q.d - d) * ((q.m && !q.planned || q.g1 != null ? q.slot : q.d) - c) < 0) cost += 1000;                  // 横に並ぶ艇の前を横切る
         if (q.rl > 1.5 && q.rl < K.EP_WKL) {                                                        // 前の艇の引き波の筋に乗る
           var hit = 0;
           for (var m = 1; m <= 6; m++) {
@@ -407,9 +409,25 @@ var AP = (function () {
     if (!A.tc) A.tc = turnCfgOf(A.cfg || C0, 1);
   }
   // 次のマークと走る線：0 → 1M（スタンド側 z=+d、+x方向）、1 → 2M（バック側 z=−d、−x方向）
+  // 折れた帯が張り出している直線（course.js の warp）：艇の位置と向きを、帯に沿って伸ばした座標へ写してから、いつもの drive を使う
+  var BP = [];
+  function flat(O, i, dir) {
+    if (!O || O.z * dir < 0) return O; var w = CC_.warp(O.x, dir); if (!w.z && !w.k) return O;
+    var p = BP[i] = Object.assign(BP[i] || {}, O); p.z = O.z - w.z; p.psi = O.psi + Math.atan(w.k); return p;
+  }
+  function bent(PH, A, S, dt) {
+    if (!CC_) CC_ = typeof module !== 'undefined' && typeof require !== 'undefined' ? require('./course.js') : CRS;
+    var dir = sgn(A); if (!(CC_.V.bend < 0 && dir > 0) || A.mode !== 'straight' || A.pre || A.wd) return drive(PH, A, S, dt);
+    var os = A._os, wq = A._wq, P = null, i, L = null;
+    if (os) { L = []; for (i = 0; i < os.length; i++) { L[i] = flat(os[i], i, dir); if (os[i] === S) P = L[i]; } }
+    if (!P) P = flat(S, 9, dir);
+    A._os = L; if (wq) A._wq = function (x, z) { return wq(x, z * dir > 0 ? z + CC_.warp(x, dir).z : z); };
+    A._rw = A.wkz ? { S: S, os: os } : null; var o = drive(PH, A, P, dt); A._rw = null; A._os = os; A._wq = wq; return o;
+  }
+  var CC_ = null;
   // 1コマの操作。転覆した艇が水面にあるときだけ、避ける操作（wreck.js）を重ねる
   function step(PH, A, S, dt) {
-    var o = drive(PH, A, S, dt), tl = Math.abs(S.phi) + Math.max(0, S.p * Math.sign(S.phi)) * K.CP_L;
+    var o = bent(PH, A, S, dt), tl = Math.abs(S.phi) + Math.max(0, S.p * Math.sign(S.phi)) * K.CP_L;
     if (A.wk) {
       if (A.wkz && A.mode === 'turn') o = WR_.orbit(PH, A, S, A._os, sgn(A), o, dt); else A.wkI = null;   // 帯が効くまでは、いつもどおり回り、ぶつかりそうなときだけ避ける（guard）
       var lv = A.wkz ? WR_.follow(S, A._os) : null; if (lv != null) o.r = Math.min(o.r, lv);
@@ -441,7 +459,7 @@ var AP = (function () {
       if (A.ep && A.ep.k === A.k && s >= K.ADJ0 && s < K.ADJ1 && A.tt - A.adjT >= 0.25) { A.adjT = A.tt; adjust(A, S, s, d); }
       if (A.adjK !== A.k) A.adj = null;
       var slm = K.SL && A.k > 0, LK = slm ? K.SL_LK : C.LOOK, tgt = laneAt(A, s + LK), lo = K.LO, hi = K.HI;
-      if (A.adj != null && (!slm || K.SL_AD) && s + LK > A.ep.s1) tgt = A.adj;
+      if (A.adj != null && (!slm || K.SL_AD) && s + LK > A.ep.s1) tgt = A.adj; var g1 = goM1(A), bk = g1 != null && !A.pre ? Math.min(1, LK / Math.max(LK, K.BD_S1 - s)) : 0; if (bk) { var bT = A.adj != null && s + LK > 150 - K.APPROACH ? A.adj : A.ep && A.ep.k === A.k ? A.ep.eT : g1; tgt = d + (bT - d) * bk; }   // bk：1マークの手前の点へ、今いる所からまっすぐ向かう（決めた線へ戻ろうとすると、遅れた分だけ大きく切って隣に寄る）
       if (A.fin && A.finD != null) { var fb = finBlock(A, S, s, d); if (fb != null) { if (A.fb0 == null) A.fb0 = A.finD; A.fbD = clamp(fb, A.fb0 - K.FB_D, A.fb0 + K.FB_D); A.fbE = A.tt + K.FB_T; } if (A.fbE > A.tt) { tgt = A.finD = A.hold = A.fbD; A.fbT = (A.fbT || 0) + dt; } }   // 100回目：最後の直線はまっすぐ。抜かれそうな後ろの艇の前へだけ動く
       for (var i = 0; A._os && i < A._os.length; i++) {
         var O = A._os[i]; if (!O || O === S) continue; var q = other(A, S, O); if (!q.same) continue;
@@ -490,9 +508,10 @@ var AP = (function () {
       if (C.ST === 'sashi' && (A.sashiT === 'sashi' || A.saK === A.k) && !dg && !pz && !A.wd && !A.rcv && f > 0 && f < K.SA_F) { var lo2 = K.LO; for (var ai = 0; A._os && ai < A._os.length; ai++) { var Oa = A._os[ai]; if (!Oa || Oa === S) continue; var qa = other(A, S, Oa); if (qa.same && qa.d < d && qa.rl > -(K.IF_CLR + Math.max(0, S.u - Oa.u) * K.IF_TAU) && qa.rl < K.SA_OV) lo2 = Math.max(lo2, qa.d + K.SEP + 0.2); } var sat = Math.max(lo2, K.SA_MAX - 0.5); if (sat < tgt) { tgt = sat; look = Math.min(look, K.SA_LOOK); A.saK = A.k; } }   // 38回目：差しの型で回れる横まで寄せてから切る（内の艇が回り始めて差しの相手でなくなっても、切るまで寄せ続ける＝saK）
       if (!A.pre && tgt < K.PZ_LO && d > -0.3) tgt = K.PZ_LO;
       // 56回目：1周1Mの差しの入り方（sashi1m.js が先読みで選ぶ）。A.xp＝選んだ入り方。線・切り始め・回り始めのレバーだけを決め、回り方は今までの型のまま
-      var XP = A.xp && A.k === (A.xp.k || 0) && !A.pre && !A.rcv && s > A.xp.s0 ? A.xp : null; if (XP) { tgt = Math.max(XP.dT != null ? XP.dT : A.xpD != null ? A.xpD : (A.xpD = d), xlo(A, S, d, XP.ov)); look = XP.lk;
+      var XP = A.xp && A.k === (A.xp.k || 0) && !A.pre && !A.rcv && s > A.xp.s0 ? A.xp : null; if (XP) { tgt = Math.max(bk && XP.ld ? d + (XP.dT - d) * bk : XP.dT != null ? XP.dT : A.xpD != null ? A.xpD : (A.xpD = d), xlo(A, S, d, XP.ov)); look = XP.lk;
         if (slm && XP.k) { if (A.xpO !== XP) { A.xpO = XP; A.xpA = { s: s, d: d }; } look = 40; tgt = Math.max(lo > hi ? d : lo, A.xpA.d + (XP.dT - A.xpA.d) * Math.min(1, (s + look - A.xpA.s) / Math.max(20, K.SL_S1 - A.xpA.s))); } }
-      if (A.wk) { var wt = WR_.lane(S, A._os, dir, d, tgt, A.wkz); if (wt !== tgt) { tgt = wt; look = Math.min(look, 35); } }   // 転覆した艇の外を通る（wreck.js）
+      if (A.wk) { var RW = A.wkz ? A._rw : null, wo = RW ? CC_.warp(S.x + dir * 35, dir).z : 0, wt = RW ? WR_.lane(RW.S, RW.os, dir, RW.S.z * dir, tgt + wo, true) - wo : WR_.lane(S, A._os, dir, d, tgt, A.wkz);   // RW：帯（band.js）は元の座標で決まっている
+        if (wt !== tgt) { tgt = wt; look = Math.min(look, 35); } }   // 転覆した艇の外を通る（wreck.js）
       A.tgt = tgt;
       var tx = S.x + dir * look, tz = dir * tgt;
       var wr = !A.pre && !A.rcv && d < -0.3 && s > -125 && Math.abs(S.x) < 145;
@@ -516,13 +535,15 @@ var AP = (function () {
       if (exk > 0) e = e + (wrap(want - S.psi - S.r * K.EX_TL) - e) * exk;
       if (rcv === 1 && e < -0.6 && d < 0 && s > -150) e += 2 * Math.PI;   // 帯の手前側で逆を向いているときは、帯から離れる向き（左）に回る
       if (wr && Math.abs(S.x - K.WR_X) >= K.WR_W && e < -0.6 && d > -12) e += 2 * Math.PI;   // 帯から離れる向き（左）に回る
-      A.ei = Math.max(-0.5, Math.min(0.5, (A.ei || 0) + e * dt)); // ずれが残るときの積分
+      A.ei = bk && Math.abs(e) > K.BD_E ? 0 : Math.max(-0.5, Math.min(0.5, (A.ei || 0) + e * dt)); // ずれが残るときの積分
       var lim = (wr ? 30 : rcv ? K.RC_ANG : (wS < 1 && Math.abs(e) > 0.35) ? 35 : Math.abs(e) > 0.2 ? C.EXIT_LIM : 10) * D;
       if (K.SL_A && !A.pre && S.u < K.SL_U1) { var slk = clamp((S.u - K.SL_U0) / (K.SL_U1 - K.SL_U0), 0, 1); lim = Math.min(lim, (K.SL_A + (35 - K.SL_A) * slk) * D); }   // 33回目m：遅いときに切りすぎると滑走に乗れない（35°・全開で約18km/hのまま回り続ける）ので、切りを抑えて先に速さを戻す
+      if (bk && s < K.BD_S && !dg && !pz) lim = Math.min(lim, K.BD_L * D * Math.max(1, Math.abs(CV_.tilt + CV_.bend / 140) / 0.129));   // 折れのある場：ラインのあとの向き直しは、小さい舵でゆっくり（薄暮の 7°で 6°、角度に比例）（大きく切ると横すべりと傾きで速さが落ちる）
       var tb = !A.pre && !rcv && A.k > 0 && s < -150 + K.TB_S && d > -0.3 && d < K.TB_D && S.u < K.TB_U && Math.sin(S.psi) * dir > 0.35 && Math.abs(e) > 0.35;
       if (tb) { lim = 35 * D; A.tbT = (A.tbT || 0) + dt; }
       var EN = rcv || wr ? null : en_(A), dl = EN ? EN.steer(A, S, dt) : Math.max(-lim, Math.min(lim, slm && !dg && !pz && !rcv && !wr ? K.SL_P * e + K.SL_I * A.ei - K.SL_R * S.r : 1.6 * e + 0.4 * A.ei - 0.35 * S.r)); if (EN) { A.skK = null; A.sk = false; XP = A.en; }   // 59回目：いまの位置から切り始めの点へまっすぐ
-      if (XP && XP.sw && !dg && !pz && f - K.CUT + (A.er || 0) * S.u <= XP.f1 && f > 0 && !A.swB) dl = Math.max(dl, XP.d1 * D);   // 早めから少しずつ切る
+      var sl_ = A.k === 0 && CV_ && CV_.bend < 0 && !A.pre ? K.BD_R * Math.sin(clamp(course, 0, 0.35)) : 0;   // 折れのある場の1周1M：内を向いて斜めにマークへ来る分、同じ円に乗るのは、円の上でその角度だけ先（半径×sin）
+      if (XP && XP.sw && !dg && !pz && f - K.CUT + (A.er || 0) * S.u + sl_ <= XP.f1 && f > 0 && !A.swB) dl = Math.max(dl, XP.d1 * D);   // 早めから少しずつ切る
       var thr = Math.min(A.brk == null ? 1 : A.brk, rcv ? K.RC_LEV : tb ? K.TB_LEV : 1);
       // 24回目：差し構え。SK_HD＝1 なら、落としたあと切るまで握り直さず SK_U の速さを保って待つ
       if (A.skK === A.k) {   // 31回目：内の艇と同じ速さ＋間合いのずれ分。相手が回り始めたら（skO なし）そのまま握って自分の切り始めを待つ
@@ -568,7 +589,7 @@ var AP = (function () {
         else if (Ct.DROP_LEV < 1 && Ct.DROP_LEV >= 0.5 || Ct.DROP_LEV < 0.5) inArc = fI <= (K.SN_F + K.SN_IN * clamp(K.SN_L - l, 0, 4)) * ncV(S.u);
       }
       if ((Ct.DROP_LEV === 1 || A._sqK === A.k) && !A.mz && l > K.SA_MAX) { var mkL = true, mkN = 0; for (var mi = 0; A._os && mi < A._os.length; mi++) { var Om = A._os[mi]; if (!Om || Om === S) continue; var qm = other(A, S, Om); if (!qm.same || qm.d >= d) continue; mkN++; if (qm.rl > -K.MK_LD) mkL = false; } if (mkL && mkN && fI <= (Ct.DROP_LEV === 1 ? K.MK_EF : K.MK_EF7) * ncV(S.u)) { inArc = true; A.mkE = A.k; } }   // 38回目：前に出たまくりは先に切る
-      if (XP) { inArc = fI <= XP.f; Ct = turnCfgOf(C, XP.ty); if (!EN && !XP.k) blocked = false; A.mz = false; }   // 59回目：技ターンの艇も、内に並ぶ艇がいるうちは切らない（ほかの自動の艇と同じ）
+      if (XP) { inArc = fI + sl_ <= XP.f; Ct = turnCfgOf(C, XP.ty); if (!EN && !XP.k) blocked = false; A.mz = false; }   // 59回目：技ターンの艇も、内に並ぶ艇がいるうちは切らない（ほかの自動の艇と同じ）
       var late = f <= -5 && f > (A.wd ? -60 : -40) && l > 0 && s > 150 - 25 && !rcv;
       if (A.wd && f > -K.WD_DEEP) late = inArc = false;   // 33回目z：競走をやめた艇は、マークを WD_DEEP m 過ぎてから大回り（ターン中の艇のじゃまにならない）
       if ((s > K.TN_S && f > -5 && f < 80 && l > 0 && !blocked && !rcv && inArc) || late) {
@@ -597,7 +618,8 @@ var AP = (function () {
     var wrong = S.z * sgn(A) > (sOf(A, S.x) > 151 ? -K.XC : 0);   // 38回目：EX_WZ 2→0（38回目の旋回の物理で小さく回れるようになり、出口が中心線から0.5〜2m。2mのままだと「まだ手前側」と見て178°まで全切りを続け、190°まで回りすぎて帯をこすっていた）
     var tpre = turned + (K.EX_PRE ? Math.max(0, S.r) * kv(S, 'EX_PRE') : 0);   // 33回目w：いまの回頭のまま EX_PRE 秒後の向き（ハンドルを戻してもモーターは60°/sでしか戻らず、出口で回りすぎていた）
     if (turned >= 178 * D && dOf(A, S.z) > 0 && noClear(A, S)) { redo(A, S); turned = S.psi - A.h0; tpre = turned; }
-    if ((K.EX_PRE ? tpre >= K.EX_AT * D && turned >= K.EX_MIN * D : turned >= C.EXIT * D) && (!wrong || turned >= 178 * D)) {
+    var xo = CV_ && CV_.bend < 0 && sgn(A) < 0 ? Math.atan(CV_.bend / 160) : 0;   // 折れた帯が張り出している場：2マークの出口の直線は、その分だけ外を向く
+    if ((K.EX_PRE ? tpre >= K.EX_AT * D + xo && turned >= K.EX_MIN * D + xo : turned >= C.EXIT * D) && (!wrong || turned >= 178 * D)) {
       A.mode = 'straight'; A.next = 1 - A.next; A.ei = 0; A.k++; A.ep = null; A.hold = dOf(A, S.z); A.tch = {}; A.tc = null; A.tdT = null; A.exT = A.tt; A.rd = false;
     }
     // 24回目：マークを回り切れず手前側の壁に張り付いたら、ターンをやめて立て直し（直線の rcv＝マークの奥へ回り直す）へ移る。前はターンのまま壁を押し続けて止まっていた

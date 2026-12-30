@@ -101,7 +101,8 @@ var STG = (function () {
   // ラインを越えるまでのレバー。thr＝自分の入力か自動運転が出したレバー
   function lever(w, b, thr) {
     var g = b.sg, t = clock(w), S = b.S; if (!g || g.over) return thr;
-    var d = togo(S); if (d <= 0) { g.over = true; g.ovT = w.t; b.A.pre = false; b.A.ei = 0; return thr; }   // 163回目：斜めの助走でなくても、いつも消す。ラインまでのハンドルは keep なので、待機行動の間にたまった積分がラインのあとで急に効き、内の艇が外へ約3mふくらんで隣に触れていた
+    if (_C.V.bend) b.A.m1 = _C.m1Z(g.z0, b.co);   // 折れのある場：ラインのあとは、1マークの手前のこの位置へ向かう
+    var d = togo(S); if (d <= 0) { g.over = true; g.ovT = w.t; b.A.pre = false; b.A.ei = 0; if (b.A.m1 != null) b.A.hold = b.A.m1; return thr; }   // 163回目：斜めの助走でなくても、いつも消す。ラインまでのハンドルは keep なので、待機行動の間にたまった積分がラインのあとで急に効き、内の艇が外へ約3mふくらんで隣に触れていた
       // S.hs：斜めの助走の間にたまった「向きのずれ」（自動運転の積分）は、越えたら忘れる
     if (b.auto || b.wd != null) { // 56回目b：欠場の手動の艇も自動で起こす
       b.A.pre = true; if (b.A.hold == null) b.A.hold = S.z;      // 越えるまでは自分の進路をまっすぐ

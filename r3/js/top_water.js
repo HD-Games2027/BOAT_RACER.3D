@@ -58,7 +58,7 @@ var TOPW = (function () {
   // ---------- 岸・ピット（水面の上にかぶせる） ----------
   // 場の形（CRS.V）。lineB＝スタートラインの所の岸。skew＝ラインの絵を、傾いたラインと岸に合わせてずらす（z0 の高さの x は動かさない）
   function lineB() { return CRS.V.tilt ? CRS.standZ(CRS.lineX(50)) + 1.2 : B; }
-  function skew(c, z0) { var t = CRS.V.tilt, q; if (!t) return; q = (lineB() - Z0) / (B - Z0); c.transform(1, 0, t * q, q, t * (Z0 * (1 - q) - (z0 || 0)), Z0 * (1 - q)); }
+  function skew(c, z0) { var t = CRS.V.tilt, q; if (!t) return; var m = CRS.midZ(LX); q = (lineB() - Z0 - m) / (B - Z0); c.transform(1, 0, t * q, q, t * (Z0 * (1 - q) + m - (z0 || 0)), Z0 * (1 - q) + m); }
   function basin(c) { if (!CRS.V.tilt) return round(c, L, T0, R - L, B - T0, 14); c.moveTo(L, CRS.bankZ(L)); c.lineTo(R, CRS.bankZ(R)); c.lineTo(R, CRS.standZ(R) + 1.2); c.lineTo(L, CRS.standZ(L) + 1.2); c.closePath(); }
   function shore(c, V) {
     c.fillStyle = '#1a2c33'; c.beginPath(); c.rect(V.x0 - 5, V.y0 - 5, V.w + 10, V.h + 10); basin(c); c.fill('evenodd');
@@ -78,8 +78,8 @@ var TOPW = (function () {
   function buoys(c, V, T) {
     var m = 1 / V.sc, r = Math.max(0.48, 1.2 * m); c.fillStyle = '#fbbf24'; c.beginPath(); floats.forEach(function (p) { var z = CRS.V.tilt ? Math.max(CRS.bankZ(p[0]) + 5, Math.min(CRS.standZ(p[0]) - 4, p[1])) : p[1]; if (hit(V, p[0], z, 2)) { c.moveTo(p[0] + r, z); c.arc(p[0], z, r, 0, 7); } }); c.fill();
     // 小回り防止の帯（物理の当たりと同じ区間・同じ半幅）と小回り防止ブイ
-    c.lineWidth = Math.max(CRS.WALL_HALF * 2, 1.5 * m); c.strokeStyle = 'rgba(255,170,110,.75)'; c.setLineDash([1.6, 1.2]); c.beginPath(); CRS.SEGS.forEach(function (g) { c.moveTo(g.a, 0); c.lineTo(g.b, 0); }); c.stroke(); c.setLineDash([]);
-    c.fillStyle = '#ff6a1f'; c.beginPath(); c.arc(CRS.BUOY_X, 0, Math.max(0.6, 2 * m), 0, 7); c.fill();
+    c.lineWidth = Math.max(CRS.WALL_HALF * 2, 1.5 * m); c.strokeStyle = 'rgba(255,170,110,.75)'; c.setLineDash([1.6, 1.2]); c.beginPath(); CRS.SEGS.forEach(function (g) { CRS.midPts(g).forEach(function (x, i) { c[i ? 'lineTo' : 'moveTo'](x, CRS.midZ(x)); }); }); c.stroke(); c.setLineDash([]);
+    c.fillStyle = '#ff6a1f'; c.beginPath(); c.arc(CRS.BUOY_X, CRS.midZ(CRS.BUOY_X), Math.max(0.6, 2 * m), 0, 7); c.fill();
     [CRS.M1, CRS.M2].forEach(function (M) {
       if (!hit(V, M.x, M.z, 6)) return; var k = Math.max(1, 4 / V.sc / 1.4), q = (T * 0.5) % 1;
       c.save(); c.translate(M.x, M.z); c.scale(k, k); c.strokeStyle = 'rgba(220,245,255,' + 0.28 * (1 - q) + ')'; c.lineWidth = 0.18; c.beginPath(); c.arc(0, 0, 1.6 + q * 2.4, 0, 7); c.stroke();

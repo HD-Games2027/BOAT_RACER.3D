@@ -97,12 +97,12 @@ var S1M = (function () {
   function lead(w) {
     var all = [w.me].concat(w.rivals);
     all.forEach(function (b) {
-      var A = b.A, S = b.S, inn = true, nx = 99;
+      var A = b.A, S = b.S, inn = true, nx = 99, d = S.z - _C.warp(S.x, 1).z;   // d：帯からの横の位置（帯が折れて張り出している場では、その分を引く）
       if (!b.auto || !A || A.k !== 0 || A.mode !== 'straight' || A.pre || A.xp || b.cr != null || b.rt || A.ld1 || (b.sg && !b.sg.over) || !(S.x > 40 && S.x < 70 && S.z > 4 && Math.cos(S.psi) > 0.9)) return;
       A.ld1 = 1;
-      all.forEach(function (o) { if (o === b || o.cr != null || o.rt || Math.abs(o.S.x - S.x) > 12 || Math.cos(o.S.psi) < 0.5) return; if (o.S.z < S.z - 1) inn = false; else nx = Math.min(nx, o.S.z); });
-      if (!inn || S.z > 17) return;
-      var q = near(S.z); q.ld = 1; if (q.dT > nx - 2.9) q.dT = Math.max(S.z, nx - 2.9); A.xp = q; A.xpD = null; A.tk = null;
+      all.forEach(function (o) { if (o === b || o.cr != null || o.rt || Math.abs(o.S.x - S.x) > 12 || Math.cos(o.S.psi) < 0.5) return; if (o.S.z - _C.warp(o.S.x, 1).z < d - 1) inn = false; else nx = Math.min(nx, A.m1 != null && o.A && o.A.k === 0 && o.A.m1 != null ? Math.max(o.S.z - _C.warp(o.S.x, 1).z, o.A.m1) : o.S.z - _C.warp(o.S.x, 1).z); });   // 折れのある場：隣の艇も1マークへ向けて外へ動いている途中なので、行き先で見る
+      if (!inn || d > 17) return;
+      var q = near(A.m1 != null && _C.V.bend < 0 ? Math.min(d, A.m1) : d); q.ld = 1; if (q.dT > nx - 2.9) q.dT = Math.max(d, nx - 2.9); A.xp = q; A.xpD = null; A.tk = null;
     });
   }
   function tick(w, used) {   // 戻り値＝このコマで使った計算の量（think.js はその残りを使う）

@@ -23,11 +23,11 @@ var TOPV = (function () {
     function camera(S, o) {
       if (o.up && v.mode !== 'all') { camUp(S, o); return; }
       var b = o.band || { top: 0, bot: v.H }, Hv = Math.max(60, b.bot - b.top), std = Math.max(2.6, Math.min(9, v.W / 100, Hv / 70)), all = v.mode === 'all';
-      var sc = all ? Math.min(v.W / 536, Hv / 176) : std * (v.mode === 'near' ? K.NEAR : 1), tx = all ? 0 : S.x + PH.P.hullC * Math.cos(S.psi), ty = all ? (TOPW.T + TOPW.B + 12) / 2 : S.z - PH.P.hullC * Math.sin(S.psi), cy = (b.top + b.bot) / 2, cx = all || b.right == null ? v.W / 2 : b.right / 2;
+      var sc = all ? Math.min(v.W / 536, Hv / (176 + 500 * Math.abs(CRS.V.tilt))) : std * (v.mode === 'near' ? K.NEAR : 1), tx = all ? 0 : S.x + PH.P.hullC * Math.cos(S.psi), ty = all ? (TOPW.T + TOPW.B + 12) / 2 : S.z - PH.P.hullC * Math.sin(S.psi), cy = (b.top + b.bot) / 2, cx = all || b.right == null ? v.W / 2 : b.right / 2;
       if (v.cy == null || !all && Math.hypot(tx - v.cam.x, ty - v.cam.y) > 400) { v.sc = sc; v.cam.x = tx; v.cam.y = ty; v.cy = cy; v.cx = cx; }
       var k = 1 - Math.exp(-o.dt * K.RATE), z = 1 - Math.exp(-o.dt * K.ZR), far = Math.hypot(tx - v.cam.x, ty - v.cam.y) > 12; if (far) k = 1 - Math.exp(-o.dt * 6);
       v.sc += (sc - v.sc) * z; v.cy += (cy - v.cy) * z; v.cx += (cx - v.cx) * z; v.cam.x += (tx - v.cam.x) * k; v.cam.y += (ty - v.cam.y) * k;
-      frameV(0);
+      frameV(Math.atan(CRS.V.tilt));   // 変形コース：画面ではスタンドを真横に置く（斜めになるのはマークを結ぶ線）
     }
     // 艇首が真上：位置と向きは遅らせずに合わせる（艇は画面の真ん中から動かない）。倍率だけなめらかに
     function camUp(S, o) {

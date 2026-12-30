@@ -2,16 +2,17 @@
 //  face＝スタンドからバックを見る方角 [°]（北0・東90、時計回り）。ホームを1マークへ走る方角＝face＋90（3D版の opt.sun.head）
 //  方位は、西日とスタンドの影の見え方から決めた設定（実在の場の向きではない）
 //  flow＝川の流れ [m/s]（＋＝ホームで1マークへ押す。3D版の opt.flow）。書いていない場は流れなし
-//  shape＝3D版の opt.venue（コースの形）。tilt スタンドと岸の傾き・stand 1マーク横のスタンドまで・bank 向こう岸まで [m]。null＝今までのコース
+//  shape＝3D版の opt.venue（コースの形）。tilt スタンドと岸の傾き・stand 1マーク横のスタンドまで・bank 向こう岸まで・bend マークの間の帯がスタートラインの所で向こう岸の側へ折れる量・lane スタートの並びを外へずらす量 [m]。null＝今までのコース
+//  薄暮＝1マークがスタンドに近い（戸田の水面図の形）、蒼天＝1マークがスタンドから27.5m遠い（どちらも2026-12-30 決定。値は3D版の venue_pick.js と同じ）
 const VN = (() => {
   const LIST = [
-    { name: '薄暮', yomi: 'はくぼ', type: '狭いプール', face: 75, shape: null },
+    { name: '薄暮', yomi: 'はくぼ', type: '狭いプール', face: 75, shape: { name: '薄暮', tilt: 0.0917, stand: 37, bank: 70.5, bend: 5.2, lane: 0 } },
     { name: '早瀬', yomi: 'はやせ', type: '川', face: 330, shape: null, flow: 0.3 },
     { name: '落陽', yomi: 'らくよう', type: '海', face: 270, shape: null },
     { name: '潮騒', yomi: 'しおさい', type: '河口', face: 0, shape: null },
     { name: '疾風', yomi: 'はやて', type: '山のふもと', face: 225, shape: null },
     { name: '夕凪', yomi: 'ゆうなぎ', type: '静かなプール', face: 180, shape: null },
-    { name: '蒼天', yomi: 'そうてん', type: '静かなプール', face: 100, shape: null },
+    { name: '蒼天', yomi: 'そうてん', type: '静かなプール', face: 100, shape: { name: '蒼天', tilt: -0.0917, stand: 93.5, bank: 64.5, bend: -14.67, lane: 14.67 } },
     { name: '水鏡', yomi: 'みずかがみ', type: '湖', face: 45, shape: null },
     { name: '残照', yomi: 'ざんしょう', type: '静かなプール', face: 150, shape: null }
   ];
