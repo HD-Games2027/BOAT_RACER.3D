@@ -4614,7 +4614,7 @@ if (typeof module !== 'undefined') module.exports = RVW;
 var SIM = (function () {
   var rq = typeof module !== 'undefined' && typeof require !== 'undefined' ? require : null;
   var _W = rq ? rq('./world.js') : WLD, _R = rq ? rq('./race.js') : RACE, _P = (rq ? rq('./phys.js') : PH).P, _MO = rq ? rq('./motor.js') : MOT, _SK = rq ? rq('./skill.js') : SKL, _TN = rq ? rq('./tune.js') : TUN;
-  var VER = '209回目'; // 走りに関わるファイルを変えたら上げる（結果に付く）
+  var VER = '210回目'; // 走りに関わるファイルを変えたら上げる（結果に付く）
   var DEF = {}; for (var k0 in _P) DEF[k0] = _P[k0]; // 設定のスライダーで変わる前の物理の値。シミュレーションはいつもこの値で走る
   var rng = (rq ? rq('./util.js') : UTL).rng;
   // レース番号 no（1〜）の組み合わせ。同じ番号ならいつも同じ → 直す前と後を同じ相手どうしで比べられる
@@ -7901,7 +7901,7 @@ if (typeof module !== 'undefined') module.exports = RSC;
 //  v.mode：'std' 標準（2D版と同じ大きさ）・'near' 近く・'all' コース全体
 var TOPV = (function () {
   var BOAT = [null, { bg: '#f4f4f1', fg: '#111' }, { bg: '#1c1c1c', fg: '#fff' }, { bg: '#d8262f', fg: '#fff' }, { bg: '#1e5bd0', fg: '#fff' }, { bg: '#f3cd1c', fg: '#111' }, { bg: '#1c9a4b', fg: '#fff' }];   // 2D版の枠の色
-  var K = { MINPX: 11, NEAR: 2, RATE: 15, ZR: 5, STT: 5, SIGR: 19, AHEAD: 60, LR: 6.5 };   // MINPX 艇の長さの最小 [px]（それより大きく映るときは実寸）、NEAR 「近く」の倍率、RATE・ZR カメラと倍率が追う速さ [1/s]、STT スタート後にSTを出す時間 [s]、SIGR 知らせの輪の最小の半径 [px]、AHEAD 艇首を上にするとき、前にこれだけは映す [m]、LR 艇番の丸の最小の半径 [px]（横長の画面で倍率を下げる）
+  var K = { MINPX: 11, NEAR: 2, RATE: 15, ZR: 5, STT: 5, SIGR: 19, AHEAD: 60, LR: 6.5, LR0: 5.2 };   // MINPX 艇の長さの最小 [px]（それより大きく映るときは実寸）、NEAR 「近く」の倍率、RATE・ZR カメラと倍率が追う速さ [1/s]、STT スタート後にSTを出す時間 [s]、SIGR 知らせの輪の最小の半径 [px]、AHEAD 艇首を上にするとき、前にこれだけは映す [m]、LR・LR0 艇番の丸の半径のふだんの下限と、艇の間（約2.8m）が狭く映るときの下限 [px]（横長の画面で倍率を下げる）
   var HP = new Path2D(); (function () { var H = HULL.HW, i; H.forEach(function (p, j) { j ? HP.lineTo(p[0], p[1]) : HP.moveTo(p[0], p[1]); }); for (i = H.length - 2; i >= 0; i--) HP.lineTo(H[i][0], -H[i][1]); HP.closePath(); })();   // 艇の輪郭＝物理・3Dの模型と同じ形
   function sprite(w, h, dpr, f) { var c = document.createElement('canvas'); c.width = Math.ceil(w * dpr); c.height = Math.ceil(h * dpr); var g = c.getContext('2d'); g.scale(dpr, dpr); f(g); return { c: c, w: w, h: h }; }
 
@@ -8026,7 +8026,7 @@ var TOPV = (function () {
     function labels(w, r, bs, f, up) {
       var t = STG.clock(w); c.textBaseline = 'middle';
       bs.slice().sort(function (a, b) { return (a === f) - (b === f) || b.fr - a.fr; }).forEach(function (b) {
-        var p = hull(b.S), n = b.fr, C = BOAT[n], me = b === f, lr = Math.max(K.LR, Math.min(9, 1.3 * v.sc)) * (me ? 1.15 : 1), m = lr + 5; if (p.x < -20 || p.y < -20 || p.x > v.W + 20 || p.y > v.H + 20) return;
+        var p = hull(b.S), n = b.fr, C = BOAT[n], me = b === f, lr = Math.max(K.LR0, Math.min(K.LR, 1.85 * v.sc), Math.min(9, 1.3 * v.sc)) * (me && v.sc > 4 ? 1.15 : 1), m = lr + 5; if (p.x < -20 || p.y < -20 || p.x > v.W + 20 || p.y > v.H + 20) return;
         if (!b.S.cap && 1.5 * v.sc < lr + 4) { c.save(); c.translate(p.x, p.y); c.rotate(v.V.rot - b.S.psi); c.beginPath(); c.moveTo(lr * 0.45, -lr * 0.86); c.lineTo(lr + 5, 0); c.lineTo(lr * 0.45, lr * 0.86); c.closePath(); c.fillStyle = C.bg; c.fill(); c.strokeStyle = me ? '#ffd23f' : 'rgba(255,255,255,.8)'; c.lineWidth = me ? 1.8 : 1; c.lineJoin = 'round'; c.stroke(); c.restore(); }
         var id = n + '_' + me + '_' + lr.toFixed(1), s = spr[id] || (spr[id] = sprite(m * 2, m * 2, dp, function (g) {
           g.fillStyle = C.bg; g.beginPath(); g.arc(m, m, lr, 0, 7); g.fill(); g.strokeStyle = me ? '#ffd23f' : 'rgba(255,255,255,.8)'; g.lineWidth = me ? 1.8 : 1; g.stroke();
@@ -9132,7 +9132,7 @@ var R3L = (function () {
     try { if (m.r3 === 'race' || m.r3 === 'drill') opts(m.set); if (m.r3 === 'race') load(m); if (m.r3 === 'replay') replay(m); } catch (x) { send({ r3: 'bad', key: m.key, e: String(x.message || x) }); throw x; }
     requestAnimationFrame(function () { requestAnimationFrame(function () { send({ r3: 'shown', key: m.key }); }); });   // 中身を描き終えた。親はここで準備の幕を外す
   });
-  addEventListener('load', function () { send({ r3: 'ready', v: '12/30 21:50', q: 'a224b170' }); });   // drill.js まで読み終えてから知らせる
+  addEventListener('load', function () { send({ r3: 'ready', v: '12/30 21:54', q: '2eb3e74d' }); });   // drill.js まで読み終えてから知らせる
   return { put: put, send: send, stay: function () { return stay; }, guide: function () { return guide; } };
 })();
 
@@ -9580,6 +9580,6 @@ addEventListener('DOMContentLoaded', function () {
 // 3D版だけで開いたときのバージョン（139回目）。表記は、統合版の表紙と同じ「Ver. 月/日 時:分」。更新のたびに日時を書き換える（報告にも同じものを書く）
 // 統合版（R3L がある）では、表紙のほうに出るので何もしない
 (function () {
-  var VER = '12/30 21:49'; addEventListener('load', function () { if (typeof R3L !== 'undefined') return; ['stGo', 'panel'].forEach(function (id) { var e = document.createElement('div'); e.className = 'ver'; e.textContent = 'Ver. ' + VER; document.getElementById(id).appendChild(e); }); });
+  var VER = '12/30 21:53'; addEventListener('load', function () { if (typeof R3L !== 'undefined') return; ['stGo', 'panel'].forEach(function (id) { var e = document.createElement('div'); e.className = 'ver'; e.textContent = 'Ver. ' + VER; document.getElementById(id).appendChild(e); }); });
 })();
 
