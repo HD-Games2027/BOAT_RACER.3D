@@ -99,12 +99,18 @@ const fmtM = m => { m = Math.round(m || 0); return m >= 10000 ? `${Math.floor(m 
   }
   // 出場する選手が決まっている大会の案内。あなたが女子なら、予選の順位と、11月のG1に出られるかも
   function spNote() {
-    if (!C.sexVer) return '<p class="note">マスターズ・女子の大会・期内未勝利戦は、来年1月に選手が男女半々になってから始まる</p>';
+    if (!C.sexVer) return '<p class="note">マスターズ・女子の大会・若手の大会・期内未勝利戦は、来年1月に選手が男女半々になってから始まる</p>';
     const Y = C.lady && C.lady.y === C.year ? C.lady : null, x = Y && Y.s[0], k = Y ? Y.res.findIndex(o => o && o.includes(0)) : -1; let t = '';
     if (k >= 0 && C.month < 11) { const i = Y.res[k].indexOf(0), n = Y.b.length || Y.res.length > 1 ? 24 : 48; t = i < n ? `11月のレディースチャンピオンに出場できる（女子G3で${i < 18 ? '準優出' : '勝率上位'}。フライングをすると外れる）` : '11月のレディースチャンピオンは補欠'; }
     else if (Y && Y.b.includes(0) && C.month < 10) t = '10月の女子G3に出場できる';
     else if (x && x[2] && C.month < 8) t = `女子の予選：${x[0]}回出場・勝率${(x[1] / x[2]).toFixed(2)}・いま${E.ladyRank(C).indexOf(0) + 1}位（上位96人が8・10月のG3へ）`;
-    return `<p class="note">4月 マスターズ（45歳以上）　6・12月 期内未勝利戦<br>女子：2・4・7月 予選 → 8・10月 G3 → 11月 G1${t ? `<br><b>${t}</b>` : ''}</p>`;
+    // 30歳未満のあなた：9月のG1に出られるか
+    let y = ''; const me = racer(0), Z = C.yng && C.yng.y === C.year ? C.yng : null, z = Z && Z.s[0];
+    if (me.yng) y = `${me.yng}年目のヤングレーサーチャンピオンで優勝（このG1には、もう出られない）`;
+    else if (Z && Z.a.includes(0) && C.month < 9) y = '9月のヤングレーサーチャンピオンに出場できる（A1はルーキーシリーズを免除。フライングをすると外れる）';
+    else if (z && z[2] && C.month < 9) y = Z.w.includes(0) ? '9月のヤングレーサーチャンピオンに優先で出場できる（ルーキーシリーズ優勝。フライングをすると外れる）' : `ルーキーシリーズ：${z[0]}回出場・勝率${(z[1] / z[2]).toFixed(2)}・選考の${E.yngRank(C).indexOf(0) + 1}位（A1と合わせて48人が9月のG1へ）`;
+    const yn = E.yngOn(C) ? `<br>30歳未満：1・3・5月 ルーキーシリーズ（A1は免除） → 9月 G1 ヤングレーサーチャンピオン${y ? `<br><b>${y}</b>` : ''}` : '<br>30歳未満のルーキーシリーズとヤングレーサーチャンピオンは、来年1月から始まる';
+    return `<p class="note">4月 マスターズ（45歳以上）　6・12月 期内未勝利戦<br>女子：2・4・7月 予選 → 8・10月 G3 → 11月 G1${t ? `<br><b>${t}</b>` : ''}${yn}</p>`;
   }
   // 期のランキング（2026-11-26：勝率・賞金・出走・優勝・1着で並べ替え）
   const RK_KEYS = [['rate', '勝率'], ['prize', '賞金'], ['n', '出走'], ['v', '優勝'], ['w1', '1着']];

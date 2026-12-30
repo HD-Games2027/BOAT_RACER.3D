@@ -192,7 +192,7 @@
     }
     racers[0].prev = null;
     const C = { v: 2, noXP: 1, tacVer: 2, abVer: 3, ab0fix: true, style0: cfg.style, ab0: Object.fromEntries(S5.map(k => [k, pab[k]])), year: 1, month: 1, racers, fQueue: [], pRest: false, got: { B1: false, A2: false, A1: false }, pendingPts: 0, bonusPts: 0,
-      hist: [], cur: null, monthMeets: [], review: null, reviews: [], phase: 'month', yearLog: [], subIds: racers.filter(r => r.isSub).map(r => r.id), bioVer: 1, sexVer: 1, lifePrize: 0 };
+      hist: [], cur: null, monthMeets: [], review: null, reviews: [], phase: 'month', yearLog: [], subIds: racers.filter(r => r.isSub).map(r => r.id), bioVer: 1, sexVer: 1, yngFrom: 1, lifePrize: 0 };
     for (const r of racers) if (!r.isPlayer && !r.isRival && !r.isSub && r.g0 == null) fitCurve(C, r, rng);   // 最初の選手を成長曲線に乗せる（③）
     C.ageVer = 1;
     initXP(C);
