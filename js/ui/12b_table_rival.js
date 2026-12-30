@@ -74,11 +74,11 @@
     const histRow = x => `<tr><td class="num">${x.month}月</td><td>${x.grade !== '—' ? gB(x.grade) : ''}</td><td class="nm">${esc(x.name.replace(/^(SG|G1|G2|G3|一般) /, ''))}</td><td style="font-weight:700">${x.res.text}</td><td class="num" style="text-align:right">${x.mRate != null ? x.mRate.toFixed(2) : ''}</td><td><span class="rides">${x.rides.map(r => `<i class="${r.p === 1 ? 'w1' : r.p === 2 ? 'w2' : typeof r.p === 'string' ? 'bad' : ''}">${r.p}</i>`).join('')}</span></td></tr>`;
     if (ys.length) h += `<div class="sec"><h2>${C.year}年目の成績</h2></div><div style="overflow-x:auto"><table class="st">${ys.slice().reverse().map(histRow).join('')}</table></div>`;
     if (C.year > 1) {
-      // 過去の年は1年1行にまとめる（直近10年）
+      // 過去の年は1年1行にまとめる（直近10年）。級はその期を走った級（from。審査で決まった次の期の級 to ではない）
       const rowsY = [];
       for (let y = C.year - 1; y >= Math.max(1, C.year - 10); y--) {
         const hy = C.hist.filter(x => x.year === y), rv = C.reviews.filter(v => v.year === y);
-        rowsY.push(`<tr><td class="num">${y}年目</td><td>${rv.map(v => cB(v.to)).join(' ')}</td><td class="num">優勝${hy.filter(x => x.res.code === 'V').length}・優出${hy.filter(x => x.res.code === 'V' || x.res.code === 'Y').length}</td><td class="num">${rv.map(v => r2(v.rate)).join('／')}</td></tr>`);
+        rowsY.push(`<tr><td class="num">${y}年目</td><td>${rv.map(v => cB(v.from)).join(' ')}</td><td class="num">優勝${hy.filter(x => x.res.code === 'V').length}・優出${hy.filter(x => x.res.code === 'V' || x.res.code === 'Y').length}</td><td class="num">${rv.map(v => r2(v.rate)).join('／')}</td></tr>`);
       }
       const tv = C.hist.filter(x => x.res.code === 'V').length, sgv = C.hist.filter(x => x.res.code === 'V' && x.grade === 'SG').length;
       h += `<div class="sec"><h2>過去の年</h2><span>通算 優勝${tv}（SG${sgv}）・${C.hist.length}開催</span></div><div style="overflow-x:auto"><table class="st"><tr><th></th><th>級（前期・後期）</th><th>優勝・優出</th><th>勝率</th></tr>${rowsY.join('')}</table></div>`;
