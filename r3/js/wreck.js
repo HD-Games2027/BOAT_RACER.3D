@@ -48,8 +48,8 @@ var WRK = (function () {
       R = Math.max(Rx, R + bnd().K.GAP + K.BI);
     var iN = In && R === In, LD = iN ? K.LDI : K.LD, UT = rq ? rq('./util.js') : UTL, c = Math.cos(S.psi), sn = Math.sin(S.psi), px = rx + (S.u * c - S.v * sn) * LD, pz = rz - (S.u * sn + S.v * c) * LD, bf = px * dir < 0 && pz * dir > 0, af = Rx && px * dir < 0 && pz * dir < 0;   // LD 秒先の位置で決める（舵が効くまでの遅れ）
     var off = (bf || af ? Math.abs(pz) : Math.hypot(px, pz)) - R, w = (bf || af ? (dir > 0) === bf ? 0 : Math.PI : Math.atan2(px, pz)) + Math.max(-0.7, Math.min(0.7, off / K.KR)), e = UT.wrapStep(w - S.psi), D = Math.PI / 180;
-    A.wkI = Math.max(-0.5, Math.min(0.5, (A.wkI || 0) + e * dt));
-    var dl = K.KE * e + K.KI * A.wkI - K.KD * (S.r - (bf || af ? 0 : S.u / R)); dl = Math.max(-K.DL * D, Math.min(K.DL * D, dl));
+    var pd = K.KE * e - K.KD * (S.r - (bf || af ? 0 : S.u / R)), I0 = A.wkI || 0; if (Math.abs(pd + K.KI * I0) < K.DL * D || (pd + K.KI * I0) * e < 0) I0 = Math.max(-0.5, Math.min(0.5, I0 + e * dt));   // 舵がいっぱいの間は、ずれを足しためない（足すと、円に着いてから内へ切りすぎる）
+    A.wkI = I0; var dl = pd + K.KI * I0; dl = Math.max(-K.DL * D, Math.min(K.DL * D, dl));
     var AP_ = rq ? rq('./autopilot.js') : AP; out.th = AP_.deltaToStick(PH, dl); if (!bf && off > K.OF && S.u > (iN ? K.ULI : K.UL)) out.r = Math.min(out.r, K.LV); return out;   // ふくらんだら、レバーを落として小さく回る（UL より遅くしない）
   }
   var CAND = [[0, 1], [15, 1], [30, 1], [60, 1], [100, 1], [180, 1], [30, 0.3], [180, 0.3], [0, 0.4], [-30, 1], [-60, 1], [-100, 1], [-180, 0.3]];   // 舵（+＝右・外）を足す量 [スティック°]・レバーの上限
@@ -59,7 +59,7 @@ var WRK = (function () {
     for (var t = 0; t < K.PRE; t += K.H) {
       PH.step(a, io, K.H); PH.step(b, io, K.H); q = Math.hypot(a.x - b.x, a.z - b.z); g = Math.min(g, q);
       if (PH.markGap(a, m.x, m.z) < Math.min(0.05, mk - 0.05)) g = Math.min(g, 1);
-      if (Math.abs(a.x) < 150 && a.z * S.z < 0 && Math.abs(S.z) > 0.8 || Math.abs(a.z) > _C.standZ(a.x) - 2) g = Math.min(g, 1.5);
+      if (Math.abs(a.x) < 150 && a.z * S.z < 0 && Math.abs(S.z) > 0.8 || (a.z > 0 ? a.z > _C.standZ(a.x) - 2 : a.z < _C.bankZ(a.x) + 2)) g = Math.min(g, 1.5);
     }
     return q0 < K.CLR && g > K.HIT ? Math.min(g + 0.3 * (q - q0), K.CLR + q) : g;   // もう近くにいるときは、当たらずに離れていくほど良い
   }
