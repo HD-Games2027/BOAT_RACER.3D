@@ -17,7 +17,7 @@ var WRK = (function () {
     RM: 55, IN: 4, KR: 14, LD: 0.7, LV: 0.5, OF: 1.5, UL: 14, KE: 1.6, KI: 1.2, KD: 0.35, DL: 35,   // マークからこの距離までの転覆艇を見る・これより内にいる艇は内のまま・円へ寄せる距離・先を見る時間 [s]・ふくらんだときのレバー・舵の強さ・上限 [°]
     NEAR: 45, PRE: 2.6, H: 1 / 45, EV: 0.1,   // 目の前とみなす距離・試す時間・刻み・選び直す間隔
     CLR: 3.6, HIT: 2,                 // 艇の中心どうしで空ける間隔 [m]（艇長 約2.9m）
-    Z0: 40, Z1: 12, COL: 95, TAIL: 26, GAPF: 7, BI: 4.5, RIN: 17, LDI: 1.9, ULI: 9, LB: 50, FU: 8  // 追い越さない範囲：転覆艇の手前・先 [m]、前の艇との間隔 [m]・これより遅い艇は数えない [m/s]。COL＝1列になり始める手前 [m]・GAPF＝列の艇の間 [m]（艇の中心どうし）・BI＝帯の内のふちから入る分・帯へ寄せ始めを早める分 [m]・RIN＝内を通すときの線（マークからの距離）・そのときの LD と UL
+    Z0: 40, Z1: 12, COL: 95, TAIL: 26, GAPF: 7, BI: 4.5, RIN: 17, LDI: 1.9, ULI: 9, LB: 50, FU: 8, FS: 12  // FS＝これより遅くなったら、ターンの順番（角度）では譲らない（譲り続けると、滑走に戻れず動けなくなる） [m/s]。追い越さない範囲：転覆艇の手前・先 [m]、前の艇との間隔 [m]・これより遅い艇は数えない [m/s]。COL＝1列になり始める手前 [m]・GAPF＝列の艇の間 [m]（艇の中心どうし）・BI＝帯の内のふちから入る分・帯へ寄せ始めを早める分 [m]・RIN＝内を通すときの線（マークからの距離）・そのときの LD と UL
   };
   function any(OS) { for (var i = 0; OS && i < OS.length; i++) if (OS[i] && OS[i].cap) return true; return false; }
   function lane(S, OS, dir, d, tgt, act) {
@@ -86,10 +86,13 @@ var WRK = (function () {
   // 1列：転覆艇の手前 COL m〜先 Z1 m で、自分より前にいる艇（横に並んだら艇首が前のほう）の後ろへ、GAPF m あけて付く。戻り値＝レバーの上限（いらなければ null）
   function follow(S, OS) {
     var c = Math.cos(S.psi), sn = Math.sin(S.psi), i, z = false, lv = null;
-    for (i = 0; OS && i < OS.length; i++) { var W = OS[i]; if (!W || !W.cap || W === S) continue; var f = (W.x - S.x) * c - (W.z - S.z) * sn, h = Math.hypot(W.x - S.x, W.z - S.z); if (f > -K.Z1 && h < K.COL) z = true; }
+    for (i = 0; OS && i < OS.length; i++) { var W = OS[i]; if (!W || !W.cap || W === S) continue; var f = (W.x - S.x) * c - (W.z - S.z) * sn, h = Math.hypot(W.x - S.x, W.z - S.z); if (f > -K.Z1 && h < K.COL) z = true; else if (h < K.COL && S.u > K.FS) { var B = bnd(), ds = B.wrap(B.sOf(S.x, S.z) - B.sOf(W.x, W.z)); if (ds > -K.Z0 && ds < K.Z1 + 1) z = true; } }   // 反則の区間（race.js の zone）と同じ、コース上の進みで見る。ターンでは、転覆艇を過ぎてもまだ区間の中
     if (!z) return null;
     for (i = 0; i < OS.length; i++) {
       var O = OS[i]; if (!O || O.cap || O === S || O.u < K.FU) continue; var dx = O.x - S.x, dz = O.z - S.z, a = dx * c - dz * sn, l = Math.abs(dx * sn + dz * c);
+      if (S.u > K.FS && (Math.max(S.x, O.x) > crs().M1.x || Math.min(S.x, O.x) < crs().M2.x)) {   // ターンでは、前後をマークのまわりの進みで見る（反則の数え方と同じ。内側の艇が角度だけ先へ出るのも追い越し）
+        var B3 = bnd(), da = B3.wrap(B3.sOf(O.x, O.z) - B3.sOf(S.x, S.z)) * Math.min(B3.dOf(S.x, S.z), B3.dOf(O.x, O.z)) / B3.K.R0; if (da > 0.3) { a = Math.min(Math.max(a, 0.3), da); l = Math.min(l, 14); }
+      }
       if (a < 0.3 || Math.hypot(dx, dz) > K.TAIL || Math.cos(O.psi - S.psi) < -0.2 || l > 14) continue;
       var cl = S.u - (O.u * Math.cos(O.psi - S.psi) - O.v * Math.sin(O.psi - S.psi)), v = 1 - 0.35 * (cl - 0.35 * (a - K.GAPF)); if (v < 1) lv = Math.min(lv == null ? 1 : lv, Math.max(0.3, v));   // 間が GAPF より広ければ、その分だけ速く寄ってよい
     }
