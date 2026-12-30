@@ -1,4 +1,4 @@
-// ===== 真上から見た画（TOPV）：カメラ・艇・名札と、描く順番 =====
+// ===== 真上から見た画（TOPV）：カメラ・艇・艇番と、描く順番 =====
 // 世界 w（WLD）とレース r（RACE）を「読むだけ」で描く。走り・順位には手を出さない。3D版の画面のファイル（scene〜main）には依存しない
 //  先に読むもの：hull・phys・course・start・pit・wake・race（計算のモジュール）、top_water・top_wake
 // 使い方： var v = TOPV.make(canvas); v.size(幅, 高さ, devicePixelRatio); 毎コマ v.draw(w, r, { dt 秒, band 見えている帯 { top, bot, right（右側がふさがっているとき） } [px], focus 追う艇（なければ自分）})
@@ -8,15 +8,15 @@
 //  v.mode：'std' 標準（2D版と同じ大きさ）・'near' 近く・'all' コース全体
 var TOPV = (function () {
   var BOAT = [null, { bg: '#f4f4f1', fg: '#111' }, { bg: '#1c1c1c', fg: '#fff' }, { bg: '#d8262f', fg: '#fff' }, { bg: '#1e5bd0', fg: '#fff' }, { bg: '#f3cd1c', fg: '#111' }, { bg: '#1c9a4b', fg: '#fff' }];   // 2D版の枠の色
-  var K = { MINPX: 11, NEAR: 2, RATE: 15, ZR: 5, STT: 5, SIGR: 19, AHEAD: 60 };   // MINPX 艇の長さの最小 [px]（それより大きく映るときは実寸）、NEAR 「近く」の倍率、RATE・ZR カメラと倍率が追う速さ [1/s]、STT スタート後にSTを出す時間 [s]、SIGR 知らせの輪の最小の半径 [px]、AHEAD 艇首を上にするとき、前にこれだけは映す [m]（横長の画面で倍率を下げる）
+  var K = { MINPX: 11, NEAR: 2, RATE: 15, ZR: 5, STT: 5, SIGR: 19, AHEAD: 60, LR: 6.5 };   // MINPX 艇の長さの最小 [px]（それより大きく映るときは実寸）、NEAR 「近く」の倍率、RATE・ZR カメラと倍率が追う速さ [1/s]、STT スタート後にSTを出す時間 [s]、SIGR 知らせの輪の最小の半径 [px]、AHEAD 艇首を上にするとき、前にこれだけは映す [m]、LR 艇番の丸の最小の半径 [px]（横長の画面で倍率を下げる）
   var HP = new Path2D(); (function () { var H = HULL.HW, i; H.forEach(function (p, j) { j ? HP.lineTo(p[0], p[1]) : HP.moveTo(p[0], p[1]); }); for (i = H.length - 2; i >= 0; i--) HP.lineTo(H[i][0], -H[i][1]); HP.closePath(); })();   // 艇の輪郭＝物理・3Dの模型と同じ形
   function sprite(w, h, dpr, f) { var c = document.createElement('canvas'); c.width = Math.ceil(w * dpr); c.height = Math.ceil(h * dpr); var g = c.getContext('2d'); g.scale(dpr, dpr); f(g); return { c: c, w: w, h: h }; }
 
   function make(cv) {
-    var c = cv.getContext('2d', { alpha: false }), v = { cv: cv, mode: 'std', q: 2, W: 0, H: 0, sc: 0, cam: { x: 0, y: 0 }, cy: null, cx: 0, V: null, T: 0 }, spr = {}, lab = {}, vg = null, ln = { r: null, off: null, goal: null }, slow = { t: 0, n: 0 }, dp = 1, box = null;
+    var c = cv.getContext('2d', { alpha: false }), v = { cv: cv, mode: 'std', q: 2, W: 0, H: 0, sc: 0, cam: { x: 0, y: 0 }, cy: null, cx: 0, V: null, T: 0 }, spr = {}, vg = null, ln = { r: null, off: null, goal: null }, slow = { t: 0, n: 0 }, dp = 1, box = null;
     v.size = function (W, H, dpr) { box = [W, H, dpr]; dp = Math.min(dpr || 1, [1, 1.5, 2][v.q]); v.W = W; v.H = H; cv.width = Math.round(W * dp); cv.height = Math.round(H * dp); spr = {}; vg = null; };
     v.setQ = function (q) { v.q = q; if (box) v.size(box[0], box[1], box[2]); };
-    v.fonts = function () { spr = {}; TOPW.fonts(); };   // 字体が読み込まれたら名札を作り直す
+    v.fonts = function () { spr = {}; TOPW.fonts(); };   // 字体が読み込まれたら艇番を作り直す
     v.cut = function () { v.cy = null; };                 // 次のコマで、カメラをなめらかに動かさず一気に合わせる
 
     // ---------- カメラ ----------
@@ -128,35 +128,21 @@ var TOPV = (function () {
       c.fillStyle = '#ff2a18'; c.strokeStyle = '#fff'; c.lineWidth = Math.max(0.1, px); c.beginPath(); c.arc(-0.1, 0, 0.42, 0, 7); c.fill(); c.stroke();
       c.restore();
     }
-    // ---------- 名札 ----------
-    // 2D版は艇の真上。3D版の並びは詰まっている（艇の間 約2.8m）ので、上が混んでいれば、ほかの艇・名札に重ならない側へずらして細い線でつなぐ
-    var DIR = [[0, -1], [-0.8, -0.6], [0.8, -0.6], [-1, 0], [1, 0], [-0.8, 0.6], [0.8, 0.6], [0, 1]];
-    function labels(w, r, bs, f, dt, sg) {
-      var wd = word(f.S, sg) ? wordAt(f.S) : null;   // 点滅の消えている間も場所を空けておく（名札が揺れない）
-      var P = bs.map(function (b) { var p = hull(b.S); return { b: b, x: p.x, y: p.y }; }), done = [], hr = Math.max(5, 1.3 * v.sc), t = STG.clock(w); c.textBaseline = 'middle';
-      // 161回目：俯瞰リプレイ（v.fixLab）では、名札をいつも艇の真上に置く。よけて動かさない
-      var UP = v.fixLab ? DIR.slice(0, 1) : DIR, RN = v.fixLab ? 1 : 2;
-      P.slice().sort(function (a, b) { return (b.b === f) - (a.b === f) || a.b.fr - b.b.fr; }).forEach(function (p) {
-        if (p.x < -20 || p.y < -20 || p.x > v.W + 20 || p.y > v.H + 20) { delete lab[p.b.fr]; return; }
-        var me = p.b === f, lr = (v.sc < 5 ? 7.5 : 10) * (me ? 1.3 : 1), o = lab[p.b.fr], best = null, bc = 1e9;
-        for (var ring = 0; ring < RN; ring++) UP.forEach(function (d, i) {
-          var L = (me ? 4.6 : 2.4) * v.sc * (me ? Math.max(1, K.MINPX / 3 / v.sc) : 1) * 0.75 + lr + 4 + (me && sg ? Math.max(0, K.SIGR - 3.45 * v.sc) : 0) + ring * (lr * 2 + 2), x = p.x + d[0] * L, y = p.y + d[1] * L, s = i * 1.2 + ring * 7 - (o && o.k === i + ring * 8 ? 6 : 0);
-          if (wd) [-18, 0, 18].forEach(function (q) { s += 4 * Math.max(0, lr + 10 - Math.hypot(wd.x + q - x, wd.y - y)); }); P.forEach(function (q) { if (q !== p) s += 2.2 * Math.max(0, lr + hr - Math.hypot(q.x - x, q.y - y)); }); done.forEach(function (q) { s += 4 * Math.max(0, lr + q.lr + 1 - Math.hypot(q.x - x, q.y - y)); }); if (s < bc) { bc = s; best = { k: i + ring * 8, dx: d[0] * L, dy: d[1] * L }; }
-        });
-        if (!o || v.fixLab) o = lab[p.b.fr] = { dx: best.dx, dy: best.dy }; var k = 1 - Math.exp(-dt * 9); o.k = best.k; o.dx += (best.dx - o.dx) * k; o.dy += (best.dy - o.dy) * k; done.push({ b: p.b, x: p.x + o.dx, y: p.y + o.dy, px: p.x, py: p.y, lr: lr, me: me, up: best.k === 0 });
-      });
-      done.reverse().forEach(function (p) {
-        var n = p.b.fr, C = BOAT[n], lr = p.lr, m = lr + 6;
-        if (!p.up) { c.strokeStyle = p.me ? 'rgba(255,210,63,.8)' : 'rgba(255,255,255,.5)'; c.lineWidth = 1; c.beginPath(); c.moveTo(p.px, p.py); c.lineTo(p.x, p.y); c.stroke(); }
-        var s = spr[n + '_' + p.me + '_' + lr] || (spr[n + '_' + p.me + '_' + lr] = sprite(m * 2, m * 2, dp, function (g) {
-          g.save(); g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 6 * dp; g.shadowOffsetY = 2 * dp; g.fillStyle = C.bg; g.beginPath(); g.arc(m, m, lr, 0, 7); g.fill(); g.restore();
-          var q = g.createLinearGradient(0, m - lr, 0, m + lr); q.addColorStop(0, 'rgba(255,255,255,.28)'); q.addColorStop(0.5, 'rgba(255,255,255,0)'); q.addColorStop(1, 'rgba(0,0,0,.18)'); g.fillStyle = q; g.beginPath(); g.arc(m, m, lr, 0, 7); g.fill();
-          g.strokeStyle = p.me ? '#ffd23f' : 'rgba(255,255,255,.75)'; g.lineWidth = p.me ? 2.5 : 1.2; g.stroke(); g.fillStyle = C.fg; g.font = '700 ' + lr * 1.5 + 'px "Barlow Condensed",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, m, m + 1);
+    // ---------- 艇番 ----------
+    // 艇の上に重ねて載せる（209回目、の依頼）。艇が小さく映るときは丸で艇が隠れるので、丸から艇首の向きへ先を出して向きが分かるようにする
+    function labels(w, r, bs, f, up) {
+      var t = STG.clock(w); c.textBaseline = 'middle';
+      bs.slice().sort(function (a, b) { return (a === f) - (b === f) || b.fr - a.fr; }).forEach(function (b) {
+        var p = hull(b.S), n = b.fr, C = BOAT[n], me = b === f, lr = Math.max(K.LR, Math.min(9, 1.3 * v.sc)) * (me ? 1.15 : 1), m = lr + 5; if (p.x < -20 || p.y < -20 || p.x > v.W + 20 || p.y > v.H + 20) return;
+        if (!b.S.cap && 1.5 * v.sc < lr + 4) { c.save(); c.translate(p.x, p.y); c.rotate(v.V.rot - b.S.psi); c.beginPath(); c.moveTo(lr * 0.45, -lr * 0.86); c.lineTo(lr + 5, 0); c.lineTo(lr * 0.45, lr * 0.86); c.closePath(); c.fillStyle = C.bg; c.fill(); c.strokeStyle = me ? '#ffd23f' : 'rgba(255,255,255,.8)'; c.lineWidth = me ? 1.8 : 1; c.lineJoin = 'round'; c.stroke(); c.restore(); }
+        var id = n + '_' + me + '_' + lr.toFixed(1), s = spr[id] || (spr[id] = sprite(m * 2, m * 2, dp, function (g) {
+          g.fillStyle = C.bg; g.beginPath(); g.arc(m, m, lr, 0, 7); g.fill(); g.strokeStyle = me ? '#ffd23f' : 'rgba(255,255,255,.8)'; g.lineWidth = me ? 1.8 : 1; g.stroke();
+          g.fillStyle = C.fg; g.font = '800 ' + lr * 1.75 + 'px "Barlow Condensed",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, m, m + 0.6);
         }));
         c.drawImage(s.c, p.x - m, p.y - m, m * 2, m * 2);
-        var e = r && r.es.filter(function (q) { return q.b === p.b; })[0]; if (!e) return; c.textAlign = 'left';
-        if (e.dq) { c.fillStyle = '#ff8a8d'; c.font = '900 13px "Zen Kaku Gothic New",sans-serif'; c.fillText(e.dq, p.x + lr + 4, p.y); }
-        else if (e.at.length && t != null && t < K.STT && v.mode !== 'all') { c.fillStyle = '#e9f4f8'; c.font = '600 13px "Barlow Condensed",sans-serif'; c.fillText(STG.stText(RACE.stOf(r, e), ''), p.x + lr + 3, p.y + 1); }
+        var e = r && r.es.filter(function (q) { return q.b === b; })[0]; if (!e) return; c.textAlign = 'left';
+        if (e.dq) { c.fillStyle = '#ff8a8d'; c.font = '900 13px "Zen Kaku Gothic New",sans-serif'; c.fillText(e.dq, p.x + lr + 7, p.y); }
+        else if (!up && e.at.length && t != null && t < K.STT && v.mode !== 'all') { c.fillStyle = '#e9f4f8'; c.font = '600 13px "Barlow Condensed",sans-serif'; c.fillText(STG.stText(RACE.stOf(r, e), ''), p.x + lr + 7, p.y + 1); }   // 艇首が上の画では艇が横に並んで重なるので出さない（全艇のSTの表が別に出る）
       });
     }
     // 重いときは画質を自動で下げる（1秒あたり45コマを切る状態が2秒続いたら1段）
@@ -170,7 +156,7 @@ var TOPV = (function () {
       bs.forEach(function (b) { if (b !== f) boat(b, false); }); boat(f, true, o.sig);
       c.setTransform(dp, 0, 0, dp, 0, 0);
       if (v.q > 0) { if (!vg) { vg = c.createRadialGradient(v.W / 2, v.H / 2, Math.min(v.W, v.H) * 0.35, v.W / 2, v.H / 2, Math.hypot(v.W, v.H) * 0.62); vg.addColorStop(0, 'rgba(2,10,16,0)'); vg.addColorStop(1, 'rgba(2,10,16,.42)'); } c.fillStyle = vg; c.fillRect(0, 0, v.W, v.H); }
-      labels(w, r, bs, f, dt, o.sig); drawWord(f.S, o.sig);
+      labels(w, r, bs, f, o.up); drawWord(f.S, o.sig);
     };
     return v;
   }
